@@ -1,0 +1,124 @@
+import * as path from "path";
+import { readJson } from "./io.ts";
+import {
+  INDEX_ROOTS_FILE,
+  parseCatalog,
+  resolveWorld,
+  worldByRepoName,
+  type DurableRoot,
+  type IndexCatalog,
+} from "../code-index/run/storage/index.ts";
+import {
+  snapshotName,
+  type RootInput,
+} from "../code-index/file-graph/repo/index.ts";
+
+export type IndexRun = { world: string; roots: RootInput[] };
+
+export function resolvePath(raw: string): string {
+  const trimmed = raw.trim();
+
+  return path.isAbsolute(trimmed) ? trimmed : path.resolve(trimmed);
+}
+
+export function splitRootsEnv(raw: string): string[] {
+  return raw
+    .split(path.delimiter)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+export function toRootInputs(roots: DurableRoot[]): RootInput[] {
+  return roots.map((r) => {
+    const input: RootInput = { path: resolvePath(r.path) };
+
+    if (r.name) input.name = r.name;
+
+    if (r.alias) input.alias = r.alias;
+
+    if (r.sourceRoot) input.sourceRoot = r.sourceRoot;
+
+    if (r.exposes !== undefined) input.exposes = r.exposes;
+
+    if (r.federationName) input.federationName = r.federationName;
+
+    if (r.issue) input.issue = r.issue;
+
+    return input;
+  });
+}
+
+export function wantVectors(): boolean {
+  return process.argv.includes("--vectors");
+}
+
+export function wantBlame(): boolean {
+  return process.argv.includes("--blame");
+}
+
+function runFromPaths(paths: string[]): IndexRun {
+  const first = paths[0];
+
+  if (!first) throw new Error("filegraph: no root");
+
+  const world = snapshotName({ path: first });
+
+  const roots = paths.map((item, index) => {
+    const input: RootInput = { path: item };
+
+    if (index === 0) input.name = world;
+
+    return input;
+  });
+
+  return { world, roots };
+}
+
+function runFromCatalog(catalog: IndexCatalog): IndexRun {
+  const setName = process.env.FILEGRAPH_SET?.trim();
+  const name = setName || catalog.active;
+
+  if (!name) throw new Error("index-roots: no active world");
+
+  const world = resolveWorld(catalog, name);
+
+  return { world: world.root, roots: toRootInputs(world.roots) };
+}
+
+function runFromFallback(): IndexRun {
+  const raw = process.env.FILEGRAPH_ROOT?.trim() || ".";
+
+  return runFromPaths([resolvePath(raw)]);
+}
+
+/** argv / `FILEGRAPH_ROOTS`, иначе `FILEGRAPH_REPO`, иначе `FILEGRAPH_SET`, иначе `active`. Нет каталога — `FILEGRAPH_ROOT` или рабочий каталог. */
+export function collectRun(): IndexRun {
+  const args = process.argv.slice(2).filter((a) => !a.startsWith("-"));
+
+  if (args.length >= 1)
+    return runFromPaths(args.map((raw) => resolvePath(raw)));
+
+  const envRoots = process.env.FILEGRAPH_ROOTS?.trim();
+
+  if (envRoots) {
+    const parts = splitRootsEnv(envRoots);
+
+    if (parts.length >= 1)
+      return runFromPaths(parts.map((item) => resolvePath(item)));
+  }
+
+  const catalog = parseCatalog(readJson(INDEX_ROOTS_FILE));
+  const repoName = process.env.FILEGRAPH_REPO?.trim();
+
+  if (repoName) {
+    if (!catalog) throw new Error(`index-roots: repo ${repoName} is missing`);
+
+    const world = worldByRepoName(catalog, repoName);
+
+    return { world: world.root, roots: toRootInputs(world.roots) };
+  }
+
+  if (catalog) return runFromCatalog(catalog);
+
+  return runFromFallback();
+}

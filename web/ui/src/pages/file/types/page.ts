@@ -1,0 +1,30 @@
+import type { FileSlice } from "@/api/files/types";
+import type { SourceSlice } from "@/api/source/types";
+import type { CodeMark } from "@/shared/components/code-block";
+import type { Crumb } from "@/shared/components/crumbs";
+import type { FileDrawerModel } from "@/shared/types/file-drawer";
+import type { DrawerFeedback } from "@/shared/types/drawer";
+import type { useGraphSlice } from "@/shared/hooks/use-graph-slice";
+import type { EdgePageModel } from "./edges";
+
+export type FilePageBody = {
+  world: string;
+  repo: string;
+  file: FileSlice;
+  importers: EdgePageModel;
+  targets: EdgePageModel;
+  source: SourceSlice;
+  sourcePage: number;
+  sourcePageSize: number;
+  onSourcePage: (page: number) => void;
+  graph: ReturnType<typeof useGraphSlice>;
+  home: string;
+  selected: string | null;
+  line: number;
+  marks: readonly CodeMark[];
+  crumbs: readonly Crumb[];
+  onSelect: (id: string) => void;
+  onLine: (line: number) => void;
+  drawerFeedback: DrawerFeedback | null;
+  drawer: FileDrawerModel | null;
+};

@@ -1,0 +1,126 @@
+/** SQL-условия использования объявлений, включая точные позиции экспортов. */
+import { FACT_SELECT } from "./fact-row";
+
+/**
+ * Имена, до которых доходит prod/test import, включая цепочку reexport
+ * (`b.js` import `foo` из barrel, barrel `export { foo }` из `a.js`).
+ * `prod = 1` — импортёр без `tag: "test"`. `*` — импорт пространства имён.
+ * Импорт ради выполнения файла не является использованием его экспортов.
+ */
+const IMPORTED_NAME_CTE = `
+WITH RECURSIVE imported(repo, file, name, prod) AS (
+  SELECT COALESCE(e.to_repo, e.repo), e.to_file, s.name,
+         CASE WHEN iff.tag IS NULL THEN 1 ELSE 0 END
+  FROM file_edge e
+  JOIN edge_specifier s ON s.edge_id = e.id
+  JOIN file iff ON iff.repo = e.repo AND iff.id = e.from_file
+  WHERE e.kind = 'import' AND e.side_effect IS NULL
+  UNION
+  SELECT COALESCE(e.to_repo, e.repo), e.to_file,
+         CASE WHEN s.name = '*' THEN i.name ELSE s.name END,
+         i.prod
+  FROM imported i
+  JOIN file_edge e
+    ON e.kind = 'reexport' AND e.repo = i.repo AND e.from_file = i.file
+  JOIN edge_specifier s ON s.edge_id = e.id
+    AND (s.name = i.name OR s.name = '*' OR i.name = '*')
+  WHERE NOT (s.name = '*' AND i.name = 'default')
+    AND NOT EXISTS (
+      SELECT 1 FROM export x
+      WHERE x.repo = i.repo AND x.file = i.file AND x.decl_offset IS NOT NULL
+        AND (
+          (i.name = '*' AND s.name = '*')
+          OR x.name = CASE WHEN s.name = '*' THEN i.name ELSE s.name END
+        )
+    )
+    AND NOT (
+      i.name = '*' AND s.name = '*' AND EXISTS (
+        SELECT 1 FROM export x
+        WHERE x.repo = COALESCE(e.to_repo, e.repo) AND x.file = e.to_file
+          AND x.decl_offset IS NOT NULL
+      )
+    )
+), imported_targets(repo, file, decl_offset, prod) AS (
+  SELECT x.repo, x.decl_file, x.decl_offset, i.prod
+  FROM imported i
+  JOIN export x ON x.repo = i.repo AND x.file = i.file
+    AND (i.name = '*' OR x.name = i.name)
+  WHERE x.decl_offset IS NOT NULL
+)
+`;
+
+export function unusedDeclarationsQuery(placeholders: string): string {
+  return `${IMPORTED_NAME_CTE}
+       ${FACT_SELECT}
+       JOIN file fl ON fl.repo = f.repo AND fl.id = f.file
+       WHERE f.repo = ? AND f.role = 'decl' AND f.file IN (${placeholders})
+         AND NOT (f.decl_kind = 'method' AND f.name = 'constructor')
+         AND NOT (f.decl_kind IN ('function', 'class', 'type', 'object') AND f.name = 'anonymous')
+         AND NOT (
+           f.decl_kind = 'variable' AND f.parent_id IS NOT NULL AND EXISTS (
+             SELECT 1 FROM fact p
+             WHERE p.repo = f.repo AND p.role = 'decl' AND p.decl_kind = 'type'
+               AND p.symbol_id = f.parent_id
+           )
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM fact u
+           JOIN file uf ON uf.repo = u.repo AND uf.id = u.file
+           WHERE u.origin_home = f.repo AND u.origin_symbol_id = f.symbol_id
+             AND u.role IN ('call', 'ref', 'type')
+             AND (fl.tag = 'test' OR uf.tag IS NULL)
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM fact u
+           JOIN file uf ON uf.repo = u.repo AND uf.id = u.file
+           WHERE COALESCE(u.binding_repo, u.repo) = f.repo AND u.binding_symbol_id = f.symbol_id
+             AND u.role IN ('call', 'ref', 'type')
+             AND (fl.tag = 'test' OR uf.tag IS NULL)
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM fact o
+           JOIN file ofl ON ofl.repo = o.repo AND ofl.id = o.file
+           WHERE o.overrides_id = f.symbol_id AND o.role = 'decl' AND o.repo = f.repo
+             AND (fl.tag = 'test' OR ofl.tag IS NULL)
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM imported i
+           WHERE (fl.tag = 'test' OR i.prod = 1)
+             AND i.repo = f.repo AND i.file = f.file
+             AND (i.name = f.name OR i.name = '*')
+             AND (
+               NOT EXISTS (
+                 SELECT 1 FROM export x
+                 WHERE x.repo = f.repo AND x.file = f.file
+                   AND x.decl_offset IS NOT NULL
+               )
+               OR EXISTS (
+                 SELECT 1 FROM export x
+                 WHERE x.repo = f.repo AND x.file = f.file
+                   AND x.name = f.name AND x.decl_offset IS NULL
+               )
+             )
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM imported_targets i
+           WHERE (fl.tag = 'test' OR i.prod = 1)
+             AND i.repo = f.repo AND i.file = f.file
+             AND f.decl_kind IS NOT 'parameter'
+             AND i.decl_offset >= d.span_start AND i.decl_offset < d.span_end
+             AND NOT EXISTS (
+               SELECT 1 FROM fact nested
+               JOIN decl nd ON nd.fact_id = nested.id
+               WHERE nested.repo = f.repo AND nested.file = f.file
+                 AND nested.role = 'decl' AND nested.decl_kind IS NOT 'parameter'
+                 AND i.decl_offset >= nd.span_start AND i.decl_offset < nd.span_end
+                 AND (
+                   nd.span_end - nd.span_start < d.span_end - d.span_start
+                   OR (
+                     nd.span_end - nd.span_start = d.span_end - d.span_start
+                     AND nested.symbol_id <> f.symbol_id
+                   )
+                 )
+             )
+         )
+       ORDER BY f.file, f.line`;
+}

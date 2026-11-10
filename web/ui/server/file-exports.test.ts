@@ -1,0 +1,692 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import path from "node:path";
+import { before, after, describe, it } from "node:test";
+import { openIndex, type IndexDb } from "../../../src/sqlite/open.ts";
+import type { Page } from "../src/api/common/types.ts";
+import type { FileExport, ExportRef } from "../src/api/exports/types.ts";
+import { exportRefs } from "../src/shared/utils/refs.ts";
+import { readChain } from "./chain.ts";
+import { readFiles } from "./files.ts";
+import { slicesMiddleware } from "./slices.ts";
+import { repoRoot } from "./sql-util.ts";
+
+describe("export pages HTTP → SQLite → JSON", () => {
+  let dir = "";
+  let origin = "";
+  let server: Server;
+  let db: IndexDb;
+
+  before(async () => {
+    const databases = path.join(repoRoot, ".SymbolTrail/db");
+    mkdirSync(databases, { recursive: true });
+    dir = mkdtempSync(path.join(databases, "test-file-exports-"));
+    db = openIndex(path.join(dir, "index.sqlite"));
+    seed(db);
+
+    server = createServer((req, res) =>
+      slicesMiddleware(
+        req,
+        res,
+        () => res.writeHead(404).end(),
+      ),
+    );
+
+    await new Promise<void>((resolve) =>
+      server.listen(
+        0,
+        "127.0.0.1",
+        resolve,
+      ),
+    );
+
+    const address = server.address();
+    assert.ok(address && typeof address === "object");
+    origin = `http://127.0.0.1:${address.port}/api/w/${path.basename(dir)}`;
+  });
+
+  after(async () => {
+    server?.closeAllConnections();
+
+    if (server)
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+
+    db?.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  function request(kind: string, extra: Record<string, string> = {}) {
+    return fetch(
+      `${origin}/${kind}?${new URLSearchParams({ repo: "app", file: "showcase.js", ...extra })}`,
+    );
+  }
+
+  async function page<T>(
+    kind: string,
+    extra: Record<string, string> = {},
+  ): Promise<Page<T>> {
+    const response = await request(kind, extra);
+    assert.equal(response.status, 200);
+
+    return (await response.json()) as Page<T>;
+  }
+
+  it("pages export names independently with total and exact declaration addresses", async () => {
+    const first = await page<FileExport>("file-exports");
+    const last = await page<FileExport>("file-exports", { page: "1" });
+    assert.equal(first.total, 69);
+    assert.equal(first.items.length, 50);
+    assert.equal(last.items.length, 19);
+
+    assert.deepEqual(first.items[0], {
+      name: "alias",
+      file: "decl.js",
+      line: 10,
+    });
+
+    const all = [...first.items, ...last.items];
+    assert.equal(new Set(all.map((item) => item.name)).size, first.total);
+
+    assert.deepEqual(
+      all.map((item) => item.name),
+      all.map((item) => item.name).sort(),
+    );
+
+    assert.equal(
+      (await page<FileExport>("file-exports", { pageSize: "1000" })).pageSize,
+      100,
+    );
+
+    assert.deepEqual(
+      (
+        await page<FileExport>("file-exports", {
+          page: String(Number.MAX_SAFE_INTEGER),
+        })
+      ).items,
+      [],
+    );
+
+    assert.deepEqual(
+      await page<FileExport>("file-exports", { file: "empty.js" }),
+      { items: [], total: 0, page: 0, pageSize: 50 },
+    );
+
+    assert.equal(
+      (await page<FileExport>("file-exports", { repo: "other" })).total,
+      1,
+    );
+  });
+
+  it("matches existing fact and barrel semantics before deduplication and LIMIT", async () => {
+    const rows = [...readChain(db, "app"), ...readChain(db, "other")];
+    const files = readFiles(db);
+
+    const showcase = files.find(
+      (item) => item.repo === "app" && item.id === "showcase.js",
+    );
+
+    assert.ok(showcase);
+
+    for (const name of ["foo", "alias", "fallback", "ghost"]) {
+      const site = showcase.exports[name];
+      assert.ok(site);
+
+      const expected = exportRefs(
+        rows,
+        "app",
+        site,
+        name,
+        files,
+      );
+
+      const collected: ExportRef[] = [];
+
+      const first = await page<ExportRef>("export-refs", {
+        name,
+        pageSize: "7",
+      });
+
+      assert.equal(
+        first.total,
+        expected.length,
+        name,
+      );
+
+      for (
+        let index = 0;
+        index < Math.max(1, Math.ceil(first.total / 7));
+        index += 1
+      ) {
+        const result =
+          index === 0
+            ? first
+            : await page<ExportRef>("export-refs", {
+                name,
+                pageSize: "7",
+                page: String(index),
+              });
+
+        assert.ok(result.items.length <= 7);
+        assert.equal(result.total, expected.length);
+        collected.push(...result.items);
+      }
+
+      assert.deepEqual(
+        collected,
+        expected,
+        name,
+      );
+    }
+
+    const foo = await page<ExportRef>("export-refs", {
+      name: "foo",
+      pageSize: "100",
+    });
+
+    assert.ok(foo.total > 100);
+    assert.equal(foo.items.length, 100);
+
+    const tail = await page<ExportRef>("export-refs", {
+      name: "foo",
+      pageSize: "100",
+      page: "1",
+    });
+
+    assert.ok(
+      [...foo.items, ...tail.items].some((item) => item.repo === "other"),
+    );
+
+    assert.deepEqual(
+      await page<ExportRef>("export-refs", { name: "foo", pageSize: "100" }),
+      foo,
+    );
+  });
+
+  it("keeps usage roles, duplicate-free places, named lines and imports through cyclic and detached barrels", async () => {
+    const all: ExportRef[] = [];
+
+    const first = await page<ExportRef>("export-refs", {
+      name: "foo",
+      pageSize: "100",
+    });
+
+    const last = await page<ExportRef>("export-refs", {
+      name: "foo",
+      pageSize: "100",
+      page: "1",
+    });
+
+    all.push(...first.items, ...last.items);
+    assert.equal(all.length, first.total);
+
+    assert.equal(
+      new Set(all.map((item) => JSON.stringify(item))).size,
+      all.length,
+    );
+
+    for (const role of ["call", "read", "write", "type", "import"]) {
+      assert.ok(all.some((item) => item.role === role));
+    }
+
+    for (const [file, line] of [
+      ["direct.js", 21],
+      ["star.js", 30],
+      ["empty-import.js", 40],
+      ["cycle-user.js", 50],
+      ["detached-user.js", 60],
+    ] as const) {
+      assert.ok(
+        all.some(
+          (item) =>
+            item.file === file && item.line === line && item.role === "import",
+        ),
+        file,
+      );
+    }
+
+    assert.ok(!all.some((item) => item.line === 998 || item.line === 999));
+    assert.ok(!all.some((item) => item.file === "wrong-star.js"));
+
+    const past = await page<ExportRef>("export-refs", {
+      name: "foo",
+      page: String(Number.MAX_SAFE_INTEGER),
+    });
+
+    assert.equal(past.total, first.total);
+    assert.deepEqual(past.items, []);
+
+    assert.equal(
+      (await page<ExportRef>("export-refs", { name: "foo", pageSize: "1000" }))
+        .pageSize,
+      100,
+    );
+
+    assert.equal(
+      (await page<ExportRef>("export-refs", { name: "foo" })).items.length,
+      50,
+    );
+
+    assert.deepEqual(await page<ExportRef>("export-refs", { name: "name00" }), {
+      items: [],
+      total: 0,
+      page: 0,
+      pageSize: 50,
+    });
+  });
+
+  it("returns 404 for missing file or export instead of an empty success", async () => {
+    for (const kind of ["file-exports", "export-refs"]) {
+      assert.equal(
+        (await request(kind, { file: "missing.js", name: "foo" })).status,
+        404,
+      );
+
+      assert.equal(
+        (await request(kind, { repo: "missing", name: "foo" })).status,
+        404,
+      );
+    }
+
+    assert.equal(
+      (await request("export-refs", { name: "missing" })).status,
+      404,
+    );
+  });
+
+  it("falls back to the named declaration when the showcase line is not a declaration", async () => {
+    const rows = [...readChain(db, "app"), ...readChain(db, "other")];
+    const files = readFiles(db);
+
+    const expected = exportRefs(
+      rows,
+      "app",
+      { file: "decl.js", line: 99 },
+      "foo",
+      files,
+    );
+
+    const result = await page<ExportRef>("export-refs", {
+      file: "detached.js",
+      name: "foo",
+      pageSize: "100",
+    });
+
+    assert.deepEqual(result.items, expected);
+    assert.equal(result.total, expected.length);
+    assert.ok(result.items.some((item) => item.line === 998));
+
+    assert.ok(
+      !result.items.some(
+        (item) =>
+          item.role === "call" && item.line === 1 && item.repo === "app",
+      ),
+    );
+  });
+});
+
+function seed(db: IndexDb) {
+  db.exec(`
+    INSERT INTO repo (name, root, at) VALUES ('app','/app',''),('other','/other','');
+  `);
+
+  const file = db.prepare(
+    "INSERT INTO file (repo, id, abs_path) VALUES (?, ?, ?)",
+  );
+
+  for (const repo of ["app", "other"]) {
+    for (const id of [
+      "showcase.js",
+      "decl.js",
+      "empty.js",
+      "caller.js",
+      "direct.js",
+      "star.js",
+      "empty-import.js",
+      "barrel.js",
+      "cycle.js",
+      "cycle-user.js",
+      "detached.js",
+      "detached-user.js",
+      "wrong.js",
+      "wrong-star.js",
+      "ghost-user.js",
+    ]) {
+      file.run(
+        repo,
+        id,
+        `/${repo}/${id}`,
+      );
+    }
+  }
+
+  const showcase = db.prepare(
+    "INSERT INTO export (repo, file, name, decl_file, line) VALUES (?, ?, ?, ?, ?)",
+  );
+
+  for (const [name, line] of [
+    ["foo", 10],
+    ["alias", 10],
+    ["fallback", 99],
+  ] as const) {
+    showcase.run(
+      "app",
+      "showcase.js",
+      name,
+      "decl.js",
+      line,
+    );
+  }
+
+  showcase.run(
+    "app",
+    "showcase.js",
+    "ghost",
+    "ghost.js",
+    1,
+  );
+
+  for (let index = 0; index < 65; index += 1) {
+    showcase.run(
+      "app",
+      "showcase.js",
+      `name${String(index).padStart(2, "0")}`,
+      "empty.js",
+      index + 1,
+    );
+  }
+
+  for (const id of ["decl.js", "barrel.js", "cycle.js", "detached.js"]) {
+    showcase.run(
+      "app",
+      id,
+      "foo",
+      "decl.js",
+      10,
+    );
+  }
+
+  showcase.run(
+    "app",
+    "wrong.js",
+    "foo",
+    "empty.js",
+    1,
+  );
+
+  showcase.run(
+    "other",
+    "showcase.js",
+    "foo",
+    "decl.js",
+    10,
+  );
+
+  db.exec(
+    "UPDATE export SET line = 99 WHERE repo = 'app' AND file = 'detached.js' AND name = 'foo'",
+  );
+
+  const fact = db.prepare(
+    "INSERT INTO fact (repo,file,line,role,name,symbol,decl_kind,origin_file,origin_symbol,origin_repo,access) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  );
+
+  for (const [line, symbol, kind] of [
+    [2, "early", "function"],
+    [10, "foo", "function"],
+    [10, "param", "parameter"],
+  ] as const) {
+    fact.run(
+      "app",
+      "decl.js",
+      line,
+      "decl",
+      "foo",
+      symbol,
+      kind,
+      null,
+      null,
+      null,
+      null,
+    );
+  }
+
+  for (let index = 1; index <= 121; index += 1) {
+    fact.run(
+      "app",
+      "caller.js",
+      index,
+      "call",
+      "foo",
+      `call${index}`,
+      null,
+      "decl.js",
+      "foo",
+      null,
+      null,
+    );
+  }
+
+  fact.run(
+    "app",
+    "caller.js",
+    1,
+    "call",
+    "foo",
+    "duplicate",
+    null,
+    "decl.js",
+    "foo",
+    null,
+    null,
+  );
+
+  for (const [role, access] of [
+    ["ref", "read"],
+    ["ref", "write"],
+    ["type", null],
+  ] as const) {
+    fact.run(
+      "app",
+      "caller.js",
+      10,
+      role,
+      "foo",
+      `${role}${access}`,
+      null,
+      "decl.js",
+      "foo",
+      null,
+      access,
+    );
+  }
+
+  fact.run(
+    "app",
+    "caller.js",
+    998,
+    "call",
+    "foo",
+    "wrongDecl",
+    null,
+    "decl.js",
+    "early",
+    null,
+    null,
+  );
+
+  fact.run(
+    "app",
+    "caller.js",
+    999,
+    "call",
+    "foo",
+    "wrongParam",
+    null,
+    "decl.js",
+    "param",
+    null,
+    null,
+  );
+
+  fact.run(
+    "other",
+    "caller.js",
+    1,
+    "call",
+    "foo",
+    "far",
+    null,
+    "decl.js",
+    "foo",
+    "app",
+    null,
+  );
+
+  fact.run(
+    "other",
+    "caller.js",
+    999,
+    "call",
+    "foo",
+    "otherHome",
+    null,
+    "decl.js",
+    "foo",
+    null,
+    null,
+  );
+
+  const edge = db.prepare(
+    "INSERT INTO file_edge (repo, from_file, to_file, kind, line, to_repo) VALUES (?, ?, ?, ?, ?, ?)",
+  );
+
+  const spec = db.prepare(
+    "INSERT INTO edge_specifier (edge_id, ord, name, line) VALUES (?, ?, ?, ?)",
+  );
+
+  function connect(
+    from: string,
+    to: string,
+    kind: string,
+    line: number,
+    names: string[],
+    fromRepo = "app",
+    toRepo: string | null = null,
+  ) {
+    const id = edge.run(
+      fromRepo,
+      from,
+      to,
+      kind,
+      line,
+      toRepo,
+    ).lastInsertRowid;
+
+    names.forEach((name, ord) =>
+      spec.run(
+        id,
+        ord,
+        name,
+        from === "direct.js" ? 20 + ord : null,
+      ),
+    );
+  }
+
+  connect(
+    "barrel.js",
+    "decl.js",
+    "reexport",
+    1,
+    ["foo"],
+  );
+
+  connect(
+    "cycle.js",
+    "barrel.js",
+    "reexport",
+    2,
+    ["*"],
+  );
+
+  connect(
+    "barrel.js",
+    "cycle.js",
+    "reexport",
+    3,
+    ["foo"],
+  );
+
+  connect(
+    "direct.js",
+    "decl.js",
+    "import",
+    4,
+    ["foo", "foo"],
+  );
+
+  connect(
+    "star.js",
+    "decl.js",
+    "import",
+    30,
+    ["*"],
+  );
+
+  connect(
+    "empty-import.js",
+    "decl.js",
+    "import",
+    40,
+    [],
+  );
+
+  connect(
+    "cycle-user.js",
+    "cycle.js",
+    "import",
+    50,
+    ["foo"],
+  );
+
+  connect(
+    "detached-user.js",
+    "detached.js",
+    "import",
+    60,
+    ["foo"],
+  );
+
+  connect(
+    "wrong-star.js",
+    "wrong.js",
+    "import",
+    70,
+    ["*", "foo"],
+  );
+
+  connect(
+    "ghost-user.js",
+    "showcase.js",
+    "import",
+    80,
+    ["ghost"],
+  );
+
+  connect(
+    "decl.js",
+    "decl.js",
+    "import",
+    90,
+    ["foo"],
+  );
+
+  connect(
+    "direct.js",
+    "decl.js",
+    "import",
+    100,
+    ["foo"],
+    "other",
+    "app",
+  );
+}

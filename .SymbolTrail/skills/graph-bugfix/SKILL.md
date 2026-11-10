@@ -1,0 +1,16 @@
+---
+name: graph-bugfix
+description: >-
+  Diagnose bugs and implement requested fixes with source evidence and regression
+  checks. Use SymbolTrail MCP for unresolved relationships. Excludes diff-only review
+  and standalone test generation.
+---
+
+# Diagnose and fix a bug
+
+Use [graph-orchestrator](../graph-orchestrator/SKILL.md), unless already loaded, for tool choice, source reuse, evidence boundaries, and continuations. Diagnosis alone does not authorize project edits; steps 3–4 apply only to a requested repair. Reproductions and regressions exercise the affected layer's public entry point.
+
+1. Establish expected versus observed behavior, inputs, and relevant event order. Reuse an existing reproduction; add an isolated reproduction when permitted and needed to establish the violation. If reproduction is unavailable or verification is excluded, record the alternative evidence and limitation.
+2. Identify the source operation violating the contract: a read, condition, assignment, argument, or return. Forwarding a value or finding a call edge alone does not establish the cause.
+3. For a requested fix, correct that cause while preserving the remaining contract. Select neighboring inputs, error paths, or event orderings affected by the cause. Do not relax requirements or expected results to make checks pass.
+4. When verification is permitted, verify the implemented fix using a regression that distinguishes faulty and corrected behavior. Reuse an existing check when it already does so. Show the original failure and corrected result where practical, with isolation that preserves unrelated work; run required project checks. If verification is unavailable or excluded, report the missing proof. A diagnosis-only request does not require writing a regression.

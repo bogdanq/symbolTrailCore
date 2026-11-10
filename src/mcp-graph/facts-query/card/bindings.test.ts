@@ -1,0 +1,347 @@
+import assert from "node:assert/strict";
+import * as fs from "node:fs";
+import { execFileSync } from "node:child_process";
+import { it } from "node:test";
+import { extractFacts } from "../../../code-index/lang/index.ts";
+import { runCardTool as deliverCard } from "../../dispatch.ts";
+import { collectDelivery as runCardTool } from "../../context-delivery-fixture.ts";
+import type { GraphData } from "../../types.ts";
+import { project, withFiles } from "./fixture.ts";
+
+function withSources<T>(
+  sources: Record<string, string>,
+  run: (graph: GraphData) => T,
+): T {
+  return withFiles(sources, (root, absolute) => {
+    const files = Object.fromEntries(
+      Object.entries(sources).map(([file, code]) => [
+        file,
+        { absPath: absolute[file], facts: extractFacts(code, file).facts },
+      ]),
+    );
+
+    return run(project(files, root));
+  });
+}
+
+for (const extension of ["js", "ts"]) {
+  it(`includes the exact import and renamed reexport in ${extension}`, () => {
+    const sources = {
+      [`core.${extension}`]:
+        "export function normalizeLimit(value) { return value ?? 2; }\n",
+      [`public.${extension}`]: `export { normalizeLimit as selectLimit } from './core.${extension}';\n`,
+      [`run.${extension}`]: [
+        `import { selectLimit } from './public.${extension}';`,
+        `import { unused } from './unused.${extension}';`,
+        "export function runBatch(items, limit) {",
+        "  return items.slice(0, selectLimit(limit));",
+        "}",
+      ].join("\n"),
+      [`unused.${extension}`]: "export const unused = 'unrelated';\n",
+    };
+
+    return withSources(sources, async (graph) => {
+      const file = `run.${extension}`;
+      const targetFile = `core.${extension}`;
+
+      const target = graph.factsMap[targetFile].facts.find(
+        (fact) => fact.role === "decl" && fact.name === "normalizeLimit",
+      );
+
+      assert.ok(target);
+
+      for (const fact of graph.factsMap[file].facts) {
+        if (fact.role === "call" && fact.name === "selectLimit")
+          fact.origin = { file: targetFile, symbol: target.symbol };
+      }
+
+      const callees = await runCardTool(
+        graph,
+        "callees",
+        { queries: [{ file, symbol: "runBatch" }] },
+      );
+
+      assert.ok(callees.includes(`source ${file}:3-5`), callees);
+      assert.ok(callees.includes(`source ${file}:1-1`), callees);
+      assert.ok(callees.includes(`source public.${extension}:1-1`), callees);
+
+      assert.ok(
+        callees.includes(sources[`public.${extension}`].trim()),
+        callees,
+      );
+
+      assert.doesNotMatch(callees, /unrelated|import \{ unused \}/);
+
+      const callers = await runCardTool(
+        graph,
+        "callers",
+        { queries: [{ file: targetFile, symbol: "normalizeLimit" }] },
+      );
+
+      assert.ok(callers.includes(`source public.${extension}:1-1`), callers);
+      assert.equal((callers.match(/return items\.slice/g) ?? []).length, 1);
+    });
+  });
+}
+
+it("includes a registry and its local alias without claiming runtime dispatch", () => {
+  const sources = {
+    "dispatch.ts": "export function dispatch(items) { return items; }\n",
+    "registry.ts": [
+      "import { dispatch } from './dispatch';",
+      "const forward = dispatch;",
+      "export const commands = {",
+      "  send: forward,",
+      "};",
+    ].join("\n"),
+    "main.ts": [
+      "import { commands } from './registry';",
+      "export function execute(name, items) {",
+      "  return commands[name](items);",
+      "}",
+    ].join("\n"),
+  };
+
+  return withSources(sources, async (graph) => {
+    const text = await runCardTool(
+      graph,
+      "callees",
+      { queries: [{ file: "main.ts", symbol: "execute" }] },
+    );
+
+    assert.match(text, /^source main\.ts:1-1$/m);
+    assert.match(text, /^source registry\.ts:3-5$/m);
+    assert.match(text, /^source registry\.ts:2-2$/m);
+    assert.match(text, /^source registry\.ts:1-1$/m);
+    assert.match(text, /4    send: forward,/);
+    assert.match(text, /2  const forward = dispatch;/);
+    assert.doesNotMatch(text, /^source dispatch\.ts/m);
+  });
+});
+
+it("delivers a binding registry larger than one response exactly once", () => {
+  const payload = "registry-payload-".repeat(1400);
+
+  const sources = {
+    "registry.js": `export const registry = { payload: '${payload}' };\n`,
+    "main.js":
+      "import { registry } from './registry.js';\nfunction run() {\n  return registry.payload;\n}\n",
+  };
+
+  return withSources(sources, async (graph) => {
+    const args = { queries: [{ file: "main.js", symbol: "run" }] };
+
+    const initial = await deliverCard(
+      graph,
+      "callees",
+      args,
+    );
+
+    assert.ok(initial.length <= 16_000, String(initial.length));
+    assert.match(initial, /more: "page:3\./);
+
+    const complete = await runCardTool(
+      graph,
+      "callees",
+      args,
+    );
+
+    assert.equal(
+      (complete.match(/^source registry\.js:1-1$/gm) ?? []).length,
+      1,
+    );
+
+    assert.equal(complete.split(payload).length - 1, 1);
+    assert.ok(complete.includes(sources["registry.js"].trim()));
+
+    assert.doesNotMatch(
+      complete,
+      /context limited|source-omitted|truncated|^page /m,
+    );
+  });
+});
+
+it("does not attach imports shadowed by parameters or local declarations", () => {
+  const sources = {
+    "a.js": "export function foo() { return 1; }\n",
+    "b.js": [
+      "import { foo } from './a.js';",
+      "export function run(foo) {",
+      "  return foo();",
+      "}",
+    ].join("\n"),
+  };
+
+  return withSources(sources, async (graph) => {
+    const text = await runCardTool(
+      graph,
+      "callees",
+      { queries: [{ file: "b.js", symbol: "run" }] },
+    );
+
+    assert.match(text, /^source b\.js:2-4$/m);
+    assert.doesNotMatch(text, /^source b\.js:1-1$/m);
+    assert.doesNotMatch(text, /import \{ foo \}/);
+  });
+});
+
+it("terminates reexport cycles and delivers each batch element independently", () => {
+  const sources = {
+    "a.js": "export { foo } from './b.js';\n",
+    "b.js": "export { foo } from './a.js';\n",
+    "run.js":
+      "import { foo } from './a.js';\nfunction run() {\n  return foo();\n}\n",
+  };
+
+  return withSources(sources, async (graph) => {
+    const query = { file: "run.js", symbol: "run" };
+
+    const text = await runCardTool(
+      graph,
+      "callees",
+      { queries: [query, query] },
+    );
+
+    const blocks = text
+      .split(/^\[\d+\]\n/gm)
+      .slice(1)
+      .map((block) => block.trim());
+
+    assert.equal(blocks.length, 2);
+    assert.equal(blocks[0], blocks[1]);
+
+    for (const block of blocks) {
+      assert.equal((block.match(/^source a\.js:1-1$/gm) ?? []).length, 1);
+      assert.equal((block.match(/^source b\.js:1-1$/gm) ?? []).length, 1);
+      assert.equal((block.match(/^source run\.js:1-1$/gm) ?? []).length, 1);
+      assert.equal((block.match(/return foo\(\);/g) ?? []).length, 1);
+    }
+  });
+});
+
+it("delivers every binding statement within bounded batch responses", () => {
+  const sources: Record<string, string> = {};
+
+  for (let index = 0; index < 8; index++) {
+    sources[`table${index}.js`] =
+      `export const table = { value: '${"x".repeat(1900)}' };\n`;
+
+    sources[`run${index}.js`] =
+      `import { table } from './table${index}.js';\nfunction run${index}() {\n  return table.value + '${"y".repeat(1300)}';\n}\n`;
+  }
+
+  return withSources(sources, async (graph) => {
+    const queries = Array.from({ length: 8 }, (_, index) => ({
+      file: `run${index}.js`,
+      symbol: `run${index}`,
+    }));
+
+    const initial = await deliverCard(
+      graph,
+      "callees",
+      { queries },
+    );
+
+    assert.ok(initial.length <= 16_000, String(initial.length));
+    assert.match(initial, /more: "page:3\./);
+
+    const text = await runCardTool(
+      graph,
+      "callees",
+      { queries },
+    );
+
+    assert.doesNotMatch(text, /source-omitted|context limited/);
+    assert.match(text, /^\[8\]$/m);
+    assert.match(text, /run7  run7\.js:2:10-4/);
+
+    for (let index = 0; index < queries.length; index++) {
+      const file = `table${index}.js`;
+
+      assert.equal(
+        (text.match(new RegExp(`^source table${index}\\.js:1-1$`, "gm")) ?? [])
+          .length,
+        1,
+      );
+
+      assert.ok(text.includes(sources[file].trim()), file);
+
+      const independent = await runCardTool(
+        graph,
+        "callees",
+        { queries: [queries[index]] },
+      );
+
+      const block = text
+        .split(new RegExp(`^\\[${index + 1}\\]\\n`, "m"))[1]
+        .split(/^\[\d+\]\n/m)[0]
+        .trim();
+
+      assert.equal(block, independent.trim());
+    }
+  });
+});
+
+it("does not repeat a reviewed registry as binding source outside its diff", () => {
+  const sources = {
+    "dispatch.js": "export function dispatch(items) { return items; }\n",
+    "registry.js":
+      "import { dispatch } from './dispatch.js';\nexport const commands = { send: dispatch };\n",
+    "main.js":
+      "import { commands } from './registry.js';\nfunction execute(name, items) {\n  const command = commands[name];\n  return command(items);\n}\n",
+  };
+
+  return withSources(sources, async (graph) => {
+    const root = graph.meta.root;
+
+    const target = graph.factsMap["registry.js"].facts.find(
+      (fact) => fact.role === "decl" && fact.name === "commands",
+    );
+
+    assert.ok(target);
+
+    graph.fileMap["registry.js"].exports.commands = {
+      file: "registry.js",
+      line: target.line,
+    };
+
+    for (const fact of graph.factsMap["main.js"].facts) {
+      if (fact.role === "ref" && fact.name === "commands")
+        fact.origin = { file: "registry.js", symbol: target.symbol };
+    }
+
+    execFileSync(
+      "git",
+      ["init"],
+      { cwd: root, stdio: "ignore" },
+    );
+
+    execFileSync(
+      "git",
+      ["add", "."],
+      { cwd: root, stdio: "ignore" },
+    );
+
+    execFileSync(
+      "git",
+      ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-m", "fixture"],
+      { cwd: root, stdio: "ignore" },
+    );
+
+    fs.writeFileSync(
+      `${root}/registry.js`,
+      sources["registry.js"].replace("send:", "ship:"),
+    );
+
+    const text = await runCardTool(
+      graph,
+      "review",
+      { queries: [{ files: ["registry.js"] }] },
+    );
+
+    assert.match(text, /^diff --git a\/registry\.js b\/registry\.js$/m);
+    assert.match(text, /^source main\.js:2-5$/m);
+    assert.match(text, /^source main\.js:1-1$/m);
+    assert.doesNotMatch(text, /^source registry\.js/m);
+  });
+});

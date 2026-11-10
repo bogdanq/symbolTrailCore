@@ -1,0 +1,15 @@
+export const DECL_SORTS = new Set<string>([
+  "symbol",
+  "snippet",
+  "line",
+  "name",
+  "file",
+  "kind",
+  "signature",
+  "repo",
+  "lineStart",
+  "lineEnd",
+  "spanStart",
+  "spanEnd",
+  "parent",
+]);

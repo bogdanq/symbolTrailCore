@@ -1,0 +1,9 @@
+node_modules
+dist
+.SymbolTrail
+file-map.json
+intra-map.json
+facts-map.json
+package-lock.json
+*.png
+*.sqlite

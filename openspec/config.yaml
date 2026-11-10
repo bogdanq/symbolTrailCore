@@ -1,0 +1,27 @@
+schema: graph-spec
+
+# Shared graph protocol; operation-specific artifact rules live in schema.yaml.
+context: |
+  Use graph-orchestrator for intent, evidence, paging and freshness.
+  Graph MCP provides indexed relationships; read current source and run checks
+  with execution tools. OpenSpec is explicitly selected, not a prerequisite
+  for standalone work requests.
+  Proposal explains why. Impact records researched anchors and source lines;
+  missing evidence requires targeted research before readiness is claimed.
+  Specs define behavior, design selects an approach, tasks include verification.
+  Do not paste whole cards/JSON or invent card fields.
+
+operations:
+  apply:
+    guidance:
+      - "Work within the requested change and researched anchors in impact/specs. Add justified new test/doc/edit anchors when required; do not omit necessary work just because an old list is incomplete."
+      - "Investigate open questions with targeted tools; reuse valid evidence. No fixed one-query cap or full graph walk is required."
+      - "Follow page arguments including view; open changes entity/scope. End of pages proves only that selection in index coverage."
+      - "A task checkbox describes one coherent result and its verification. Mark it complete only when that result is supported."
+  archive:
+    guidance:
+      - "Verify requested acceptance against current source and actual check results before archiving. Archive only when the user selected that operation."
+      - "Compare observed source bytes/hashes and published index versions when available. SQLite/WAL mtimes and HEAD are not publication ids; matching publication does not prove the working tree matches it. Missing evidence remains unknown."
+      - "Changed source invalidates dependent claims; recheck relevant bodies/consumers. A new index publication requires reconsidering affected links; reuse unaffected evidence. Copy supplied paging arguments and never merge pages from different views."
+      - "Resolve aliases, reexports and relevant dynamic entry points for a promised complete edit. If material coverage cannot be established, agree on known-site scope; preserve earlier explicit authorization."
+      - "Reconcile changed requirements with the selected artifacts. A new internal call alone is not a behavior change. No automatic rollback or invented combined graph score."
