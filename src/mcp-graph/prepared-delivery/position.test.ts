@@ -80,6 +80,36 @@ it("preserves empty, trailing-newline and CRLF position metadata", () => {
   );
 });
 
+it("restores file and range pointers inside grouped source and repository sections", () => {
+  const text = [
+    "source a.js",
+    "  1-3",
+    "    1  first();",
+    "  8-10",
+    "    8  second();",
+    "repo right",
+    "  source a.js",
+    "    2-4",
+    "      2  third();",
+  ].join("\n");
+
+  const content = deliveryContent(text, new Set());
+
+  const cases: [string, string][] = [
+    ["first", "line 3 · column 7 · source a.js:1-3"],
+    ["second", "line 5 · column 7 · source a.js:8-10"],
+    ["third", "line 9 · column 9 · source a.js:2-4"],
+  ];
+
+  for (const [needle, position] of cases) {
+    checkPosition(
+      content,
+      text.indexOf(needle),
+      position,
+    );
+  }
+});
+
 it("delivers a leading newline when it fits an otherwise exhausted budget", () => {
   const content = deliveryContent("\n" + "a".repeat(1000), new Set());
 

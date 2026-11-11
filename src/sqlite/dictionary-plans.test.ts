@@ -216,6 +216,15 @@ it("проверяет использование объявлений адре�
         `${address}\n${plan.join("\n")}`,
       );
     }
+
+    assert.ok(plan.includes("MATERIALIZE imported_targets"), plan.join("\n"));
+
+    for (const index of ["file_edge_in_same", "file_edge_in_other"]) {
+      assert.ok(
+        plan.some((step) => step.startsWith(`SEARCH e USING INDEX ${index} `)),
+        plan.join("\n"),
+      );
+    }
   }
 
   finally {

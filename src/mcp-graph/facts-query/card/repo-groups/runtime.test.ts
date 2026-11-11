@@ -35,7 +35,7 @@ const fields: Record<ToolName, string[]> = {
     "more",
   ],
   cycles: ["file", "repo", "scope", "more"],
-  dead: ["file", "symbol", "repo", "more"],
+  dead: ["src", "repo", "more"],
   review: ["files", "repo", "more"],
   map: ["prefix", "q", "repo", "more"],
 };

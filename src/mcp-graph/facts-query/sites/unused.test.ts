@@ -37,6 +37,7 @@ describe("unused / implementations", () => {
       },
       { root: "/proj" },
     );
+
     const env = graphQuery(g, { file: "a.js", symbol: "bar", view: "unused" });
     assert.equal(env.of?.file, "a.js");
     assert.equal(env.of?.name, "bar");
@@ -101,13 +102,19 @@ describe("unused / implementations", () => {
       },
       { root: "/proj" },
     );
+
     const env = graphQuery(g, { file: "a.js", view: "unused" });
     assert.equal(env.of?.file, "a.js");
     assert.equal(env.of?.role, "file");
     assert.equal(env.count, 2);
     assert.deepEqual(env.sites, []);
     assert.deepEqual(env.counts, { prod: 2, test: 0 });
-    assert.deepEqual((env.hits ?? []).map((h) => h.name).sort(), ["bar", "local"]);
+
+    assert.deepEqual((env.hits ?? []).map((h) => h.name).sort(), [
+      "bar",
+      "local",
+    ]);
+
     assert.equal(
       env.hits?.some((h) => h.name === "foo"),
       false,
@@ -115,10 +122,19 @@ describe("unused / implementations", () => {
 
     const repo = graphQuery(g, { view: "unused" });
     assert.equal(repo.of, undefined);
-    assert.deepEqual((repo.hits ?? []).map((h) => h.name).sort(), ["bar", "local"]);
+
+    assert.deepEqual((repo.hits ?? []).map((h) => h.name).sort(), [
+      "bar",
+      "local",
+    ]);
+
     const one = graphQuery(g, { files: ["a.js"], view: "unused" });
     assert.equal(one.of?.file, "a.js");
-    assert.deepEqual((one.hits ?? []).map((h) => h.name).sort(), ["bar", "local"]);
+
+    assert.deepEqual((one.hits ?? []).map((h) => h.name).sort(), [
+      "bar",
+      "local",
+    ]);
   });
 
   it("impact hides test sites unless include test; unused counts prod 0", () => {
@@ -126,7 +142,9 @@ describe("unused / implementations", () => {
       {
         "a.js": file("a.js", {
           exports: { foo: { file: "a.js", line: 1 } },
-          in: [{ from: "a.test.js", kind: "import", specifiers: ["foo"], line: 1 }],
+          in: [
+            { from: "a.test.js", kind: "import", specifiers: ["foo"], line: 1 },
+          ],
         }),
         "a.test.js": file("a.test.js", {
           tag: "test",
@@ -159,19 +177,28 @@ describe("unused / implementations", () => {
       },
       { root: "/proj" },
     );
+
     const impact = graphQuery(g, { file: "a.js", symbol: "foo" });
     assert.equal(impact.count, 0);
     assert.deepEqual(impact.sites, []);
+
     const withTest = graphQuery(g, {
       file: "a.js",
       symbol: "foo",
       include: ["test"],
     });
+
     assert.equal(
       withTest.sites.some((s) => s.role === "call" && s.file === "a.test.js"),
       true,
     );
-    const unused = graphQuery(g, { file: "a.js", symbol: "foo", view: "unused" });
+
+    const unused = graphQuery(g, {
+      file: "a.js",
+      symbol: "foo",
+      view: "unused",
+    });
+
     assert.equal(unused.count, 0);
     assert.deepEqual(unused.sites, []);
     assert.equal(unused.counts?.prod, 0);
@@ -214,15 +241,19 @@ describe("unused / implementations", () => {
       },
       { root: "/proj" },
     );
+
     const env = graphQuery(g, { file: "a.js", view: "unused" });
+
     assert.equal(
       env.hits?.some((h) => h.name === "C"),
       true,
     );
+
     assert.equal(
       env.hits?.some((h) => h.name === "h"),
       true,
     );
+
     assert.equal(
       env.hits?.some((h) => h.name === "constructor"),
       false,
@@ -257,7 +288,9 @@ describe("unused / implementations", () => {
       },
       { root: "/proj" },
     );
+
     const unusedEnv = graphQuery(unusedH, { file: "a.js", view: "unused" });
+
     assert.ok(
       unusedEnv.hits?.some(
         (h) => h.name === "h" && h.symbol === "a.js/apply//h/parameter",
@@ -301,7 +334,9 @@ describe("unused / implementations", () => {
       },
       { root: "/proj" },
     );
+
     const calledEnv = graphQuery(calledH, { file: "a.js", view: "unused" });
+
     assert.equal(
       calledEnv.hits?.some((h) => h.name === "h"),
       false,
@@ -310,24 +345,48 @@ describe("unused / implementations", () => {
   });
 
   it("import { foo } through barrel keeps foo in a.js live", () => {
-    const g = graphFromMaps(barrelFileMap(true), barrelFacts(), { root: "/proj" });
-    const symbol = graphQuery(g, { file: "a.js", symbol: "foo", view: "unused" });
+    const g = graphFromMaps(
+      barrelFileMap(true),
+      barrelFacts(),
+      { root: "/proj" },
+    );
+
+    const symbol = graphQuery(g, {
+      file: "a.js",
+      symbol: "foo",
+      view: "unused",
+    });
+
     assert.ok((symbol.count ?? 0) > 0);
+
     assert.equal(
       symbol.sites.some(
         (s) => s.role === "import" && s.file === "b.js" && s.name === "foo",
       ),
       true,
     );
+
     const catalog = graphQuery(g, { file: "a.js", view: "unused" });
+
     assert.equal(
       (catalog.hits ?? []).some((h) => h.name === "foo"),
       false,
     );
+
     assert.equal(catalog.counts?.prod, 0);
 
-    const alone = graphFromMaps(barrelFileMap(false), barrelFacts(), { root: "/proj" });
-    const dead = graphQuery(alone, { file: "a.js", symbol: "foo", view: "unused" });
+    const alone = graphFromMaps(
+      barrelFileMap(false),
+      barrelFacts(),
+      { root: "/proj" },
+    );
+
+    const dead = graphQuery(alone, {
+      file: "a.js",
+      symbol: "foo",
+      view: "unused",
+    });
+
     assert.equal(dead.count, 0);
     assert.deepEqual(dead.sites, []);
   });
@@ -335,26 +394,32 @@ describe("unused / implementations", () => {
   it("SQL unused catalog follows reexport to the import in b.js", () => {
     const live = sqlUnused(barrelMaps(true));
     assert.ok((live.symbol.count ?? 0) > 0);
+
     assert.equal(
       live.symbol.sites.some((s) => s.role === "import" && s.file === "b.js"),
       true,
     );
+
     assert.equal(
       (live.catalog.hits ?? []).some((h) => h.name === "foo"),
       false,
     );
+
     assert.equal(live.catalog.counts?.prod, 0);
 
     const alone = sqlUnused(barrelMaps(false));
+
     assert.equal(
       alone.catalog.hits?.some((h) => h.name === "foo"),
       true,
     );
+
     assert.equal(alone.catalog.counts?.prod, 1);
   });
 
   it("unused catalog keeps full counts when limit slices hits", () => {
     const facts = [];
+
     for (let i = 0; i < 11; i++) {
       facts.push({
         role: "decl" as const,
@@ -364,11 +429,13 @@ describe("unused / implementations", () => {
         declKind: "function" as const,
       });
     }
+
     const g = graphFromMaps(
       { "a.js": file("a.js") },
       { "a.js": { facts } },
       { root: "/proj" },
     );
+
     const env = graphQuery(g, { file: "a.js", view: "unused", limit: 10 });
     assert.equal(env.hits?.length, 10);
     assert.equal(env.counts?.prod, 11);
@@ -377,9 +444,17 @@ describe("unused / implementations", () => {
 
   it("unused catalog skips anonymous and type field, keeps parameter c", () => {
     const maps = anonymousMaps();
-    const g = graphFromMaps(maps.fileMap, maps.factsMap, { root: "/proj" });
+
+    const g = graphFromMaps(
+      maps.fileMap,
+      maps.factsMap,
+      { root: "/proj" },
+    );
+
     const env = graphQuery(g, { file: "a.js", view: "unused" });
+
     const names = (env.hits ?? []).map((h) => h.name);
+
     assert.equal(names.includes("anonymous"), false);
     assert.equal(names.includes("x"), false);
     assert.equal(names.includes("c"), true);
@@ -387,15 +462,14 @@ describe("unused / implementations", () => {
     assert.equal(names.includes("y"), true);
     assert.equal(env.counts?.prod, 4);
 
-    const anon = deadCard(g, { file: "a.js", symbol: "anonymous" });
-    const field = deadCard(g, { file: "a.js", symbol: "x" });
-    const foo = deadCard(g, { file: "a.js", symbol: "Foo" });
-    assert.equal(anon, "");
-    assert.equal(field, "");
-    assert.match(foo, /dead/);
+    const catalog = deadCard(g, { src: "a.js" });
+    assert.doesNotMatch(catalog, /\banonymous\b|\bx\b/);
+    assert.match(catalog, /Foo/);
 
     const sql = sqlCatalog(maps);
+
     const sqlNames = (sql.hits ?? []).map((h) => h.name);
+
     assert.equal(sqlNames.includes("anonymous"), false);
     assert.equal(sqlNames.includes("x"), false);
     assert.equal(sqlNames.includes("c"), true);
@@ -470,23 +544,45 @@ function sqlCatalog(maps: RepoMaps): FactsEnvelope {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "unused-anon-"));
   const dbPath = path.join(dir, "index.sqlite");
   const writeDb = openIndex(dbPath);
+
   try {
-    writeRepo(writeDb, "app", maps, { root: "/proj", at: "t" });
-  } finally {
+    writeRepo(
+      writeDb,
+      "app",
+      maps,
+      { root: "/proj", at: "t" },
+    );
+  }
+
+  finally {
     writeDb.close();
   }
+
   const db = openIndexRead(dbPath);
+
   try {
     const skel = readFileSkeleton(db, "app");
-    const sqlGraph = graphFromMaps(skel, {}, { root: "/proj", at: "t" }, { repo: "app" });
+
+    const sqlGraph = graphFromMaps(
+      skel,
+      {},
+      { root: "/proj", at: "t" },
+      { repo: "app" },
+    );
+
     sqlGraph.sql = { db, repo: "app" };
+
     const index = indexFromMaps([sqlGraph], {
       root: dir,
       roots: [{ name: "app", path: "/proj" }],
     });
+
     index.db = db;
+
     return graphQuery(index, { file: "a.js", view: "unused" });
-  } finally {
+  }
+
+  finally {
     db.close();
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -513,15 +609,29 @@ function barrelFileMap(withImporter: boolean) {
     "a.js": file("a.js", {
       exports: { foo: { file: "a.js", line: 1 } },
       in: [
-        { from: "barrel.js", kind: "reexport" as const, specifiers: ["foo"], line: 1 },
+        {
+          from: "barrel.js",
+          kind: "reexport" as const,
+          specifiers: ["foo"],
+          line: 1,
+        },
       ],
     }),
     "barrel.js": file("barrel.js", {
       exports: { foo: { file: "a.js", line: 1 } },
-      out: [{ to: "a.js", kind: "reexport" as const, specifiers: ["foo"], line: 1 }],
+      out: [
+        { to: "a.js", kind: "reexport" as const, specifiers: ["foo"], line: 1 },
+      ],
       ...(withImporter
         ? {
-            in: [{ from: "b.js", kind: "import" as const, specifiers: ["foo"], line: 1 }],
+            in: [
+              {
+                from: "b.js",
+                kind: "import" as const,
+                specifiers: ["foo"],
+                line: 1,
+              },
+            ],
           }
         : {}),
     }),
@@ -529,7 +639,12 @@ function barrelFileMap(withImporter: boolean) {
       ? {
           "b.js": file("b.js", {
             out: [
-              { to: "barrel.js", kind: "import" as const, specifiers: ["foo"], line: 1 },
+              {
+                to: "barrel.js",
+                kind: "import" as const,
+                specifiers: ["foo"],
+                line: 1,
+              },
             ],
           }),
         }
@@ -547,30 +662,59 @@ function barrelMaps(withImporter: boolean): RepoMaps {
   };
 }
 
-function sqlUnused(maps: RepoMaps): { symbol: FactsEnvelope; catalog: FactsEnvelope } {
+function sqlUnused(maps: RepoMaps): {
+  symbol: FactsEnvelope;
+  catalog: FactsEnvelope;
+} {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "unused-barrel-"));
   const dbPath = path.join(dir, "index.sqlite");
   const writeDb = openIndex(dbPath);
+
   try {
-    writeRepo(writeDb, "app", maps, { root: "/proj", at: "t" });
-  } finally {
+    writeRepo(
+      writeDb,
+      "app",
+      maps,
+      { root: "/proj", at: "t" },
+    );
+  }
+
+  finally {
     writeDb.close();
   }
+
   const db = openIndexRead(dbPath);
+
   try {
     const skel = readFileSkeleton(db, "app");
-    const sqlGraph = graphFromMaps(skel, {}, { root: "/proj", at: "t" }, { repo: "app" });
+
+    const sqlGraph = graphFromMaps(
+      skel,
+      {},
+      { root: "/proj", at: "t" },
+      { repo: "app" },
+    );
+
     sqlGraph.sql = { db, repo: "app" };
+
     const index = indexFromMaps([sqlGraph], {
       root: dir,
       roots: [{ name: "app", path: "/proj" }],
     });
+
     index.db = db;
+
     return {
-      symbol: graphQuery(index, { file: "a.js", symbol: "foo", view: "unused" }),
+      symbol: graphQuery(index, {
+        file: "a.js",
+        symbol: "foo",
+        view: "unused",
+      }),
       catalog: graphQuery(index, { file: "a.js", view: "unused" }),
     };
-  } finally {
+  }
+
+  finally {
     db.close();
     fs.rmSync(dir, { recursive: true, force: true });
   }

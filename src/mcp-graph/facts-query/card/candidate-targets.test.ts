@@ -108,17 +108,12 @@ it("library choices preserve external identity, scope and possible caller counte
   });
 });
 
-it("dead marks candidate-only declarations uncertain in address and catalog views", async () => {
+it("dead marks candidate-only declarations uncertain in the scoped catalog", async () => {
   await withCandidateSources((maps, sql) => {
-    const args = { file: "targets.ts", symbol: "second" };
-    const text = deadCard(maps, args);
-    assert.equal(deadCard(sql, args), text);
-    assert.match(text, /^second.*uncertain$/m);
-    assert.match(text, /prod 0 · test 0/);
-    assert.match(text, /possible usages 1/);
-    assert.match(text, /possible entry\.ts:2/);
+    const args = { src: "targets.ts" };
+    const catalog = deadCard(maps, args);
 
-    const catalog = deadCard(sql, { file: "targets.ts" });
+    assert.equal(deadCard(sql, args), catalog);
     assert.match(catalog, /uncertain 1 · possible usages exist/);
     assert.match(catalog, /second.*uncertain · possible 1/);
   });

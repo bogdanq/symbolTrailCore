@@ -74,6 +74,6 @@ export function writeSelective(
   );
 
   if (gone.length > 0 || replace.length > 0 || resolveOnly.length > 0) {
-    writers.gcLibs.run(repoName, repoName);
+    writers.gcLibs.run({ repo: repoName });
   }
 }

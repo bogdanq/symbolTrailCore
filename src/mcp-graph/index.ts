@@ -33,7 +33,7 @@ server.registerTool(
   "callers",
   {
     description:
-      "Consumers of a declaration, or file declarations when symbol is omitted. Returns a text card, not JSON. Continue with more from the card.",
+      "Indexed consumers of an identified declaration: calls and non-call uses, with enclosing source when available. Use for declaration-specific usages and use-site behavior. Without symbol, lists file declarations. Text card; follow supplied continuations.",
     inputSchema: toolInputSchemas.callers,
   },
   async (args) => cardResult("callers", args as Record<string, unknown>),
@@ -43,7 +43,7 @@ server.registerTool(
   "callees",
   {
     description:
-      "Calls made by a function body: signature header, outgoing calls and indexed definition addresses. Definition kinds distinguish parameters from function implementations. Returns a text card, not JSON.",
+      "Outgoing indexed calls of a selected declaration, with target addresses and available source bodies for the declaration and targets. Parameters, types and bindings are not runtime implementation proof. Text card; follow supplied continuations.",
     inputSchema: toolInputSchemas.callees,
   },
   async (args) => cardResult("callees", args as Record<string, unknown>),
@@ -53,7 +53,7 @@ server.registerTool(
   "find",
   {
     description:
-      "Locate code by name, semantic vector query q, issue, sha or file+line. One hit opens its card; multiple hits return a list. Returns text, not JSON.",
+      "Find indexed locations by name, semantic q, issue, sha or file+line. Returns locations or an automatically opened callers card of consumers. Use to locate code, not to request a declaration body. Text card; follow the returned format.",
     inputSchema: toolInputSchemas.find,
   },
   async (args) => cardResult("find", args as Record<string, unknown>),
@@ -63,7 +63,7 @@ server.registerTool(
   "shape",
   {
     description:
-      "Recorded calls by name: summary, forms and sites grouped by file. Copy page to continue remaining places across forms or within the selected form. argsCount 0 matches empty recorded args. Returns text, not JSON.",
+      "Name/form inventory of recorded calls, not consumers of one resolved declaration. Includes site snippets, no enclosing bodies. Use callers for declaration-specific usages. argsCount counts recorded args entries, not runtime arity. Text card; follow supplied continuations.",
     inputSchema: toolInputSchemas.shape,
   },
   async (args) => cardResult("shape", args as Record<string, unknown>),
@@ -73,7 +73,7 @@ server.registerTool(
   "cycles",
   {
     description:
-      'Import cycles as a.js → b.js edges. scope: "repo" selects cycles between snapshots. Returns text, not JSON.',
+      'File import/reexport cycle edges; file selects its entire strongly connected component. scope: "repo" reports global cross-snapshot cycles without applying file/repo filters. Text card; follow supplied content continuations.',
     inputSchema: toolInputSchemas.cycles,
   },
   async (args) => cardResult("cycles", args as Record<string, unknown>),
@@ -83,7 +83,7 @@ server.registerTool(
   "dead",
   {
     description:
-      "Dead-code candidates: a catalog without symbol, or live/dead status and counts with file+symbol. Returns text, not JSON.",
+      "Unused-code candidates in an indexed file or folder. Returns a text card.",
     inputSchema: toolInputSchemas.dead,
   },
   async (args) => cardResult("dead", args as Record<string, unknown>),
@@ -93,7 +93,7 @@ server.registerTool(
   "review",
   {
     description:
-      "Git diff HEAD with external sites of changed or deleted declarations. Each query's files share one review scope. Pointers guide source verification. Reuse the returned diff instead of reading it again.",
+      "Git diff HEAD plus external usage pointers and available source context. Each query's files share one review scope. Untracked files are absent; this is evidence, not a review verdict. Reuse the supplied diff and follow supplied continuations.",
     inputSchema: toolInputSchemas.review,
   },
   async (args) => cardResult("review", args as Record<string, unknown>),
@@ -103,7 +103,7 @@ server.registerTool(
   "map",
   {
     description:
-      "Inspect an area by folder prefix or semantic vector query q. Returns an overview of doors, import/reexport neighbors, inside and git hotspots as a text card. Copy a supplied page call to continue only its section in the same area; open selects the first door. Complete counts overview rows, not runtime paths.",
+      "Area overview by snapshot-relative prefix or semantic q: production call targets from outside/inside the area, import/reexport neighbors, and Git hotspots. Not a complete declaration inventory; no source bodies. Text card; continue each required section separately.",
     inputSchema: toolInputSchemas.map,
   },
   async (args) => cardResult("map", args as Record<string, unknown>),

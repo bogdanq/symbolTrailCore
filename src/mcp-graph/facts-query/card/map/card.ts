@@ -45,7 +45,6 @@ export function printArea(
         name,
         rows,
         page,
-        repo,
       ),
     ),
     false,

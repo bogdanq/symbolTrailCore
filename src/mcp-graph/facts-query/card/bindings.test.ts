@@ -5,6 +5,7 @@ import { it } from "node:test";
 import { extractFacts } from "../../../code-index/lang/index.ts";
 import { runCardTool as deliverCard } from "../../dispatch.ts";
 import { collectDelivery as runCardTool } from "../../context-delivery-fixture.ts";
+import { sourceRanges } from "../../source-assertion-fixture.ts";
 import type { GraphData } from "../../types.ts";
 import { project, withFiles } from "./fixture.ts";
 
@@ -61,9 +62,16 @@ for (const extension of ["js", "ts"]) {
         { queries: [{ file, symbol: "runBatch" }] },
       );
 
-      assert.ok(callees.includes(`source ${file}:3-5`), callees);
-      assert.ok(callees.includes(`source ${file}:1-1`), callees);
-      assert.ok(callees.includes(`source public.${extension}:1-1`), callees);
+      assert.deepEqual(sourceRanges(callees, file), [
+        `source ${file}:1-1`,
+        `source ${file}:3-5`,
+      ]);
+
+      assert.deepEqual(sourceRanges(callees, `public.${extension}`), [
+        `source public.${extension}:1-1`,
+      ]);
+
+      assert.equal(callees.split(`source ${file}\n`).length - 1, 1);
 
       assert.ok(
         callees.includes(sources[`public.${extension}`].trim()),
@@ -78,7 +86,10 @@ for (const extension of ["js", "ts"]) {
         { queries: [{ file: targetFile, symbol: "normalizeLimit" }] },
       );
 
-      assert.ok(callers.includes(`source public.${extension}:1-1`), callers);
+      assert.deepEqual(sourceRanges(callers, `public.${extension}`), [
+        `source public.${extension}:1-1`,
+      ]);
+
       assert.equal((callers.match(/return items\.slice/g) ?? []).length, 1);
     });
   });
@@ -109,10 +120,18 @@ it("includes a registry and its local alias without claiming runtime dispatch", 
       { queries: [{ file: "main.ts", symbol: "execute" }] },
     );
 
-    assert.match(text, /^source main\.ts:1-1$/m);
-    assert.match(text, /^source registry\.ts:3-5$/m);
-    assert.match(text, /^source registry\.ts:2-2$/m);
-    assert.match(text, /^source registry\.ts:1-1$/m);
+    assert.deepEqual(sourceRanges(text, "main.ts"), [
+      "source main.ts:1-1",
+      "source main.ts:2-4",
+    ]);
+
+    assert.deepEqual(sourceRanges(text, "registry.ts"), [
+      "source registry.ts:1-1",
+      "source registry.ts:2-2",
+      "source registry.ts:3-5",
+    ]);
+
+    assert.equal((text.match(/^source registry\.ts$/gm) ?? []).length, 1);
     assert.match(text, /4    send: forward,/);
     assert.match(text, /2  const forward = dispatch;/);
     assert.doesNotMatch(text, /^source dispatch\.ts/m);
@@ -146,10 +165,9 @@ it("delivers a binding registry larger than one response exactly once", () => {
       args,
     );
 
-    assert.equal(
-      (complete.match(/^source registry\.js:1-1$/gm) ?? []).length,
-      1,
-    );
+    assert.deepEqual(sourceRanges(complete, "registry.js"), [
+      "source registry.js:1-1",
+    ]);
 
     assert.equal(complete.split(payload).length - 1, 1);
     assert.ok(complete.includes(sources["registry.js"].trim()));
@@ -180,7 +198,7 @@ it("does not attach imports shadowed by parameters or local declarations", () =>
     );
 
     assert.match(text, /^source b\.js:2-4$/m);
-    assert.doesNotMatch(text, /^source b\.js:1-1$/m);
+    assert.doesNotMatch(text, /^source b\.js:1$/m);
     assert.doesNotMatch(text, /import \{ foo \}/);
   });
 });
@@ -211,9 +229,14 @@ it("terminates reexport cycles and delivers each batch element independently", (
     assert.equal(blocks[0], blocks[1]);
 
     for (const block of blocks) {
-      assert.equal((block.match(/^source a\.js:1-1$/gm) ?? []).length, 1);
-      assert.equal((block.match(/^source b\.js:1-1$/gm) ?? []).length, 1);
-      assert.equal((block.match(/^source run\.js:1-1$/gm) ?? []).length, 1);
+      assert.deepEqual(sourceRanges(block, "a.js"), ["source a.js:1-1"]);
+      assert.deepEqual(sourceRanges(block, "b.js"), ["source b.js:1-1"]);
+
+      assert.deepEqual(sourceRanges(block, "run.js"), [
+        "source run.js:1-1",
+        "source run.js:2-4",
+      ]);
+
       assert.equal((block.match(/return foo\(\);/g) ?? []).length, 1);
     }
   });
@@ -258,11 +281,7 @@ it("delivers every binding statement within bounded batch responses", () => {
     for (let index = 0; index < queries.length; index++) {
       const file = `table${index}.js`;
 
-      assert.equal(
-        (text.match(new RegExp(`^source table${index}\\.js:1-1$`, "gm")) ?? [])
-          .length,
-        1,
-      );
+      assert.deepEqual(sourceRanges(text, file), [`source ${file}:1-1`]);
 
       assert.ok(text.includes(sources[file].trim()), file);
 
@@ -340,8 +359,13 @@ it("does not repeat a reviewed registry as binding source outside its diff", () 
     );
 
     assert.match(text, /^diff --git a\/registry\.js b\/registry\.js$/m);
-    assert.match(text, /^source main\.js:2-5$/m);
-    assert.match(text, /^source main\.js:1-1$/m);
+
+    assert.deepEqual(sourceRanges(text, "main.js"), [
+      "source main.js:1-1",
+      "source main.js:2-5",
+    ]);
+
+    assert.equal((text.match(/^source main\.js$/gm) ?? []).length, 1);
     assert.doesNotMatch(text, /^source registry\.js/m);
   });
 });

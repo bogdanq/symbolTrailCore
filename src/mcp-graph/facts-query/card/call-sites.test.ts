@@ -188,7 +188,6 @@ it("shows current SQL-backed snippets without freshness markers or hash requirem
           ["callers", { file: "a.js", symbol: "foo" }],
           ["callees", { file: "b.js", symbol: "bar" }],
           ["shape", { name: "foo" }],
-          ["dead", { file: "a.js", symbol: "foo" }],
         ] as const;
 
         for (const [tool, args] of queries) {

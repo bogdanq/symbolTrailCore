@@ -7,7 +7,6 @@ export function sectionLines(
   name: MapSection,
   rows: AreaRow[],
   page: { sites: AreaRow[]; start: number },
-  repo?: string,
 ): RepoSection[] {
   if (rows.length === 0 || page.start >= rows.length) return [];
 
@@ -19,13 +18,11 @@ export function sectionLines(
   }
 
   return groupsByRepo(sites.length ? sites : rows).map((bucket) => {
-    const indent = bucket.repo && bucket.repo !== repo ? 2 : 0;
-
     return {
       repo: bucket.repo,
       lines: [
         `${name} ${sites.length ? bucket.items.length : 0} of ${totals.get(bucket.repo) ?? 0}`,
-        ...(sites.length ? mapDeclarationLines(bucket.items, indent) : []),
+        ...(sites.length ? mapDeclarationLines(bucket.items) : []),
         "",
       ],
     };

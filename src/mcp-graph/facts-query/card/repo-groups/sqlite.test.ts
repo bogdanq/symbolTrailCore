@@ -60,7 +60,9 @@ it("repository grouping matches SQLite output for usage cards, shape and all map
             ? { prefix: "src/area" }
             : tool === "shape"
               ? { name: "foo" }
-              : { file: "a.js", symbol: "foo", repo: "one" };
+              : tool === "dead"
+                ? { src: "a.js", repo: "one" }
+                : { file: "a.js", symbol: "foo", repo: "one" };
 
         const args = { queries: [query] };
 

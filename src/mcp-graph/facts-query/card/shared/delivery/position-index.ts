@@ -17,6 +17,7 @@ export function indexDeliveryPositions(text: string): DeliveryPositions {
   const numbered: number[] = [];
   const sources: SourceHeading[] = [];
   let start = 0;
+  let groupedSource: { indent: number; text: string } | undefined;
 
   for (;;) {
     const end = text.indexOf("\n", start);
@@ -27,9 +28,30 @@ export function indexDeliveryPositions(text: string): DeliveryPositions {
     if (end < 0) break;
 
     const heading = line.trimStart();
+    const indent = line.length - heading.length;
 
     if (heading.startsWith("source ")) {
       sources.push({ line: starts.length, text: heading });
+
+      groupedSource = /:\d+(?:-\d+)?\r?$/.test(heading)
+        ? undefined
+        : { indent, text: heading };
+    }
+
+    else if (groupedSource) {
+      if (
+        indent === groupedSource.indent + 2 &&
+        /^\d+(?:-\d+)?$/.test(heading.trimEnd())
+      ) {
+        sources.push({
+          line: starts.length,
+          text: `${groupedSource.text}:${heading.trimEnd()}`,
+        });
+      }
+
+      else if (heading && indent <= groupedSource.indent) {
+        groupedSource = undefined;
+      }
     }
 
     start = end + 1;

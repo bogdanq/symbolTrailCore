@@ -6,8 +6,8 @@ import {
   prefetchDeclarations,
   type DeclarationAddress,
 } from "../../../store/index.ts";
-import type { FactSite, QuerySource, SearchHit } from "../../../types.ts";
-import { graphForRow, isTestFile } from "../../shared.ts";
+import type { QuerySource, SearchHit } from "../../../types.ts";
+import { graphForRow } from "../../shared.ts";
 import {
   columnOf,
   printSiteList,
@@ -16,8 +16,6 @@ import {
   type SitePrint,
 } from "../shared/index.ts";
 import { declarationEnd, indexedDeclaration } from "../shared/source.ts";
-import { repoSectionLines } from "../shared/repo.ts";
-import { usageSections } from "../shared/usage/index.ts";
 import type { DeadContext } from "./context.ts";
 
 export function printDeadCatalog(
@@ -114,45 +112,4 @@ function catalogPlace(
     snippet,
     single: `${hit.role} ${hit.name}${mark ? ` ${mark}` : ""}${snippet ? `  ${snippet}` : ""}`,
   };
-}
-
-export function printDeadUsages(
-  src: QuerySource,
-  symbol: string,
-  sites: FactSite[],
-  context: DeadContext,
-  inheritedRepo?: string,
-): string[] {
-  const index = asIndex(src);
-  const calls: FactSite[] = [];
-  const others: FactSite[] = [];
-  const tests: FactSite[] = [];
-  let testCall = 0;
-
-  for (const site of sites) {
-    if (isTestFile(graphForRow(index, site), site.file)) {
-      tests.push(site);
-
-      if (site.role === "call") testCall++;
-    }
-
-    else if (site.role === "call") calls.push(site);
-
-    else others.push(site);
-  }
-
-  return repoSectionLines(
-    usageSections(
-      src,
-      { calls, others, tests },
-      {
-        symbol,
-        fileCount: (_file, shown) => shown,
-        testCall,
-        context,
-      },
-    ),
-    false,
-    inheritedRepo,
-  );
 }

@@ -125,8 +125,8 @@ for (const extension of ["js", "ts"]) {
       setCardLimits(graph, { DEAD_LIST: 4 });
       setCardLimits(sql, { DEAD_LIST: 4 });
 
-      const memoryPages = catalogPages(graph, { file });
-      const sqlPages = catalogPages(sql, { file });
+      const memoryPages = catalogPages(graph, { src: file });
+      const sqlPages = catalogPages(sql, { src: file });
 
       assert.deepEqual(sqlPages, memoryPages);
 
@@ -152,7 +152,7 @@ for (const extension of ["js", "ts"]) {
       assert.doesNotMatch(memoryPages.join("\n"), /contractField/);
 
       assert.deepEqual(
-        catalogNames(deadCard(graph, { file, more: "all" })),
+        catalogNames(deadCard(graph, { src: file, more: "all" })),
         expected,
       );
     });
@@ -187,9 +187,9 @@ it("preserves repository and file groups while ranking only their declarations",
   const memory = indexFromMaps(graphs, graphs[0]!.meta);
 
   withSql(graphs, (sql) => {
-    const text = deadCard(memory, {});
+    const text = deadCard(memory, { src: "." });
 
-    assert.equal(deadCard(sql, {}), text);
+    assert.equal(deadCard(sql, { src: "." }), text);
 
     assert.deepEqual(
       text
@@ -223,12 +223,12 @@ it("preserves repository and file groups while ranking only their declarations",
 
     for (const src of [memory, sql]) {
       assert.deepEqual(
-        catalogNames(deadCard(src, { repo: "B", file: "a.js" })),
+        catalogNames(deadCard(src, { repo: "B", src: "a.js" })),
         ["BFirstFunction", "BFirstModule", "BFirstLocal", "BFirstParameter"],
       );
 
       assert.deepEqual(
-        catalogNames(deadCard(src, { repo: "B", more: "z.js" })),
+        catalogNames(deadCard(src, { repo: "B", src: ".", more: "z.js" })),
         ["BLastFunction", "BLastModule"],
       );
     }

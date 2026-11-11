@@ -257,7 +257,7 @@ it("find and dead preserve full multi-repository selections across hidden-reposi
   for (const method of ["find", "dead"] as const) {
     const graph = indexFromMaps(repos, { root: "/fixture", version: "one" });
     setCardLimits(graph, { FIND_NAME: 2, DEAD_LIST: 2 });
-    const query = method === "find" ? { name: "foo" } : {};
+    const query = method === "find" ? { name: "foo" } : { src: "." };
 
     const first = await runCardTool(
       graph,

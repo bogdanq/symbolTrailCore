@@ -7,7 +7,7 @@ import { setCardLimits } from "../shared/limits.ts";
 import { parseMcpCall } from "../../../cli/parse-call.ts";
 import { repoHeaders, usageGraph } from "./fixture.ts";
 
-for (const tool of ["callers", "dead", "find"] as const) {
+for (const tool of ["callers", "find"] as const) {
   it(`${tool}: groups calls, reads and tests under each repository once`, async () => {
     const index = indexFromMaps([usageGraph("one"), usageGraph("two")], {
       root: "/fixture",

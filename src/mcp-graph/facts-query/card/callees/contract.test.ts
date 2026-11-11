@@ -99,7 +99,7 @@ it("does not repeat definitions or selected bodies and introduces definitions fi
     assert.match(rest, /^host  host\.js:1:10-5.*function host\(flag\)/m);
     assert.match(rest, /definitions 2.*new 1.*prior 1/);
     assert.match(rest, /second function second\.js:1/);
-    assert.match(rest, /source second\.js:1-1/);
+    assert.match(rest, /source second\.js:1/);
     assert.doesNotMatch(rest, /first function|source (?:host|first)\.js/);
     assert.match(rest, /start 1.*shown 2.*remaining 0.*complete/);
 
@@ -479,7 +479,7 @@ it("delivers full callee context before continuing the next address page", () =>
     assert.doesNotMatch(rest, /^page /m);
     assert.doesNotMatch(rest, /context limited|source-omitted|truncated/);
 
-    assert.doesNotMatch(rest, /^source host\.js:/m);
+    assert.doesNotMatch(rest, /^source host\.js(?::|$)/m);
   });
 });
 

@@ -25,18 +25,6 @@ function isSkipped(fact: Fact, parentKind?: Fact["declKind"]): boolean {
   return fact.declKind === "variable" && !!fact.parent && parentKind === "type";
 }
 
-export function isUnusedSkipped(fact: Fact, facts: readonly Fact[]): boolean {
-  const parent =
-    fact.role === "decl" && fact.declKind === "variable" && fact.parent
-      ? facts.find(
-          (candidate) =>
-            candidate.role === "decl" && candidate.symbol === fact.parent,
-        )
-      : undefined;
-
-  return isSkipped(fact, parent?.declKind);
-}
-
 /** Родители индексируются один раз для всего файла. */
 export function unusedDeclarationFilter(
   facts: readonly Fact[],

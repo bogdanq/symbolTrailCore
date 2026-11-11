@@ -1,11 +1,12 @@
 # Pages and continuations
 
-Use this protocol for continuations/manual `more`; tool-specific subsets and page limits stay in each card.
+Tool-specific manual `more` selectors and page limits stay in each card.
 
-- `page` continues remaining content or indexed items in its scope. Copy the supplied one-element `queries` call unchanged, including selectors, `repo` and `more`; never reconstruct its cursor. Keep the latest token per unfinished scope; following one leaves the others valid.
-- Opaque `page:3.` tokens continue the full text of one logical selection page, including long source blocks and individual lines. They preserve the original selector or `page:2.` address position and a content digest. Content tails are delivered before that page's address tails. A `delivery` summary counts UTF-16 characters; `selection` counts indexed items. Finish the content tail even if selection already says `complete`.
-- Content continuations survive model-cache expiry and backend restart with the same index and rendered content. Replaying one starts at the same character position; batch versus one-element response allowance can change fragment size. Reconstruct the logical text by its reported positions, without treating delivery summaries as source.
-- Opaque `page:2.` tokens bind indexed position/scope to method, query, publication and ordered selection. They survive model-cache expiry and backend restart with the same index. A logical address page can itself require content continuations.
-- Malformed/unsupported cursor formats yield `invalid-input`; restart the original query. Example cursors are illustrative, not usable continuations for your snapshot.
-- If query, publication or ordered selection changed, follow the supplied `restart` without mixing old/new pages. A content digest also detects source-only changes to its logical card and requires a restart. Restart retains selectors and drops the cursor.
-- `open` changes target or selection and is optional unless needed by the task. Manual `more: "all"` starts from the beginning, rather than continuing.
+- `page` continues content or indexed items in its scope. Copy the supplied one-element `queries` call unchanged, including method, selectors, `repo` and `more`. Never reconstruct cursors. Keep the latest token per unfinished scope; following one leaves others valid.
+- `page:3.` continues the full text of one logical selection page, including source blocks and individual lines. It preserves the original selector or `page:2.` address position and a content digest. Elements render full logical pages; oversized text is delivered in fragments. Complete lines are preferred; oversized lines split by UTF-16 position without breaking surrogate pairs.
+- Content tails precede address tails. Address commands stay whole but can span several final fragments. Keep the last content continuation pending until all required commands arrive, even with selection `complete`. Exhaustive enumeration finishes content and address pages in every required scope; behavior questions can skip unrelated remaining content once supported.
+- `page:2.` binds indexed position/scope to method, query, publication and ordered selection. Its address page can itself need content continuations.
+- Both cursor kinds survive model-cache expiry/backend restart with the same index; content tails also require unchanged rendered text. Replaying content starts at the same character position, though batch versus one-element allowance can change fragment size. Reconstruct text from reported delivery positions; summaries are not source.
+- Malformed/unsupported cursors yield `invalid-input`; restart the original query. Example cursors are illustrative, not usable tokens.
+- Changed query, publication or ordered selection requires the supplied `restart`; do not mix old/new pages. Content digests also detect source-only changes and require restart. Restart retains selectors and drops the cursor.
+- `open` changes target/selection and is optional unless needed. Where supported, manual `more: "all"` starts at the beginning rather than continuing.

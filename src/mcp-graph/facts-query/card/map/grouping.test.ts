@@ -59,7 +59,7 @@ function mapFixture() {
   });
 }
 
-it("map groups only adjacent declaration files while preserving selection order and metrics", async () => {
+it("map groups declaration files while preserving per-file order and metrics", async () => {
   const graph = mapFixture();
 
   const text = await runCardTool(
@@ -70,7 +70,7 @@ it("map groups only adjacent declaration files while preserving selection order 
 
   assert.match(
     text,
-    /doors 4 of 4\n  src\/area\/long-shared-declaration-file\.ts\n    10 alpha   fanIn 1\n    20 beta   fanIn 1\n  charlie   src\/area\/long-other-declaration-file\.ts:30   fanIn 1\n  delta   src\/area\/long-shared-declaration-file\.ts:40   fanIn 1/,
+    /doors 4 of 4\n  src\/area\/long-shared-declaration-file\.ts\n    10 alpha   fanIn 1\n    20 beta   fanIn 1\n    40 delta   fanIn 1\n  charlie   src\/area\/long-other-declaration-file\.ts:30   fanIn 1/,
   );
 
   assert.match(
@@ -108,7 +108,12 @@ it("map keeps a declaration group local to its section page", async () => {
   );
 
   assert.match(first, /alpha   src\/area\/long-shared-declaration-file\.ts:10/);
-  assert.match(next, /beta   src\/area\/long-shared-declaration-file\.ts:20/);
+
+  assert.match(
+    next,
+    /src\/area\/long-shared-declaration-file\.ts\n    20 beta   fanIn 1\n    40 delta   fanIn 1/,
+  );
+
   assert.doesNotMatch(next, /alpha/);
 
   assert.match(
@@ -119,7 +124,7 @@ it("map keeps a declaration group local to its section page", async () => {
   assert.doesNotMatch(next, /^page map\(/m);
 });
 
-it("map retains flat rows when grouping would add text or tie after indentation", async () => {
+it("map consistently groups short file names in every repository", async () => {
   for (const file of ["a", "ab", "abc"]) {
     const alpha = decl(
       file,
@@ -159,7 +164,7 @@ it("map retains flat rows when grouping would add text or tie after indentation"
 
     assert.ok(
       text.includes(
-        `doors 2 of 2\n${indent}alpha   ${file}:1   fanIn 1\n${indent}beta   ${file}:2   fanIn 1`,
+        `doors 2 of 2\n${indent}${file}\n${indent}  1 alpha   fanIn 1\n${indent}  2 beta   fanIn 1`,
       ),
       text,
     );

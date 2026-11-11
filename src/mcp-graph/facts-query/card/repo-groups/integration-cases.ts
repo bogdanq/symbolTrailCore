@@ -10,7 +10,6 @@ export function cases(extension: string): CardCase[] {
 
   return [
     { tool: "callers", query: selection, content: /callers \d+/ },
-    { tool: "dead", query: selection, content: /\s+live$/m },
     {
       tool: "find",
       query: { repo: "alpha", file, name: "target" },
@@ -21,7 +20,7 @@ export function cases(extension: string): CardCase[] {
       query: { name: "host", raw: true },
       content: /points \d+/,
     },
-    { tool: "dead", query: {}, content: /dead\s+\d+/ },
+    { tool: "dead", query: { src: "." }, content: /dead \.\s+\d+/ },
     { tool: "shape", query: { name: "target" }, content: /target\(\)/ },
     { tool: "map", query: { prefix: "src" }, content: /hotspot/ },
     {
@@ -48,7 +47,7 @@ export function scopedCases(extension: string): CardCase[] {
     },
     {
       tool: "dead",
-      query: { file: target, repo: "alpha" },
+      query: { src: target, repo: "alpha" },
       content: /unused/,
     },
     {
@@ -91,7 +90,7 @@ export function emptyCases(extension: string): CardCase[] {
     },
     {
       tool: "dead",
-      query: { repo: "alpha", file: `empty.${extension}` },
+      query: { repo: "alpha", src: `empty.${extension}` },
       content: /dead prod 0 · test 0/,
     },
     {

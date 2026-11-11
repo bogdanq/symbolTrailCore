@@ -11,6 +11,10 @@ import {
 import { runCardTool as deliverCardTool } from "../../dispatch.ts";
 import { collectDelivery as runCardTool } from "../../context-delivery-fixture.ts";
 import { graphFromMaps, indexFromMaps } from "../../load.ts";
+import {
+  sourceRanges,
+  sourceRows as sourceLines,
+} from "../../source-assertion-fixture.ts";
 import type { GraphData } from "../../types.ts";
 import { project, withFiles } from "./fixture.ts";
 
@@ -37,10 +41,6 @@ function sourceGraph(root: string, sources: Record<string, string>): GraphData {
   }
 
   return project(files, root);
-}
-
-function sourceLines(text: string): string[] {
-  return text.split("\n").filter((line) => /^\d+  /.test(line));
 }
 
 for (const extension of ["js", "ts"]) {
@@ -73,7 +73,13 @@ for (const extension of ["js", "ts"]) {
       );
 
       assert.ok(callers.includes(`${a}:1:17-3`), callers);
-      assert.ok(callers.includes(`source ${b}:2-5`), callers);
+
+      assert.deepEqual(sourceRanges(callers, b), [
+        `source ${b}:1-1`,
+        `source ${b}:2-5`,
+      ]);
+
+      assert.equal(callers.split(`source ${b}\n`).length - 1, 1);
       assert.equal((callers.match(/return foo\(value\);/g) ?? []).length, 1);
 
       assert.deepEqual(
@@ -321,7 +327,7 @@ it("returns declaration and parent ranges without bodies in list cards", () => {
     const dead = await runCardTool(
       graph,
       "dead",
-      { queries: [{ file: "c.js" }] },
+      { queries: [{ src: "c.js" }] },
     );
 
     const file = await runCardTool(

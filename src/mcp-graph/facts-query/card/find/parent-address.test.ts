@@ -10,7 +10,7 @@ import { withFiles } from "../fixture.ts";
 import { mapsOf, sqlIndex } from "../callers/sql-fixture.ts";
 
 for (const extension of ["js", "ts"]) {
-  it(`keeps the exact parent after a nested namesake method (${extension})`, () => {
+  it(`keeps exact parent ranges for single and grouped namesake methods (${extension})`, () => {
     const file = `a.${extension}`;
 
     const code = [
@@ -19,10 +19,14 @@ for (const extension of ["js", "ts"]) {
       "    class Inner {",
       "      run() {",
       "        innerLeaf();",
+      "        sharedLeaf();",
+      "        sharedLeaf();",
       "      }",
       "    }",
       "",
       "    leaf();",
+      "    sharedLeaf();",
+      "    sharedLeaf();",
       "  }",
       "}",
       "",
@@ -51,8 +55,8 @@ for (const extension of ["js", "ts"]) {
         graph.meta.version = sql.meta.version;
 
         for (const [name, parent] of [
-          ["leaf", "run:2:3-10"],
-          ["innerLeaf", "run:4:7-6"],
+          ["leaf", "run:2:3-14"],
+          ["innerLeaf", "run:4:7-8"],
         ]) {
           const args = { queries: [{ name }] };
 
@@ -73,6 +77,28 @@ for (const extension of ["js", "ts"]) {
 
           assert.ok(text.includes(parent), text);
         }
+
+        const args = { queries: [{ name: "sharedLeaf" }] };
+
+        const text = await runCardTool(
+          graph,
+          "find",
+          args,
+        );
+
+        assert.equal(
+          text,
+          await runCardTool(
+            sql,
+            "find",
+            args,
+          ),
+        );
+
+        assert.match(text, /selection · total 4 .* shown 4 .* complete/);
+        assert.match(text, /run:4:7-8\n\s+6:9 7:9/);
+        assert.match(text, /run:2:3-14\n\s+12:5 13:5/);
+        assert.equal(text.includes("source "), false);
       }
 
       finally {

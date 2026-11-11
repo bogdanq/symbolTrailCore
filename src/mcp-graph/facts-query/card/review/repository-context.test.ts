@@ -93,13 +93,13 @@ it("groups review usages, bindings and source under one repository heading", () 
 
     const foreignSection = text.slice(text.indexOf("\ndep\n") + 5);
 
-    assert.match(ownSection, /^  source uses\.js:1-1$/m);
+    assert.match(ownSection, /^  source uses\.js:1$/m);
     assert.match(ownSection, /^  1  function ownConsumer\(\)/m);
     assert.match(ownSection, /^  target\s+target\.js:1:.* \[target 1\]$/m);
     assert.match(foreignSection, /^  uses target 1$/m);
     assert.doesNotMatch(foreignSection, /\brepo app\b/);
     assert.match(foreignSection, /^  binding remote binding\.js:1:/m);
-    assert.match(foreignSection, /^  source uses\.js:1-1$/m);
+    assert.match(foreignSection, /^  source uses\.js:1$/m);
     assert.match(foreignSection, /^  1  function foreignConsumer\(\)/m);
 
     assert.ok(

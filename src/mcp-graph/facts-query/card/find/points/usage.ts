@@ -24,7 +24,7 @@ function findPlace(
   );
 
   const parentAt = parentName ? readParent(hit, parentName) : undefined;
-  const parent = parentName === "anonymous" && parentAt ? parentAt : parentName;
+  const parent = parentAt ?? parentName;
 
   return {
     ...site,

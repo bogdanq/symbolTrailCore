@@ -49,7 +49,7 @@ it("preserves each card, input order, duplicates and empty targets for all eight
       ],
     ],
     ["map", [{ prefix: "a" }, { prefix: "missing" }, { q: "" }]],
-    ["dead", [{ file: "a.js", symbol: "foo" }, {}]],
+    ["dead", [{ src: "a.js" }, { src: "." }]],
     ["cycles", [{}, { file: "a.js" }, { scope: "repo" }]],
     ["review", [{ files: ["missing.js"] }, { files: ["other.js"] }]],
   ];
@@ -371,7 +371,7 @@ it("keeps aliases, methods and identical file ids separate across repositories i
       ["find", { name: "foo" }],
       ["shape", { name: "bar" }],
       ["map", { prefix: "a" }],
-      ["dead", { file: "a.js", symbol: "foo" }],
+      ["dead", { src: "a.js" }],
       ["cycles", {}],
     ];
 

@@ -162,8 +162,7 @@ const cardAdapters: Record<ToolName, CardAdapter> = {
     }),
   dead: (graph, args) =>
     deadCard(graph, {
-      file: strArg(args.file),
-      symbol: strArg(args.symbol),
+      src: strArg(args.src) ?? "",
       repo: strArg(args.repo),
       more: strArg(args.more),
     }),

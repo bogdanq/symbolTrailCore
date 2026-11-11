@@ -21,6 +21,7 @@ export type DeclHit = {
   name: string;
   file: string;
   line: number;
+  endLine?: number;
   repo?: string;
   symbol?: string;
   lineSelector?: boolean;

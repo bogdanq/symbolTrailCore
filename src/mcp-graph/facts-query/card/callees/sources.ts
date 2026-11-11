@@ -24,10 +24,11 @@ export function calleeSourceSections(
       targets.push(row);
   }
 
-  const selectedSources =
-    page.start === 0 ? sourceSections(src, [declaration]) : [];
+  const sources = sourceSections(
+    src,
+    page.start === 0 ? [declaration, ...targets] : targets,
+  );
 
-  const definitionSources = sourceSections(src, targets);
   const known: Pick<FactPoint, "file" | "symbol" | "repo">[] = [selected];
 
   for (const row of page.definitions.targets) {
@@ -50,5 +51,5 @@ export function calleeSourceSections(
     { known, repo: selected.repo },
   );
 
-  return [...bindings, ...selectedSources, ...definitionSources];
+  return [...bindings, ...sources];
 }

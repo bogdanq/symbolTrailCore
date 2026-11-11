@@ -230,7 +230,7 @@ describe("published snapshot / bound pages", () => {
       await runCardTool(
         graph,
         "dead",
-        { queries: [{ view: cycleView }] },
+        { queries: [{ src: ".", view: cycleView }] },
       ),
       /^invalid-input:/,
     );

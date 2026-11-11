@@ -15,7 +15,7 @@ const MAX_CARD_QUERIES = 8;
 const fileArg = z
   .string()
   .optional()
-  .describe("File ID (a.js) or absolute path");
+  .describe("Snapshot-root-relative file ID or absolute path");
 
 const symbolArg = z
   .string()
@@ -34,7 +34,7 @@ const columnArg = z
   .int()
   .positive()
   .optional()
-  .describe("1-based column with line to distinguish declarations");
+  .describe("1-based column with file+line to distinguish indexed occurrences");
 
 const repoArg = z
   .string()
@@ -44,7 +44,9 @@ const repoArg = z
 const scopeArg = z
   .enum(["repo"])
   .optional()
-  .describe('"repo" selects cycles between snapshots rather than files');
+  .describe(
+    '"repo" selects global snapshot cycles; file/repo filters are ignored',
+  );
 
 const moreArg = z
   .string()
@@ -77,8 +79,8 @@ const querySchemas = {
       .string()
       .min(1)
       .regex(/\S/)
-      .describe("File ID (a.js) or absolute path"),
-    symbol: symbolArg,
+      .describe("Snapshot-root-relative file ID or absolute path"),
+    symbol: symbolArg.describe("Declaration name or exact indexed symbol"),
     line: lineArg,
     repo: repoArg,
     more: moreArg,
@@ -88,12 +90,12 @@ const querySchemas = {
       .string()
       .min(1)
       .regex(/\S/)
-      .describe("File ID (a.js) or absolute path"),
+      .describe("Snapshot-root-relative file ID or absolute path"),
     symbol: z
       .string()
       .min(1)
       .regex(/\S/)
-      .describe("Export or declaration name in the file"),
+      .describe("Declaration name or exact indexed symbol"),
     line: lineArg,
     repo: repoArg,
     more: moreArg,
@@ -128,7 +130,7 @@ const querySchemas = {
       .string()
       .min(1)
       .regex(/\S/)
-      .describe("Call name, such as useEffect or foo"),
+      .describe("Recorded call name, not a resolved target declaration"),
     argsCount: z
       .number()
       .int()
@@ -157,13 +159,19 @@ const querySchemas = {
     more: deliveryArg,
   }),
   dead: z.strictObject({
-    file: fileArg,
-    symbol: symbolArg,
+    src: z
+      .string()
+      .min(1)
+      .regex(/\S/)
+      .describe("Path to an indexed file or folder"),
     repo: repoArg,
     more: moreArg,
   }),
   map: z.strictObject({
-    prefix: z.string().optional().describe("Folder path, such as src/a"),
+    prefix: z
+      .string()
+      .optional()
+      .describe("Indexed file/folder prefix relative to the snapshot root"),
     q: z
       .string()
       .optional()
@@ -206,6 +214,8 @@ function selectionError(
     return "Укажи file и symbol";
 
   if (name === "shape" && !present("name")) return "Укажи name";
+
+  if (name === "dead" && !present("src")) return "Укажи src";
 
   if (name === "review" && !args.files) return "Укажи files";
 

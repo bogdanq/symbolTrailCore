@@ -50,19 +50,49 @@ function usageGraph() {
   });
 }
 
-for (const tool of ["callers", "dead"] as const) {
-  it(`${tool} packs repeated reads without dropping their addresses`, async () => {
-    const text = await runCardTool(
-      usageGraph(),
-      tool,
-      { queries: [{ file: "a.js", symbol: "foo" }] },
-    );
+it("callers packs repeated reads without dropping their addresses", async () => {
+  const text = await runCardTool(
+    usageGraph(),
+    "callers",
+    { queries: [{ file: "a.js", symbol: "foo" }] },
+  );
 
-    assert.match(text, /\n\s+2 3 4 read/);
-    assert.match(text, /selection · total 4 · start 0 · shown 4 · remaining 0/);
-    assert.equal((text.match(/\bread\b/g) ?? []).length, 2);
+  assert.match(text, /\n\s+2 3 4 read/);
+  assert.match(text, /selection · total 4 · start 0 · shown 4 · remaining 0/);
+  assert.equal((text.match(/\bread\b/g) ?? []).length, 2);
+});
+
+it("dead retains each candidate name and address in the selected file", async () => {
+  const graph = project({
+    "a.js": [2, 3, 4].map((line) =>
+      decl(
+        "a.js",
+        `unused${line}`,
+        line,
+      ),
+    ),
+    "outside.js": [
+      decl(
+        "outside.js",
+        "outside",
+        1,
+      ),
+    ],
   });
-}
+
+  const text = await runCardTool(
+    graph,
+    "dead",
+    { queries: [{ src: "a.js" }] },
+  );
+
+  assert.match(text, /selection · total 3 · start 0 · shown 3 · remaining 0/);
+  assert.doesNotMatch(text, /outside/);
+
+  for (const line of [2, 3, 4]) {
+    assert.match(text, new RegExp(`\\n\\s+${line} unused${line}(?:\\n|$)`));
+  }
+});
 
 it("find packs points without changing the raw selection", async () => {
   const text = await runCardTool(

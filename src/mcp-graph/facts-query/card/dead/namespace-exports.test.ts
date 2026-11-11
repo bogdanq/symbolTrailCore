@@ -89,38 +89,24 @@ for (const extension of ["js", "ts"]) {
 
             const sql = sqlIndex(db, root);
 
-            for (const selectors of [
-              { file: leaf },
-              { file: leaf, symbol: "chosen" },
-            ]) {
-              const args = { queries: [selectors] };
+            const args = { queries: [{ src: leaf }] };
 
-              const memory = await runCardTool(
-                graph,
-                "dead",
-                args,
-              );
+            const memory = await runCardTool(
+              graph,
+              "dead",
+              args,
+            );
 
-              assert.equal(
-                await runCardTool(
-                  sql,
-                  "dead",
-                  args,
-                ),
-                memory,
-              );
+            const stored = await runCardTool(
+              sql,
+              "dead",
+              args,
+            );
 
-              if (selectors.symbol) {
-                assert.match(memory, /^chosen.*dead/m);
-                assert.match(memory, /prod 0 · test 0/);
-              }
-
-              else {
-                assert.match(memory, /^dead .*  1$/m);
-                assert.match(memory, /chosen/);
-                assert.doesNotMatch(memory, /\bother\b/);
-              }
-            }
+            assert.equal(stored, memory);
+            assert.match(memory, /^dead .*  1$/m);
+            assert.match(memory, /chosen/);
+            assert.doesNotMatch(memory, /\bother\b/);
           }
 
           finally {

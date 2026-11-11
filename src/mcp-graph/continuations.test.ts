@@ -247,7 +247,7 @@ it("continues find, dead, callees and a shape form with disjoint places", async 
       graph,
       method,
       {
-        queries: [method === "find" ? { name: "foo" } : {}],
+        queries: [method === "find" ? { name: "foo" } : { src: "." }],
       },
     );
 

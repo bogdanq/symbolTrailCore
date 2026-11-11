@@ -10,6 +10,7 @@ import { areaSlice } from "./area.ts";
 import type { AreaRow, MapArea } from "./model.ts";
 import type { MapArgs } from "./args.ts";
 import { mapScope, type MapMore, type MapSection } from "./more.ts";
+import { withDeclarationRanges } from "./ranges.ts";
 
 export function areaPages(
   src: QuerySource,
@@ -70,6 +71,8 @@ export function areaPages(
         page.sites.length,
         name,
       );
+
+      page.sites = withDeclarationRanges(src, page.sites);
 
       return { name, rows, page };
     });

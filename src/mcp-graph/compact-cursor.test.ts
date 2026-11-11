@@ -109,7 +109,7 @@ it("publishes compact continuations for all paged cards without an external view
       query: { file: "host.js", symbol: "host" },
     },
     { tool: "find", graph: points, query: { name: "foo", raw: true } },
-    { tool: "dead", graph: points, query: {} },
+    { tool: "dead", graph: points, query: { src: "." } },
     { tool: "shape", graph: usage, query: { name: "foo" } },
     { tool: "map", graph: area, query: { prefix: "src/area" } },
   ];
@@ -193,7 +193,7 @@ it("rejects the external view field for all eight tools before index access", as
     find: { name: "foo" },
     shape: { name: "foo" },
     cycles: {},
-    dead: {},
+    dead: { src: "." },
     review: { files: ["a.js"] },
     map: { prefix: "src" },
   };

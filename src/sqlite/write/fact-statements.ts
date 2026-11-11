@@ -4,9 +4,11 @@ import type { IndexDb } from "../open";
 import { createFactDictionary } from "./fact-dictionary";
 import type { FactReferences } from "./fact-references";
 import { createCandidateTargets } from "./candidate-targets";
+import { prepareLibraryWriters } from "./library-statements";
 
 export function prepareFactWriters(db: IndexDb, references?: FactReferences) {
   return {
+    ...prepareLibraryWriters(db),
     references,
     dictionary: createFactDictionary(db, references?.record),
     candidateTargets: createCandidateTargets(db),
@@ -15,12 +17,6 @@ export function prepareFactWriters(db: IndexDb, references?: FactReferences) {
          SELECT repo, id FROM fact_file WHERE repo = ? AND file = ?
        )`,
     ),
-    insertLib: db
-      .prepare(
-        `INSERT INTO lib (repo, pkg, name, signature, version, symbol)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      )
-      .safeIntegers(),
     insertFact: db.prepare(
       `INSERT INTO fact_data (
         repo, file_id, line, role, name, symbol_id, decl_kind, in_function_id, in_class_id, parent_id,
@@ -72,16 +68,6 @@ export function prepareFactWriters(db: IndexDb, references?: FactReferences) {
     ),
     deleteCandidates: db.prepare(
       "DELETE FROM fact_target_candidates WHERE fact_id = ?",
-    ),
-    gcLibs: db.prepare(
-      `DELETE FROM lib WHERE repo = ? AND id NOT IN (
-         SELECT DISTINCT lib_id FROM fact_data WHERE repo = ? AND lib_id IS NOT NULL
-         UNION
-         SELECT t.lib_id FROM fact_target_candidates c
-         JOIN candidate_target t ON t.id = c.target_id
-         JOIN fact_data f ON f.id = c.fact_id
-         WHERE f.repo = lib.repo AND t.lib_id IS NOT NULL
-       )`,
     ),
   };
 }

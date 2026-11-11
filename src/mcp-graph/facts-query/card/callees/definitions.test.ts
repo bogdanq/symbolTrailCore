@@ -10,6 +10,63 @@ import {
   readFileSkeleton,
 } from "../../../../sqlite/store";
 import { graphFromMaps } from "../../../load";
+import { graphFromSources } from "../../../prepared-delivery/fixture.ts";
+
+for (const extension of ["js", "ts"]) {
+  it(`groups non-adjacent definitions by file and retains ranges and via calls (${extension})`, () => {
+    const host = `host.${extension}`;
+    const targets = `targets.${extension}`;
+    const other = `other.${extension}`;
+
+    const sources = {
+      [host]: [
+        "function host() {",
+        "  first();",
+        "  middle();",
+        "  last();",
+        "}",
+      ].join("\n"),
+      [targets]: [
+        "function first() {",
+        "  return 1;",
+        "}",
+        "",
+        "function last() {",
+        "  return 2;",
+        "}",
+      ].join("\n"),
+      [other]: "function middle() {\n  return 3;\n}",
+    };
+
+    return withFiles(sources, async (root) => {
+      const graph = graphFromSources(root, sources);
+
+      const text = await runCardTool(
+        graph,
+        "callees",
+        { queries: [{ file: host, symbol: "host" }] },
+      );
+
+      assert.match(text, /definitions 3 · new 3 · prior 0/);
+
+      assert.ok(
+        text.includes(
+          [
+            "definitions",
+            `  ${targets}`,
+            "    1-3 function first",
+            `      via first ${host}:2`,
+            "    5-7 function last",
+            `      via last ${host}:4`,
+            `  middle function ${other}:1-3`,
+            `    via middle ${host}:3`,
+          ].join("\n"),
+        ),
+        text,
+      );
+    });
+  });
+}
 
 function definitionRows(text: string) {
   const rows: string[] = [];

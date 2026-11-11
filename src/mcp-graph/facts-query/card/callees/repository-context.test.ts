@@ -74,7 +74,7 @@ it("groups callees, definitions, bindings and source under one repository scope"
     );
 
     assert.match(text, /^source host\.js:1-4$/m);
-    assert.match(text, /^source local\.js:1-1$/m);
+    assert.match(text, /^source local\.js:1$/m);
 
     const section = text.slice(text.indexOf("\ndep\n") + 5);
 
@@ -82,7 +82,7 @@ it("groups callees, definitions, bindings and source under one repository scope"
     assert.match(section, /^      via remote host\.js:2 repo app$/m);
     assert.match(text, /^    via local host\.js:3$/m);
     assert.match(section, /^  binding remote binding\.js:1:/m);
-    assert.match(section, /^  source target\.js:1-1$/m);
+    assert.match(section, /^  source target\.js:1$/m);
     assert.match(section, /^  1  function remoteTarget\(\)/m);
 
     assert.ok(

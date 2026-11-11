@@ -8,16 +8,12 @@ import {
   readFileSkeleton,
 } from "../../../../sqlite/store.ts";
 import { runCardTool as deliverCardTool } from "../../../dispatch.ts";
-import {
-  collectDelivery as runCardTool,
-  deliveryPart,
-} from "../../../context-delivery-fixture.ts";
+import { collectDelivery as runCardTool } from "../../../context-delivery-fixture.ts";
 import { parseMcpCall } from "../../../cli/parse-call.ts";
 import { graphFromMaps, indexFromMaps } from "../../../load.ts";
 import type { GraphData, QuerySource } from "../../../types.ts";
 import { ageCardCache } from "../../model-cache.ts";
 import { decl, fact, project, withFiles } from "../fixture.ts";
-import { setCardLimits } from "../shared/limits.ts";
 
 function transition(text: string) {
   const line = text.split("\n").find((row) => row.startsWith("page "));
@@ -114,199 +110,203 @@ async function withSql(
   }
 }
 
-it("keeps the independent 80-item overview in both dead modes and delivers every remaining item once", async () => {
+it("keeps the 80-item catalog overview and delivers every remaining declaration once", async () => {
   for (const count of [0, 1, 79, 80, 81]) {
-    for (const symbol of [false, true]) {
-      const graph = fixture(count);
+    const graph = fixture(count);
+    const query = { src: "candidates.js" };
 
-      const query = symbol
-        ? { file: "a.js", symbol: "target" }
-        : { file: "candidates.js" };
+    await withSql([graph], async (sql) => {
+      for (const source of [graph, sql]) {
+        const first = await runCardTool(
+          source,
+          "dead",
+          { queries: [query] },
+        );
 
+        assert.match(
+          first,
+          new RegExp(
+            `total ${count}.*shown ${Math.min(count, 80)}.*remaining ${Math.max(0, count - 80)}`,
+          ),
+        );
+
+        if (count <= 80) {
+          assert.doesNotMatch(first, /^page /m);
+
+          continue;
+        }
+
+        const next = transition(first);
+
+        assert.equal(next.query.src, query.src);
+        assert.equal(next.query.file, undefined);
+        assert.equal(next.query.symbol, undefined);
+        ageCardCache(source, 0);
+
+        const rest = await runCardTool(
+          source,
+          next.tool,
+          next.args,
+        );
+
+        assert.match(rest, /start 80.*shown 1.*remaining 0.*complete/);
+        assert.doesNotMatch(rest, /^page /m);
+
+        assert.equal(
+          await runCardTool(
+            source,
+            next.tool,
+            next.args,
+          ),
+          rest,
+        );
+
+        const names = [
+          ...(first + "\n" + rest).matchAll(/\bcandidate\d+\b/g),
+        ].map((match) => match[0]);
+
+        assert.deepEqual(
+          names,
+          Array.from({ length: count }, (_, index) => `candidate${index}`),
+        );
+      }
+    });
+  }
+});
+
+it("preserves src and repo through pages and rejects changing their scope", async () => {
+  const graphs = ["left", "right"].map((repo) => ({ ...fixture(81), repo }));
+
+  const memory = indexFromMaps(graphs, { root: "/fixture" });
+  const query = { src: "candidates.js", repo: "right" };
+
+  await withSql(graphs, async (sql) => {
+    for (const source of [memory, sql]) {
       const first = await runCardTool(
-        graph,
+        source,
         "dead",
         { queries: [query] },
       );
 
-      assert.match(
-        first,
-        new RegExp(
-          `total ${count}.*shown ${Math.min(count, 80)}.*remaining ${Math.max(0, count - 80)}`,
-        ),
-      );
-
-      if (count <= 80) {
-        assert.doesNotMatch(first, /^page /m);
-
-        continue;
-      }
-
       const next = transition(first);
-      assert.equal(next.query.file, query.file);
-      assert.equal(next.query.symbol, query.symbol);
-      ageCardCache(graph, 0);
+
+      assert.equal(next.query.src, query.src);
+      assert.equal(next.query.repo, query.repo);
 
       const rest = await runCardTool(
-        graph,
+        source,
         next.tool,
         next.args,
       );
 
       assert.match(rest, /start 80.*shown 1.*remaining 0.*complete/);
-      assert.doesNotMatch(rest, /^page /m);
+      assert.doesNotMatch(rest, /^left$/m);
 
-      assert.equal(
-        await runCardTool(
-          fixture(count),
-          next.tool,
-          next.args,
-        ),
-        rest,
-      );
+      for (const changed of [{ src: "a.js" }, { repo: "left" }]) {
+        const text = await runCardTool(
+          source,
+          "dead",
+          {
+            queries: [{ ...next.query, ...changed }],
+          },
+        );
 
-      assert.equal(
-        await runCardTool(
-          graph,
-          next.tool,
-          next.args,
-        ),
-        rest,
-      );
-
-      if (symbol) {
-        assert.match(rest, /uses.js:81 call target/);
-        assert.doesNotMatch(rest, /uses.js:(?:[1-9]|[1-7]\d|80)\s/);
+        assert.match(text, /^view-changed:.*\nrestart dead/);
       }
-
-      else {
-        const names = [
-          ...(first + "\n" + rest).matchAll(/\b(candidate\d+)\b/g),
-        ].map((match) => match[1]);
-
-        assert.equal(names.length, count);
-        assert.equal(new Set(names).size, count);
-      }
-
-      const full = await runCardTool(
-        graph,
-        "dead",
-        { queries: [{ ...query, more: "all" }] },
-      );
-
-      assert.match(full, /start 0.*shown 81.*remaining 0.*complete/);
     }
+  });
+});
+
+it("keeps manual file subsets inside the required src scope", async () => {
+  const graph = fixture(3, "area/");
+
+  graph.fileMap["outside.js"] = {
+    ...graph.fileMap["area/candidates.js"]!,
+    id: "outside.js",
+  };
+
+  graph.factsMap["outside.js"] = {
+    facts: [
+      decl(
+        "outside.js",
+        "outside",
+        1,
+      ),
+    ],
+  };
+
+  await withSql([graph], async (sql) => {
+    for (const source of [graph, sql]) {
+      const subset = await runCardTool(
+        source,
+        "dead",
+        {
+          queries: [{ src: "area", more: "area/candidates.js" }],
+        },
+      );
+
+      assert.match(subset, /selection "area\/candidates.js"/);
+      assert.match(subset, /total 3.*shown 3.*complete/);
+      assert.doesNotMatch(subset, /outside|\btarget\b/);
+
+      const outside = await runCardTool(
+        source,
+        "dead",
+        {
+          queries: [{ src: "area", more: "outside.js" }],
+        },
+      );
+
+      assert.match(outside, /total 0.*complete/);
+      assert.doesNotMatch(outside, /decl outside/);
+    }
+  });
+});
+
+it("bounds independent dead batch replies and delivers every catalog item through its content tail", async () => {
+  const graph = fixture(2000);
+  const query = { src: "candidates.js", more: "all" };
+  const args = { queries: Array.from({ length: 8 }, () => query) };
+
+  const first = await deliverCardTool(
+    graph,
+    "dead",
+    args,
+  );
+
+  assert.ok(first.length <= 16_000);
+  assert.match(first, /^\[1\]\ndelivery .*partial/m);
+
+  const complete = await runCardTool(
+    graph,
+    "dead",
+    args,
+  );
+
+  const blocks = complete.split(/^\[\d+\]\n/gm).slice(1);
+
+  assert.equal(blocks.length, 8);
+
+  for (const block of blocks) {
+    const names = [...block.matchAll(/\bcandidate\d+\b/g)].map(
+      (match) => match[0],
+    );
+
+    assert.deepEqual(
+      names,
+      Array.from({ length: 2000 }, (_, index) => `candidate${index}`),
+    );
+
+    assert.match(block, /total 2000.*shown 2000.*complete/);
+
+    assert.doesNotMatch(
+      block,
+      /\btarget\b|delivery · |context limited|truncated/,
+    );
   }
 });
 
-it("keeps a catalog file resolved by suffix instead of dropping its canonical hits", async () => {
-  const graph = fixture(3, "src/");
-  setCardLimits(graph, { DEAD_LIST: 1 });
-
-  const first = await runCardTool(
-    graph,
-    "dead",
-    { queries: [{ file: "candidates.js" }] },
-  );
-
-  assert.match(first, /total 3.*shown 1.*remaining 2/);
-  const next = transition(first);
-
-  const rest = await runCardTool(
-    graph,
-    next.tool,
-    next.args,
-  );
-
-  assert.match(rest, /start 1.*shown 2.*remaining 0.*complete/);
-  assert.match(rest, /candidate1/);
-  assert.doesNotMatch(rest, /candidate0|target/);
-});
-
-it("counts all production and test roles before paging while test labels count only page calls", async () => {
-  const target = decl(
-    "a.js",
-    "target",
-    1,
-  );
-
-  const origin = { file: "a.js", symbol: target.symbol };
-
-  const graph = project({
-    "a.js": [target],
-    "b.js": [
-      fact(
-        "b.js",
-        "ref",
-        "target",
-        1,
-        { origin },
-      ),
-      fact(
-        "b.js",
-        "type",
-        "target",
-        2,
-        { origin },
-      ),
-    ],
-    "c.test.js": {
-      tag: "test",
-      facts: [
-        fact(
-          "c.test.js",
-          "ref",
-          "target",
-          1,
-          { origin },
-        ),
-        fact(
-          "c.test.js",
-          "call",
-          "target",
-          2,
-          { origin },
-        ),
-      ],
-    },
-  });
-
-  setCardLimits(graph, { DEAD_LIST: 1 });
-  const query = { file: "a.js", symbol: "target" };
-
-  const first = await runCardTool(
-    graph,
-    "dead",
-    { queries: [query] },
-  );
-
-  assert.match(first, /^target.*live/m);
-  assert.match(first, /prod 2 · test 2/);
-  assert.match(first, /total 4.*shown 1.*remaining 3/);
-  const next = transition(first);
-
-  const rest = await runCardTool(
-    graph,
-    next.tool,
-    next.args,
-  );
-
-  assert.match(rest, /prod 2 · test 2/);
-  assert.match(rest, /^test  1 call$/m);
-  assert.match(rest, /type/);
-  assert.match(rest, /read/);
-
-  const emptySubset = await runCardTool(
-    graph,
-    "dead",
-    { queries: [{ ...query, more: "missing.js" }] },
-  );
-
-  assert.match(emptySubset, /^target.*live/m);
-  assert.match(emptySubset, /total 0.*complete/);
-});
-
-it("keeps test-only production candidates distinct from symbol liveness and excludes service declarations", async () => {
+it("keeps test-only production candidates and excludes service declarations", async () => {
   const target = decl(
     "a.js",
     "target",
@@ -370,449 +370,13 @@ it("keeps test-only production candidates distinct from symbol liveness and excl
       const catalog = await runCardTool(
         src,
         "dead",
-        { queries: [{}] },
+        { queries: [{ src: "." }] },
       );
 
       assert.match(catalog, /dead prod 3 · test 1/);
       assert.match(catalog, /target/);
       assert.match(catalog, /parameter/);
       assert.doesNotMatch(catalog, /anonymous|constructor|field|testCandidate/);
-
-      const symbol = await runCardTool(
-        src,
-        "dead",
-        { queries: [{ file: "a.js", symbol: "target" }] },
-      );
-
-      assert.match(symbol, /^target.*live/m);
-      assert.match(symbol, /prod 0 · test 1/);
-      assert.doesNotMatch(symbol, /\d+ call/);
-
-      for (const name of ["anonymous", "constructor", "field"]) {
-        assert.equal(
-          await runCardTool(
-            src,
-            "dead",
-            { queries: [{ file: "a.js", symbol: name }] },
-          ),
-          "",
-        );
-      }
-    }
-  });
-});
-
-it("does not present a missing or incomplete symbol address as a dead declaration", async () => {
-  const graph = fixture(1);
-
-  for (const query of [
-    { symbol: "target" },
-    { file: "missing.js", symbol: "target" },
-    { file: "a.js", symbol: "missing" },
-  ]) {
-    const reply = await runCardTool(
-      graph,
-      "dead",
-      { queries: [query] },
-    );
-
-    assert.match(
-      reply,
-      /Укажи file и symbol|Файл не найден|Объявление не найдено/,
-    );
-
-    assert.doesNotMatch(reply, /\bdead\b|selection.*complete/);
-  }
-});
-
-it("preserves repository and file scopes in both dead modes with SQLite parity and selector validation", async () => {
-  const graphs = ["A", "B"].map((repo) => {
-    const graph = fixture(5);
-    graph.repo = repo;
-
-    return graph;
-  });
-
-  const memory = indexFromMaps(graphs, graphs[0]!.meta);
-  setCardLimits(memory, { DEAD_LIST: 2 });
-
-  await withSql(graphs, async (sql) => {
-    setCardLimits(sql, { DEAD_LIST: 2 });
-
-    for (const query of [
-      { file: "candidates.js", repo: "B" },
-      { file: "a.js", symbol: "target", repo: "B" },
-    ]) {
-      const first = await runCardTool(
-        memory,
-        "dead",
-        { queries: [query] },
-      );
-
-      assert.equal(
-        await runCardTool(
-          sql,
-          "dead",
-          { queries: [query] },
-        ),
-        first,
-      );
-
-      const next = transition(first);
-      assert.equal(next.query.repo, "B");
-
-      const rest = await runCardTool(
-        memory,
-        next.tool,
-        next.args,
-      );
-
-      assert.equal(
-        await runCardTool(
-          sql,
-          next.tool,
-          next.args,
-        ),
-        rest,
-      );
-
-      assert.match(rest, /start 2.*shown 3.*remaining 0.*complete/);
-      assert.doesNotMatch(rest, /^A$/m);
-
-      for (const patch of [
-        { repo: "A" },
-        { file: "uses.js" },
-        { symbol: "other" },
-      ]) {
-        assert.match(
-          await runCardTool(
-            memory,
-            "dead",
-            { queries: [{ ...next.query, ...patch }] },
-          ),
-          /^view-changed:.*\nrestart dead/,
-        );
-      }
-
-      assert.match(
-        await runCardTool(
-          memory,
-          "dead",
-          { queries: [{ ...query, more: "page:broken" }] },
-        ),
-        /^invalid-input:/,
-      );
-
-      const fields = String(next.query.more).split(".");
-
-      for (const offset of [5, 6]) {
-        const more = fields
-          .map((field, index) => (index === 2 ? String(offset) : field))
-          .join(".");
-
-        const reply = await runCardTool(
-          memory,
-          "dead",
-          { queries: [{ ...next.query, more }] },
-        );
-
-        assert.match(
-          reply,
-          offset === 5
-            ? /start 5.*shown 0.*remaining 0.*complete/
-            : /^invalid-input:/,
-        );
-
-        assert.doesNotMatch(reply, /^page /m);
-      }
-    }
-
-    memory.meta = { ...memory.meta, version: "updated" };
-
-    const old = await runCardTool(
-      sql,
-      "dead",
-      { queries: [{ file: "candidates.js", repo: "B" }] },
-    );
-
-    const next = transition(old);
-
-    assert.match(
-      await runCardTool(
-        memory,
-        next.tool,
-        next.args,
-      ),
-      /^view-changed:.*\nrestart dead/,
-    );
-  });
-});
-
-for (const extension of ["js", "ts"]) {
-  it(
-    "preserves each same-line symbol usage across dead pages (" +
-      extension +
-      ")",
-    () => {
-      const file = "a." + extension;
-      const code = "function target() {}\ntarget(); target(); target();\n";
-
-      return withFiles({ [file]: code }, async (root, abs) => {
-        const facts = extractFacts(code, file).facts;
-        const target = facts.find((row) => row.role === "decl")!;
-
-        for (const row of facts) {
-          if (row.role === "call") row.origin = { file, symbol: target.symbol };
-        }
-
-        const graph = project({ [file]: { facts, absPath: abs[file] } }, root);
-        graph.meta.version = "dead-contract";
-        setCardLimits(graph, { DEAD_LIST: 1 });
-
-        await withSql([graph], async (sql) => {
-          setCardLimits(sql, { DEAD_LIST: 1 });
-
-          const first = await runCardTool(
-            graph,
-            "dead",
-            { queries: [{ file, symbol: "target" }] },
-          );
-
-          const next = transition(first);
-
-          const rest = await runCardTool(
-            graph,
-            next.tool,
-            next.args,
-          );
-
-          assert.equal(
-            await runCardTool(
-              sql,
-              next.tool,
-              next.args,
-            ),
-            rest,
-          );
-
-          assert.deepEqual(
-            [...(first + "\n" + rest).matchAll(/\b2:(\d+)/g)]
-              .map((match) => Number(match[1]))
-              .sort((a, b) => a - b),
-            [1, 11, 21],
-          );
-
-          fs.unlinkSync(abs[file]!);
-
-          const absent = await runCardTool(
-            graph,
-            next.tool,
-            next.args,
-          );
-
-          assert.match(absent, /start 1.*shown 2.*remaining 0/);
-          assert.doesNotMatch(absent, /2:\d+/);
-
-          const ranges = [...absent.matchAll(/@(\d+)-(\d+)/g)].map((match) => [
-            Number(match[1]),
-            Number(match[2]),
-          ]);
-
-          assert.deepEqual(
-            ranges,
-            facts
-              .filter((row) => row.role === "call")
-              .slice(1)
-              .map((row) => [row.call_start, row.call_end]),
-          );
-        });
-      });
-    },
-  );
-}
-
-it("delivers every long dead snippet before continuing the remaining indexed addresses", () => {
-  const code = Array.from(
-    { length: 81 },
-    (_, index) => `target('${index}${"x".repeat(3000)}');`,
-  ).join("\n");
-
-  return withFiles({ "uses.js": code }, async (root, abs) => {
-    const graph = fixture(81);
-    graph.meta.root = root;
-    graph.fileMap["uses.js"]!.absPath = abs["uses.js"]!;
-
-    const query = { queries: [{ file: "a.js", symbol: "target" }] };
-
-    const partial = await deliverCardTool(
-      graph,
-      "dead",
-      query,
-    );
-
-    assert.ok(partial.length <= 16_000, String(partial.length));
-    assert.match(partial, /^delivery .*partial/m);
-    assert.doesNotMatch(partial, /context limited|truncated/);
-
-    const first = await runCardTool(
-      graph,
-      "dead",
-      query,
-    );
-
-    assert.match(first, /total 81.*shown 80.*remaining 1/);
-    assert.equal((first.match(/x{3000}/g) ?? []).length, 80);
-
-    for (let index = 0; index < 80; index++)
-      assert.equal(
-        first.split(`target('${index}${"x".repeat(3000)}');`).length,
-        2,
-      );
-
-    const next = transition(first);
-
-    const rest = await runCardTool(
-      graph,
-      next.tool,
-      next.args,
-    );
-
-    assert.match(rest, /start 80.*shown 1.*remaining 0.*complete/);
-    assert.doesNotMatch(rest, /^page /m);
-    assert.match(rest, new RegExp(`target\\('80${"x".repeat(3000)}'\\);`));
-  });
-});
-
-it("refreshes dead symbol snippets independently of the cached indexed model", () => {
-  return withFiles({ "uses.js": "target('before');\n" }, async (root, abs) => {
-    const graph = fixture(1);
-    graph.meta.root = root;
-    graph.fileMap["uses.js"]!.absPath = abs["uses.js"]!;
-    const query = { queries: [{ file: "a.js", symbol: "target" }] };
-
-    const first = await runCardTool(
-      graph,
-      "dead",
-      query,
-    );
-
-    assert.match(first, /before/);
-    fs.writeFileSync(abs["uses.js"]!, "target('after');\n");
-
-    const after = await runCardTool(
-      graph,
-      "dead",
-      query,
-    );
-
-    assert.match(after, /after/);
-    assert.doesNotMatch(after, /before/);
-  });
-});
-
-it("keeps file subsets through transport pages in both dead modes without expanding the catalog", async () => {
-  const graph = fixture(2000);
-
-  for (const query of [
-    { file: "candidates.js", more: "candidates.js" },
-    { file: "a.js", symbol: "target", more: "uses.js" },
-  ]) {
-    const batch = await deliverCardTool(
-      graph,
-      "dead",
-      {
-        queries: Array.from({ length: 8 }, () => query),
-      },
-    );
-
-    assert.ok(batch.length <= 64_000);
-    const first = batch.split(/^\[2\]\n/m)[0]!;
-    assert.match(first, /^delivery .*partial/m);
-    const next = transition(first);
-
-    const rest = await runCardTool(
-      graph,
-      next.tool,
-      next.args,
-    );
-
-    assert.doesNotMatch(rest, /^page /m);
-
-    const received = deliveryPart(first.replace(/^\[1\]\n/, "")) + rest;
-
-    assert.match(received, /remaining 0.*complete/);
-
-    if (query.symbol) {
-      assert.match(received, /selection "uses.js"/);
-
-      const locations = received.split("\n").flatMap((line) => {
-        const list = line.match(
-          /^\s+(?:uses\.js:)?(\d+(?: \d+)*)(?=\s|$)/,
-        )?.[1];
-
-        return list?.split(" ").map(Number) ?? [];
-      });
-
-      assert.deepEqual(
-        locations,
-        Array.from({ length: 2000 }, (_, index) => index + 1),
-      );
-    }
-
-    else {
-      assert.doesNotMatch(received, /\btarget\b/);
-
-      const names = [...received.matchAll(/\bcandidate\d+\b/g)].map(
-        (match) => match[0],
-      );
-
-      assert.deepEqual(
-        names,
-        Array.from({ length: 2000 }, (_, index) => `candidate${index}`),
-      );
-    }
-  }
-});
-
-it("bounds the dead batch response and delivers each query's complete snippets through its tail", () => {
-  const code = Array.from(
-    { length: 81 },
-    (_, index) => `target('${index}${"x".repeat(3000)}');`,
-  ).join("\n");
-
-  return withFiles({ "uses.js": code }, async (root, abs) => {
-    const graph = fixture(81);
-    graph.meta.root = root;
-    graph.fileMap["uses.js"]!.absPath = abs["uses.js"]!;
-
-    const query = { file: "a.js", symbol: "target" };
-    const args = { queries: Array.from({ length: 8 }, () => query) };
-
-    const reply = await deliverCardTool(
-      graph,
-      "dead",
-      args,
-    );
-
-    assert.ok(reply.length <= 16_000);
-    assert.ok((reply.match(/x/g)?.length ?? 0) < 16_000);
-    assert.equal((reply.match(/shown 80.*remaining 1/g) ?? []).length, 8);
-    assert.doesNotMatch(reply, /response-too-large|source-omitted/);
-
-    const complete = await runCardTool(
-      graph,
-      "dead",
-      args,
-    );
-
-    const blocks = complete.split(/^\[\d+\]\n/gm).slice(1);
-
-    assert.equal(blocks.length, 8);
-
-    for (const block of blocks) {
-      assert.equal((block.match(/x{3000}/g) ?? []).length, 80);
-      assert.match(block, /^page dead/m);
-      assert.doesNotMatch(block, /context limited|truncated|delivery · /);
     }
   });
 });
@@ -842,7 +406,7 @@ for (const extension of ["js", "ts"]) {
         graph.meta.version = "dead-contract";
 
         await withSql([graph], async (sql) => {
-          const query = { queries: [{ file, more: "all" }] };
+          const query = { queries: [{ src: file, more: "all" }] };
 
           const text = await runCardTool(
             graph,

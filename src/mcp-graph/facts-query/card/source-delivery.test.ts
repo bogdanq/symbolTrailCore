@@ -4,6 +4,7 @@ import { extractFacts } from "../../../code-index/lang/index.ts";
 import { runCardTool as deliverCardTool } from "../../dispatch.ts";
 import { collectDelivery as runCardTool } from "../../context-delivery-fixture.ts";
 import { indexFromMaps } from "../../load.ts";
+import { sourceRanges, sourceRows } from "../../source-assertion-fixture.ts";
 import { project, withFiles } from "./fixture.ts";
 
 function graphFromSources(root: string, sources: Record<string, string>) {
@@ -54,13 +55,23 @@ for (const tool of ["callers", "callees"] as const) {
         { queries: [query] },
       );
 
-      assert.deepEqual(text.match(/^source uses\.js:\d+-\d+$/gm), [
+      assert.deepEqual(sourceRanges(text, "uses.js"), [
         "source uses.js:1-1",
         "source uses.js:3-3",
       ]);
 
-      assert.equal((text.match(/^1  function first\(\)/gm) ?? []).length, 1);
-      assert.equal((text.match(/^3  function second\(\)/gm) ?? []).length, 1);
+      assert.equal((text.match(/^source uses\.js$/gm) ?? []).length, 1);
+
+      assert.equal(
+        (text.match(/^    1  function first\(\)/gm) ?? []).length,
+        1,
+      );
+
+      assert.equal(
+        (text.match(/^    3  function second\(\)/gm) ?? []).length,
+        1,
+      );
+
       assert.doesNotMatch(text, /source-omitted|context limited/);
     });
   });
@@ -136,15 +147,16 @@ it("inherits the callers repository across usage and imported source blocks", ()
       text,
     );
 
-    assert.deepEqual(text.match(/^source uses\.js:.+$/gm), [
+    assert.deepEqual(sourceRanges(text, "uses.js"), [
+      "source uses.js:1-1",
       "source uses.js:3-3",
       "source uses.js:5-5",
-      "source uses.js:1-1",
     ]);
 
-    assert.match(text, /^1  import \{ target \} from "\.\/target\.js";$/m);
-    assert.match(text, /^3  function first\(\) \{ target\(\); \}$/m);
-    assert.match(text, /^5  function second\(\) \{ target\(\); \}$/m);
+    assert.equal((text.match(/^source uses\.js$/gm) ?? []).length, 1);
+    assert.match(text, /^    1  import \{ target \} from "\.\/target\.js";$/m);
+    assert.match(text, /^    3  function first\(\) \{ target\(\); \}$/m);
+    assert.match(text, /^    5  function second\(\) \{ target\(\); \}$/m);
   });
 });
 
@@ -189,7 +201,7 @@ it("keeps complete source scopes separate for identical paths and repeated queri
     assert.equal(blocks.length, 3);
 
     for (const [index, block] of blocks.entries()) {
-      assert.deepEqual(block.match(/^source uses\.js:.+$/gm), [
+      assert.deepEqual(sourceRanges(block, "uses.js"), [
         "source uses.js:1-1",
         "source uses.js:3-3",
       ]);
@@ -201,7 +213,8 @@ it("keeps complete source scopes separate for identical paths and repeated queri
         block,
       );
 
-      assert.equal((block.match(/^\d+  /gm) ?? []).length, 2);
+      assert.equal((block.match(/^source uses\.js$/gm) ?? []).length, 1);
+      assert.equal(sourceRows(block).length, 2);
       assert.doesNotMatch(block, /source-omitted|context limited/);
     }
   });
@@ -248,15 +261,22 @@ it("groups callers and their complete sources under one scope per repository", (
     const own = text.slice(0, boundary);
     const foreign = text.slice(boundary);
 
-    assert.deepEqual(own.match(/^source uses\.js:.+$/gm), [
+    assert.deepEqual(sourceRanges(own, "uses.js"), [
       "source uses.js:1-1",
       "source uses.js:3-3",
     ]);
 
-    assert.deepEqual(foreign.match(/^  source uses\.js:.+$/gm), [
-      "  source uses.js:1-1",
-      "  source uses.js:3-3",
-    ]);
+    assert.deepEqual(
+      sourceRanges(
+        foreign,
+        "uses.js",
+        "  ",
+      ),
+      ["source uses.js:1-1", "source uses.js:3-3"],
+    );
+
+    assert.equal((own.match(/^source uses\.js$/gm) ?? []).length, 1);
+    assert.equal((foreign.match(/^  source uses\.js$/gm) ?? []).length, 1);
 
     assert.equal(
       (text.match(/\bleft\b/g) ?? []).length,
@@ -270,8 +290,8 @@ it("groups callers and their complete sources under one scope per repository", (
       text,
     );
 
-    assert.equal((own.match(/^\d+  /gm) ?? []).length, 2);
-    assert.equal((foreign.match(/^  \d+  /gm) ?? []).length, 2);
+    assert.equal(sourceRows(own).length, 2);
+    assert.equal(sourceRows(foreign).length, 2);
   });
 });
 
@@ -308,9 +328,7 @@ it("delivers every source range from a long consumer list through bounded tails"
       args,
     );
 
-    const headers = text
-      .split("\n")
-      .filter((line) => line.startsWith(`source ${file}:`));
+    const headers = sourceRanges(text, file);
 
     assert.deepEqual(
       headers,
@@ -321,7 +339,9 @@ it("delivers every source range from a long consumer list through bounded tails"
       }),
     );
 
-    const rows = text.split("\n").filter((line) => /^\d+  /.test(line));
+    assert.equal(text.split(`source ${file}\n`).length - 1, 1);
+
+    const rows = sourceRows(text);
 
     assert.deepEqual(
       rows,

@@ -2,7 +2,7 @@
 import { formatLoc } from "./column.ts";
 import { dedupeLines } from "./lines.ts";
 import { groupsByRepo } from "./repo.ts";
-import { groupByKey } from "./grouping.ts";
+import { groupByKey, printFileGroups } from "./grouping.ts";
 import { collapseLeaves, leafLine } from "./site-list/leaves.ts";
 import { mergeSites } from "./site-list/merge.ts";
 import type { HoistKey, SitePrint, SitePrintSpec } from "./site-list/types.ts";
@@ -114,42 +114,20 @@ function printHoisted(
   );
 }
 
-function groupFiles(
-  sites: SitePrint[],
-): { file: string; items: SitePrint[] }[] {
-  return groupByKey(sites, (site) => site.file).map(({ key, items }) => ({
-    file: key,
-    items,
-  }));
-}
-
 function printFiles(sites: SitePrint[], spec: SitePrintSpec): string[] {
-  const pad = " ".repeat(spec.pad);
-  const out: string[] = [];
-
-  for (const group of groupFiles(sites)) {
-    if (group.items.length === 1 && spec.one) {
-      const site = group.items[0]!;
-
-      for (const line of spec.one(site)) out.push(`${pad}${line}`);
-
-      continue;
-    }
-
-    out.push(`${pad}${spec.fileLine(group.file, group.items)}`);
-
-    for (const line of printHoisted(
-      group.items,
-      spec.hoist,
-      spec,
-      group.items,
-      new Set(),
-    )) {
-      out.push(`${pad}  ${line}`);
-    }
-  }
-
-  return out;
+  return printFileGroups(sites, {
+    pad: spec.pad,
+    fileLine: spec.fileLine,
+    one: spec.one,
+    lines: (items) =>
+      printHoisted(
+        items,
+        spec.hoist,
+        spec,
+        items,
+        new Set(),
+      ),
+  });
 }
 
 /** Снимок один раз над файлами. `pad: 0` — тело снимка сдвигается на два пробела. */

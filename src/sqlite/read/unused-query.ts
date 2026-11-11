@@ -6,12 +6,47 @@ import { FACT_SELECT } from "./fact-row";
  * (`b.js` import `foo` из barrel, barrel `export { foo }` из `a.js`).
  * `prod = 1` — импортёр без `tag: "test"`. `*` — импорт пространства имён.
  * Импорт ради выполнения файла не является использованием его экспортов.
+ * Обратное замыкание ограничивает пути выбранными файлами и точными витринами.
+ * Материализация витрин исключает повторный обход export для каждого кандидата.
  */
-const IMPORTED_NAME_CTE = `
-WITH RECURSIVE imported(repo, file, name, prod) AS (
-  SELECT COALESCE(e.to_repo, e.repo), e.to_file, s.name,
+function importedNameCte(placeholders: string): string {
+  return `
+WITH RECURSIVE selected(repo, file) AS (
+  SELECT repo, file FROM fact_file
+  WHERE repo = ? AND file IN (${placeholders})
+), relevant(repo, file) AS (
+  SELECT repo, file FROM selected
+  UNION
+  SELECT x.repo, x.file FROM export x
+  JOIN selected t ON t.repo = x.repo AND t.file = x.decl_file
+  WHERE x.decl_offset IS NOT NULL
+  UNION
+  SELECT e.repo, e.from_file FROM relevant r
+  CROSS JOIN file_edge e INDEXED BY file_edge_in_same
+    ON e.repo = r.repo AND e.to_file = r.file
+    AND e.to_repo IS NULL AND e.kind = 'reexport'
+  UNION
+  SELECT e.repo, e.from_file FROM relevant r
+  CROSS JOIN file_edge e INDEXED BY file_edge_in_other
+    ON e.to_repo = r.repo AND e.to_file = r.file
+    AND e.to_repo IS NOT NULL AND e.kind = 'reexport'
+), imported(repo, file, name, prod) AS (
+  SELECT r.repo, r.file, s.name,
          CASE WHEN iff.tag IS NULL THEN 1 ELSE 0 END
-  FROM file_edge e
+  FROM relevant r
+  CROSS JOIN file_edge e INDEXED BY file_edge_in_same
+    ON e.repo = r.repo AND e.to_file = r.file
+    AND e.to_repo IS NULL
+  JOIN edge_specifier s ON s.edge_id = e.id
+  JOIN file iff ON iff.repo = e.repo AND iff.id = e.from_file
+  WHERE e.kind = 'import' AND e.side_effect IS NULL
+  UNION
+  SELECT r.repo, r.file, s.name,
+         CASE WHEN iff.tag IS NULL THEN 1 ELSE 0 END
+  FROM relevant r
+  CROSS JOIN file_edge e INDEXED BY file_edge_in_other
+    ON e.to_repo = r.repo AND e.to_file = r.file
+    AND e.to_repo IS NOT NULL
   JOIN edge_specifier s ON s.edge_id = e.id
   JOIN file iff ON iff.repo = e.repo AND iff.id = e.from_file
   WHERE e.kind = 'import' AND e.side_effect IS NULL
@@ -20,8 +55,10 @@ WITH RECURSIVE imported(repo, file, name, prod) AS (
          CASE WHEN s.name = '*' THEN i.name ELSE s.name END,
          i.prod
   FROM imported i
-  JOIN file_edge e
+  CROSS JOIN file_edge e INDEXED BY file_edge_from
     ON e.kind = 'reexport' AND e.repo = i.repo AND e.from_file = i.file
+  JOIN relevant r
+    ON r.repo = COALESCE(e.to_repo, e.repo) AND r.file = e.to_file
   JOIN edge_specifier s ON s.edge_id = e.id
     AND (s.name = i.name OR s.name = '*' OR i.name = '*')
   WHERE NOT (s.name = '*' AND i.name = 'default')
@@ -40,7 +77,7 @@ WITH RECURSIVE imported(repo, file, name, prod) AS (
           AND x.decl_offset IS NOT NULL
       )
     )
-), imported_targets(repo, file, decl_offset, prod) AS (
+), imported_targets(repo, file, decl_offset, prod) AS MATERIALIZED (
   SELECT x.repo, x.decl_file, x.decl_offset, i.prod
   FROM imported i
   JOIN export x ON x.repo = i.repo AND x.file = i.file
@@ -48,12 +85,14 @@ WITH RECURSIVE imported(repo, file, name, prod) AS (
   WHERE x.decl_offset IS NOT NULL
 )
 `;
+}
 
 export function unusedDeclarationsQuery(placeholders: string): string {
-  return `${IMPORTED_NAME_CTE}
+  return `${importedNameCte(placeholders)}
        ${FACT_SELECT}
+       JOIN selected t ON t.repo = f.repo AND t.file = f.file
        JOIN file fl ON fl.repo = f.repo AND fl.id = f.file
-       WHERE f.repo = ? AND f.role = 'decl' AND f.file IN (${placeholders})
+       WHERE f.role = 'decl'
          AND NOT (f.decl_kind = 'method' AND f.name = 'constructor')
          AND NOT (f.decl_kind IN ('function', 'class', 'type', 'object') AND f.name = 'anonymous')
          AND NOT (

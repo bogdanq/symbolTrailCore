@@ -128,7 +128,7 @@ it(
 
     const initial: CardCall = {
       tool: "dead",
-      args: { queries: [{ file: "candidates.js", repo: "fixture" }] },
+      args: { queries: [{ src: "candidates.js", repo: "fixture" }] },
     };
 
     function cli(call: CardCall) {

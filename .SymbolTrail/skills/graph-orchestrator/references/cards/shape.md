@@ -1,12 +1,10 @@
 # Shape card
 
-`shape({ queries: [{ name: "foo", argsCount: 0 }] })`
+Inventory recorded call names/forms, without resolving a common target: equal names can refer to different declarations, and aliases can have different recorded names. Use `callers` for one declaration's consumers. Shape supplies snippets without enclosing bodies; argument behavior requires surrounding source.
 
 `argsCount` is recorded args length, not JavaScript arity; 0 selects empty recorded args. Object and form match exact recorded strings; a shortened heading needs the full form. `isNew: false` selects non-constructor calls.
 
-The first logical page selects up to 16 places per form, including an explicit form selection. One address tail continues all unfinished forms, narrowing to one form when only that form remains unfinished. A manual `more` form string or `all` bypasses the overview cap. Full snippets continue through content tails before the address tail is exposed. Form headings remain explicitly shortened after 240 characters.
-
-Read [basics](common.md) for unfamiliar notation/shared budgets.
+The first logical page selects up to 16 places per form, including explicit form selections. One address tail continues all unfinished forms, narrowing to one when only it remains unfinished. Manual `more` form strings or `all` bypass the overview cap. Form headings are explicitly shortened after 240 characters.
 
 Example (one form still has a remaining place; schematic cursor, copy the actual returned call):
 
@@ -27,12 +25,12 @@ selection · partial (1/2 scopes complete)
 page shape({ queries: [{ argsCount: 0, name: "foo", more: "<opaque cursor>" }] })
 ```
 
-`foo() 17` counts the form's sites in that repository; `a.js 16` counts displayed sites in the file. One site stays beneath its file with `call`: `3:1 call foo(a)  foo(a)`.
+`foo() 17` counts that repo's form sites; `a.js 16` counts displayed file sites. A single site stays beneath its file with `call`: `3:1 call foo(a)  foo(a)`.
 
-A form uses argument identifiers. Argument expressions such as object literals and nested calls are not encoded in that form; inspect the source snippet for them.
+A form uses argument identifiers, omitting expressions such as object literals and nested calls; inspect their source snippets.
 
-Coordinate packing stays inside the full recorded form and indexed parent, including when the parent label is hidden. A shortened heading does not identify equivalent forms. Shape adds no body blocks.
+Coordinate packing stays within the full recorded form and indexed parent, even with hidden parent labels. Shortened headings do not identify equivalent forms.
 
-The header counts the full filtered selection; per-form `selection` counts that form across repositories. Overview coverage counts complete forms, including forms beyond the page.
+The header counts the full filtered selection; per-form `selection` counts sites across repos. Overview coverage counts complete forms, including those beyond the page.
 
-Grouping uses recorded call forms, not semantic equivalence, independently of current snippets and cache lifetime. A source-only edit can refresh the displayed code without changing the indexed form; inspect the call before concluding it still matches. An unmatched `form` filter gives `0 calls`. Manual `more` narrows delivered places while the header keeps the original query total; a zero result describes only the selected indexed calls.
+Grouping uses recorded forms, not semantic equivalence, independently of current snippets/cache lifetime. Source-only edits can refresh snippets without changing indexed forms; inspect the call before concluding it still matches. Unmatched `form` gives `0 calls`. Manual `more` narrows delivered places while the header retains the original query total; zero describes only selected indexed calls.

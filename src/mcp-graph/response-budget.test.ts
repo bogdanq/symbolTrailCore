@@ -61,15 +61,23 @@ it("gives every source card a 16000-character response budget, shared by batch s
     "function leaf() {}",
   ].join("\n");
 
-  return withFiles({ "a.js": source }, async (root, absolute) => {
-    const graph = graphFromSources(root, { "a.js": source });
+  const files = {
+    "a.js": source,
+    "dead.js": Array.from(
+      { length: 64 },
+      (_, index) => `const candidate${index} = '${"x".repeat(600)}';`,
+    ).join("\n"),
+  };
+
+  return withFiles(files, async (root, absolute) => {
+    const graph = graphFromSources(root, files);
 
     for (const [tool, query] of [
       ["callers", { file: "a.js", symbol: "leaf" }],
       ["callees", { file: "a.js", symbol: "selected" }],
       ["find", { file: "a.js", line: 69 }],
       ["shape", { name: "leaf", more: "all" }],
-      ["dead", { file: "a.js", symbol: "leaf", more: "all" }],
+      ["dead", { src: "dead.js", more: "all" }],
     ] as const) {
       await checkBudget(
         graph,

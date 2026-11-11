@@ -483,7 +483,7 @@ describe("find", () => {
       assert.match(text, /b\.js:3 call foo/);
     });
 
-    it("several sites of one role hoist the role", async () => {
+    it("several sites of one role hoist the role and parent address", async () => {
       const bar = "b.js///bar/function";
 
       const src = project({
@@ -519,7 +519,7 @@ describe("find", () => {
 
       const text = await findCard(src, { name: "foo" });
 
-      assert.ok(text.includes("    call\n      bar\n        10 12"), text);
+      assert.ok(text.includes("    call\n      bar:1\n        10 12"), text);
     });
 
     it("mixed roles keep the role on the line", async () => {

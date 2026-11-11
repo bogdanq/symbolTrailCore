@@ -1,34 +1,30 @@
 # Dead card
 
-`dead({ queries: [{}] })`
+`src` is required: an exact indexed file or folder path, absolute or snapshot-root-relative. Folders include descendants, not neighboring path prefixes. `repo` optionally selects a snapshot when paths overlap. No `file`, `symbol`, line or column selectors. There is no implicit whole-repository search; use an explicit `src` such as `"."` for the root.
 
-No line/column input. Without symbol, file/repo restrict a candidate catalog, including locals/parameters. With symbol, file is required to locate an indexed declaration; an unknown declaration is an error, not a dead verdict. A manual `more` file subset stays inside the original catalog or symbol-usage selection.
+`src` restricts candidate declarations, not their consumers: uses outside the selected folder and in other snapshots still count. An unknown path or repository is an error, not an empty catalog or a fallback to the whole index.
 
-Both modes initially select at most 80 items before grouping: declarations in the catalog, usage places in a symbol card. Their full snippets are delivered through content tails when necessary; there is no per-snippet/card code cap.
+Catalog rows are production declarations with no confirmed indexed production uses, including locals, parameters and class fields. Test-only uses leave them candidates. Test-file declarations are counted but excluded from display. Anonymous function/class/type/object declarations, constructors and type-declaration fields are skipped.
 
-Read [basics](common.md) for unfamiliar notation/shared budgets. Catalog rows are production declarations with no indexed production uses. A declaration used only by tests remains a catalog candidate. Test-file declarations are excluded from the displayed catalog.
-
-Catalog excerpt (middle rows omitted; schematic cursor, copy the actual returned call):
+The first page selects up to 80 declarations before grouping. Catalog excerpt (middle rows omitted; schematic cursor, copy the actual returned call):
 
 ```text
-dead  81
+dead src/feature  81
 dead prod 81 · test 0
 selection · total 81 · start 0 · shown 80 · remaining 1 · partial
-  a.js
+  src/feature/a.ts
     decl
       1 candidate0
       2 candidate1
-page dead({ queries: [{ more: "<opaque cursor>" }] })
+page dead({ queries: [{ src: "src/feature", more: "<opaque cursor>" }] })
 ```
 
-`dead prod N · test M` counts candidate declarations in the original file/repo scope, including omitted test declarations in M. `selection` counts only the selected displayable declarations, so it can be smaller after a file subset. Names remain on catalog leaves because they differ. Without source, `1 candidate0` still identifies candidate0. A single file hit is explicit, e.g. `b.js:3 decl qux`.
+`dead prod N · test M` counts candidate declarations in the original `src`/`repo` scope, including test declarations omitted from display in M. `selection` counts selected displayable declarations before grouping; it can shrink after a manual file subset without changing the original prod/test totals. `shown 80` counts declarations, not files or printed lines. Names and declaration ranges remain on catalog leaves: `1 candidate0` identifies the declaration without source; a single hit is explicit, e.g. `src/feature/a.ts:3 decl qux`.
 
-Usage coordinates follow callers-style grouping within their production/test sections; catalog declarations retain separate names and ranges. Dead adds no implementation body blocks.
+Possible uses are separate from confirmed prod/test counts. A candidate with possible uses is marked `uncertain · possible N`, including when it also has confirmed test-only uses. The header's `uncertain N · possible usages exist` counts marked candidate declarations, not usage places. Dead adds no implementation body blocks.
 
-Possible usages are separate from prod/test counts; alone they produce `uncertain` and mark catalog entries.
+Copy returned `page` calls unchanged: they retain `src`, optional `repo` and the opaque `more` cursor. Manual `more: "all"` starts from the beginning; a manual file subset stays inside the selected `src`. Long text continues through content tails without dropping selected items. `selection ... remaining 0` can still have a content continuation; finish its supplied `page` before treating delivery as complete. See [pages](pages.md) for the shared continuation protocol and [basics](common.md) for coordinates and grouping.
 
-A symbol card says live/dead/uncertain, then production/test counts and usage places. Liveness and prod/test counts include every supported indexed usage role in the full original selection, including later pages and places outside a more-file subset. Thus a test-only use makes the symbol live although it remains a production catalog candidate. `selection` counts selected usage places; file call counts describe the displayed page. `test N call` counts only calls on the displayed page; test reads/types still appear and contribute to the full test count.
+Indexed relationships are cached separately from presentation. Only selected places load current snippets without mutating the model. Source-only edits can change snippets and available ranges without changing indexed candidate membership; a pending content cursor detects changed rendered text and requires a restart. Repeating a query does not reindex the source.
 
-Both modes cache indexed relationships separately from presentation. Only selected places load current snippets, without mutating the model. Source-only edits can change snippets and available ranges without changing indexed liveness or address-cursor membership; a pending content cursor detects the changed rendered text and requires a restart.
-
-Unused anonymous function/class/type declarations, constructors and fields of type declarations are skipped; unused parameters and class fields remain candidates. An individually requested skipped declaration with no uses produces an empty response, not a dead verdict. A missing/ambiguous address is an error; a valid declaration without indexed uses is a static dead candidate. None of these results proves safe deletion: check dynamic registrations, imports and public entry points before removing code.
+No result proves safe deletion. Check dynamic registrations, imports and public entry points before removing candidates.

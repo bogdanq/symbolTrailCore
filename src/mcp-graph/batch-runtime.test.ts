@@ -13,6 +13,7 @@ import { extractFacts } from "../code-index/lang/index.ts";
 import { parseMcpCall } from "./cli/parse-call";
 import { TOOL_NAMES } from "./dispatch";
 import { assertHistoryFindRuntime } from "./batch-runtime/history-find.ts";
+import { sourceRanges } from "./source-assertion-fixture.ts";
 import {
   decl,
   fact,
@@ -323,46 +324,28 @@ it(
     Object.assign(maps.fileMap, mapData.fileMap);
     Object.assign(maps.factsMap, mapData.factsMap);
 
-    maps.fileMap["src/dead-candidates.js"] = file("src/dead-candidates.js");
+    maps.fileMap["src/dead/candidates.js"] = file("src/dead/candidates.js");
 
-    maps.factsMap["src/dead-candidates.js"] = {
+    maps.factsMap["src/dead/candidates.js"] = {
       facts: Array.from({ length: 81 }, (_, index) =>
         decl(
-          "src/dead-candidates.js",
+          "src/dead/candidates.js",
           "deadCandidate" + index,
           index + 1,
         ),
       ),
     };
 
-    maps.fileMap["dead-target.js"] = file("dead-target.js");
-    maps.fileMap["dead-uses.js"] = file("dead-uses.js");
+    maps.fileMap["src/dead-other.js"] = file("src/dead-other.js");
 
-    maps.factsMap["dead-target.js"] = {
+    maps.factsMap["src/dead-other.js"] = {
       facts: [
         decl(
-          "dead-target.js",
-          "deadTarget",
+          "src/dead-other.js",
+          "outsideDeadFolder",
           1,
         ),
       ],
-    };
-
-    maps.factsMap["dead-uses.js"] = {
-      facts: Array.from({ length: 90 }, (_, index) =>
-        fact(
-          "dead-uses.js",
-          "call",
-          "deadTarget",
-          index + 1,
-          {
-            origin: {
-              file: "dead-target.js",
-              symbol: "dead-target.js///deadTarget/function",
-            },
-          },
-        ),
-      ),
     };
 
     const reviewSources = {
@@ -557,6 +540,23 @@ it(
         assert.equal(query.maxItems, 8);
         assert.equal(query.minItems, 1);
         assert.doesNotMatch(JSON.stringify(query), /"view":/);
+
+        if (tool.name === "dead") {
+          assert.ok("items" in query);
+
+          const items = query.items as {
+            properties: Record<string, unknown>;
+            required: string[];
+          };
+
+          assert.deepEqual(Object.keys(items.properties).sort(), [
+            "more",
+            "repo",
+            "src",
+          ]);
+
+          assert.deepEqual(items.required, ["src"]);
+        }
       }
 
       const preciseArgs = {
@@ -842,8 +842,8 @@ it(
       const deadTails: string[] = [];
 
       for (const [query, total] of [
-        [{ file: "dead-candidates.js", repo: "fixture" }, 81],
-        [{ file: "dead-target.js", symbol: "deadTarget", repo: "fixture" }, 90],
+        [{ src: "src/dead/candidates.js", repo: "fixture" }, 81],
+        [{ src: "src/dead/", repo: "fixture" }, 81],
       ] as const) {
         const first = await card("dead", { queries: [query] });
 
@@ -888,31 +888,17 @@ it(
           new RegExp(`start 0.*shown ${total}.*remaining 0.*complete`),
         );
 
-        if ("symbol" in query) {
-          const lines = [
-            ...(first + "\n" + rest).matchAll(
-              /^\s+(?:dead-uses\.js:)?(\d+(?: \d+)*)(?=\s|$)/gm,
-            ),
-          ].flatMap((match) => match[1]!.split(" ").map(Number));
+        const names = [
+          ...(first + "\n" + rest).matchAll(/\bdeadCandidate\d+\b/g),
+        ].map((match) => match[0]);
 
-          assert.deepEqual(
-            lines.sort((left, right) => left - right),
-            Array.from({ length: total }, (_, index) => index + 1),
-          );
-        }
-
-        else {
-          const names = [
-            ...(first + "\n" + rest).matchAll(/\bdeadCandidate\d+\b/g),
-          ].map((match) => match[0]);
-
-          assert.equal(names.length, total);
-          assert.equal(new Set(names).size, total);
-        }
+        assert.equal(names.length, total);
+        assert.equal(new Set(names).size, total);
+        assert.doesNotMatch(full, /outsideDeadFolder/);
       }
 
       const badDead = {
-        queries: [{ file: "a.js", symbol: "foo", more: "page:broken" }],
+        queries: [{ src: "a.js", more: "page:broken" }],
       };
 
       assert.equal(
@@ -926,6 +912,40 @@ it(
 
       assert.equal(badDeadCli.status, 1);
       assert.match(badDeadCli.stdout, /^invalid-input:/);
+
+      for (const query of [
+        {},
+        { src: "" },
+        { src: "   " },
+        { file: "a.js" },
+        { src: "a.js", file: "a.js" },
+        { src: "a.js", symbol: "foo" },
+      ]) {
+        const args = { queries: [query] };
+
+        const rejected = await client.callTool({
+          name: "dead",
+          arguments: args,
+        });
+
+        assert.equal(
+          rejected.isError,
+          true,
+          JSON.stringify(query),
+        );
+
+        const rejectedCli = cli(
+          JSON.stringify({ name: "dead", arguments: args }),
+        );
+
+        assert.equal(
+          rejectedCli.status,
+          1,
+          JSON.stringify(query),
+        );
+
+        assert.match(rejectedCli.stdout, /^invalid-input:/);
+      }
 
       const cases: [string, Record<string, unknown>[]][] = [
         [
@@ -945,13 +965,7 @@ it(
         ["find", [{ name: "foo" }, { name: "missing" }]],
         ["shape", [{ name: "foo", argsCount: 0 }, { name: "missing" }]],
         ["map", [{ prefix: "a" }, { prefix: "missing" }]],
-        [
-          "dead",
-          [
-            { file: "a.js", symbol: "foo" },
-            { file: "c.js", symbol: "foo" },
-          ],
-        ],
+        ["dead", [{ src: "a.js" }, { src: "c.js" }]],
         ["cycles", [{}, { scope: "repo" }]],
         ["review", [{ files: ["missing.js"] }, { files: ["other.js"] }]],
       ];
@@ -985,7 +999,7 @@ it(
       const pagedArgs = { queries: [{ file: "paged.js", symbol: "paged" }] };
       const firstCallees = await card("callees", pagedArgs);
       assert.match(firstCallees, /total 130.*start 0.*shown 100.*remaining 30/);
-      assert.match(firstCallees, /^source paged\.js:1-1$/m);
+      assert.match(firstCallees, /^source paged\.js:1$/m);
       assert.match(firstCallees, /if \(flag\)/);
       assert.match(firstCallees, /bounded function bounded\.js:1-3/);
 
@@ -1010,7 +1024,7 @@ it(
 
       assert.match(remainingCallees, /definitions 2.*new 1.*prior 1/);
       assert.match(remainingCallees, /last function last\.js:1/);
-      assert.match(remainingCallees, /^source last\.js:1-1$/m);
+      assert.match(remainingCallees, /^source last\.js:1$/m);
 
       assert.doesNotMatch(
         remainingCallees,
@@ -1039,13 +1053,18 @@ it(
       const bounded = await card("callees", sourceArgs);
 
       assert.match(bounded, /consumer\.js:2:10-4/);
-      assert.match(bounded, /^source consumer\.js:2-4$/m);
-      assert.match(bounded, /^source consumer\.js:1-1$/m);
+
       assert.match(bounded, /1  import \{ bounded \} from '\.\/bounded\.js';/);
       assert.match(bounded, /^source bounded\.js:1-3$/m);
       assert.equal((bounded.match(/return bounded\(\);/g) ?? []).length, 2);
 
       for (const block of responseBlocks(bounded)) {
+        assert.deepEqual(sourceRanges(block, "consumer.js"), [
+          "source consumer.js:1-1",
+          "source consumer.js:2-4",
+        ]);
+
+        assert.equal((block.match(/^source consumer\.js$/gm) ?? []).length, 1);
         assert.equal((block.match(/return bounded\(\);/g) ?? []).length, 1);
       }
 

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { runCardTool } from "../../../dispatch.ts";
+import { sourceRanges } from "../../../source-assertion-fixture.ts";
 import { setCardLimits } from "../shared/limits.ts";
 import {
   assertCardVariants,
@@ -62,15 +63,18 @@ for (const extension of ["js", "ts"] as const) {
             "all",
           );
 
-          assert.match(
-            callers,
-            new RegExp(`^source src/host\\.${extension}:3-7$`, "m"),
-          );
+          const host = `src/host.${extension}`;
+
+          assert.deepEqual(sourceRanges(callers, host), [
+            `source ${host}:1-1`,
+            `source ${host}:2-2`,
+            `source ${host}:3-7`,
+          ]);
 
           assert.equal(
             (
               callers.match(
-                new RegExp(`^\\s*source src/host\\.${extension}:3-7$`, "gm"),
+                new RegExp(`^\\s*source src/host\\.${extension}$`, "gm"),
               ) ?? []
             ).length,
             count,
@@ -81,8 +85,11 @@ for (const extension of ["js", "ts"] as const) {
           assert.match(callers, /src\/host\.[jt]s  2 call/);
 
           for (const [card, declaration] of [
-            [cards[3]!, "host"],
-            [cards[4]!, "unused"],
+            [
+              cards.find((card) => card.tool === "find" && card.query.raw)!,
+              "host",
+            ],
+            [cards.find((card) => card.tool === "dead")!, "unused"],
           ] as const) {
             const text = await read(
               maps,

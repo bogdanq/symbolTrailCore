@@ -50,7 +50,7 @@ it("invalidates a prepared tail when a direct card read rebuilds its expired mod
 
     ageCardCache(graph, 0);
 
-    assert.match(calleesCard(graph, query), /source a\.js:1-1/);
+    assert.match(calleesCard(graph, query), /^source a\.js:1$/m);
     assert.equal(cardBuildCount(graph) - modelBuilds, 1);
 
     const before = preparedCardCache.stats();

@@ -6,7 +6,8 @@ import {
 } from "../shared/template.ts";
 import type { AlsoFolder } from "./query.ts";
 import type { AreaRow } from "./model.ts";
-import { groupByKey } from "../shared/grouping.ts";
+import { printFileGroups } from "../shared/grouping.ts";
+import { formatLine, formatLoc } from "../shared/column.ts";
 
 type MapTemplateInput = {
   kind: "overview" | "section";
@@ -52,55 +53,33 @@ export const mapTemplate: CardTemplate<MapTemplateInput> = {
   },
 };
 
-/** Группируются только соседние объявления файла и только при сокращении текста. */
-export function mapDeclarationLines(rows: AreaRow[], indent: number): string[] {
-  const lines: string[] = [];
-
-  const groups = groupByKey(
-    rows,
-    (row) => row.declaration?.file ?? row,
-    { adjacent: true },
+/** Каждый файл объединяет все выбранные объявления своей секции и снимка. */
+export function mapDeclarationLines(rows: AreaRow[]): string[] {
+  const declarations = rows.flatMap(({ declaration }) =>
+    declaration ? [declaration] : [],
   );
 
-  for (const { items } of groups) {
-    const row = items[0];
+  if (declarations.length !== rows.length)
+    return rows.map((row) => `  ${row.text}`);
 
-    if (!row) continue;
-
-    if (!row.declaration) {
-      for (const entry of items) lines.push(`  ${entry.text}`);
-
-      continue;
-    }
-
-    const declarations = items.flatMap(({ declaration }) =>
-      declaration ? [declaration] : [],
-    );
-
-    const plain = items.map((entry) => `  ${entry.text}`);
-
-    const grouped = [
-      `  ${row.declaration.file}`,
-      ...declarations.map(
+  return printFileGroups(declarations, {
+    pad: 2,
+    one: (declaration) => [
+      `${declaration.name}   ${formatLoc(
+        declaration.file,
+        declaration.line,
+        undefined,
+        declaration.endLine,
+      )}   fanIn ${declaration.fanIn}`,
+    ],
+    lines: (items) =>
+      items.map(
         (declaration) =>
-          `    ${declaration.line} ${declaration.name}   fanIn ${declaration.fanIn}`,
+          `${formatLine(
+            declaration.line,
+            undefined,
+            declaration.endLine,
+          )} ${declaration.name}   fanIn ${declaration.fanIn}`,
       ),
-    ];
-
-    const groupedSize = grouped.reduce(
-      (size, line) => size + line.length + indent,
-      Math.max(0, grouped.length - 1),
-    );
-
-    const plainSize = plain.reduce(
-      (size, line) => size + line.length + indent,
-      Math.max(0, plain.length - 1),
-    );
-
-    const shorter = declarations.length > 1 && groupedSize < plainSize;
-
-    for (const line of shorter ? grouped : plain) lines.push(line);
-  }
-
-  return lines;
+  });
 }

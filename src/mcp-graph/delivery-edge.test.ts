@@ -163,7 +163,7 @@ it("splits a long Unicode source line without losing or breaking a code point", 
 
     const parts = await chain(graph, {
       tool: "dead",
-      args: { queries: [{ file: "a.js" }] },
+      args: { queries: [{ src: "a.js" }] },
     });
 
     assert.ok(parts.length >= 3);
@@ -191,7 +191,7 @@ it("replays a batch delivery tail alone or in a different batch without changing
       root,
     );
 
-    const query = { file: "a.js" };
+    const query = { src: "a.js" };
 
     const batch = await runCardTool(
       graph,
@@ -248,7 +248,7 @@ it("replays a batch delivery tail alone or in a different batch without changing
       graph,
       "dead",
       {
-        queries: [resumedQuery, { file: "empty.js" }],
+        queries: [resumedQuery, { src: "empty.js" }],
       },
     );
 
@@ -280,7 +280,7 @@ it("rejects malformed and nested delivery cursors and restarts a tail used for a
     const first = await runCardTool(
       graph,
       "dead",
-      { queries: [{ file: "a.js" }] },
+      { queries: [{ src: "a.js" }] },
     );
 
     const request = next(delivery(first).tail);
@@ -324,7 +324,7 @@ it("rejects malformed and nested delivery cursors and restarts a tail used for a
       graph,
       "dead",
       {
-        queries: [{ ...query, file: "other.js" }],
+        queries: [{ ...query, src: "other.js" }],
       },
     );
 

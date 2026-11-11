@@ -18,7 +18,6 @@ import {
 import { collectUnusedCatalog } from "./unused/model";
 import { finishUnusedCatalog } from "./unused/pages";
 
-export { isUnusedSkipped } from "./unused/declarations";
 export { finishUnusedSymbol } from "./unused/pages";
 
 /** Без file — все снимки (или один, если задан repo). С file — queryFileIds. */

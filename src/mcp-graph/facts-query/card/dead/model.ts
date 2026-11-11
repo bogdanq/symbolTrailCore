@@ -1,26 +1,15 @@
-/** Индексные кандидаты и живость символа не зависят от страницы и текущих сниппетов. */
-import { asIndex } from "../../../load.ts";
+/** Индексные кандидаты выбранного пути не зависят от страницы и сниппетов. */
 import {
   prefetchDeclarations,
   candidateUsageCounts,
   type DeclarationAddress,
 } from "../../../store/index.ts";
-import type {
-  DeclRow,
-  FactPoint,
-  FactSite,
-  QuerySource,
-  SearchHit,
-} from "../../../types.ts";
-import { candidateSites } from "../../graph/candidate-sites.ts";
-import { graphQuery } from "../../graph/index.ts";
-import { locatePoint } from "../../locate/index.ts";
+import type { DeclRow, QuerySource, SearchHit } from "../../../types.ts";
 import { cachedModel } from "../../model-cache.ts";
-import { factsOf, graphForRow, usageCounts } from "../../shared.ts";
-import { isUnusedSkipped } from "../../sites/unused.ts";
-import { CARD_ALL, errorCard } from "../shared/index.ts";
+import { collectUnusedCatalog } from "../../sites/unused/model.ts";
 import { orderedPlaces } from "../shared/continuation.ts";
 import { indexedDeclaration } from "../shared/source.ts";
+import { deadFiles } from "./scope.ts";
 
 const CATALOG_PRIORITY = {
   callable: 0,
@@ -30,30 +19,19 @@ const CATALOG_PRIORITY = {
 } as const;
 
 export type DeadArgs = {
-  file?: string;
-  symbol?: string;
+  src: string;
   repo?: string;
   more?: string;
 };
 
 type Counts = { prod: number; test: number };
-type DeadResult = DeadModel | { error: string } | { kind: "skipped" };
+type DeadResult = DeadModel | { error: string };
 
-export type DeadModel =
-  | {
-      kind: "catalog";
-      rows: SearchHit[];
-      counts: Counts;
-      uncertain: number;
-    }
-  | {
-      kind: "symbol";
-      rows: FactSite[];
-      of: FactPoint;
-      counts: Counts;
-      declaration: DeclRow;
-      possible: FactSite[];
-    };
+export type DeadModel = {
+  rows: SearchHit[];
+  counts: Counts;
+  uncertain: number;
+};
 
 function catalogPriority(fact: DeclRow["fact"] | undefined): number {
   if (
@@ -116,93 +94,24 @@ function orderedCatalog(
   );
 }
 
-function loadSymbol(
-  src: QuerySource,
-  args: DeadArgs & { file: string; symbol: string },
-): DeadResult {
-  const located = locatePoint(src, args);
+export function loadDead(src: QuerySource, args: DeadArgs): DeadResult {
+  const scope = deadFiles(src, args);
 
-  if ("error" in located)
-    return {
-      error: errorCard(located.error.error ?? "Нет точки", located.error.hits),
-    };
-
-  if (located.fact?.role !== "decl")
-    return { error: `Объявление не найдено: ${args.symbol}` };
+  if ("error" in scope) return scope;
 
   const env = cachedModel(
     src,
     "dead",
-    { file: args.file, symbol: args.symbol, repo: args.repo },
+    { src: args.src, repo: args.repo },
     () =>
-      graphQuery(src, {
-        file: args.file,
-        symbol: args.symbol,
-        repo: args.repo,
-        view: "unused",
-        include: ["test"],
-        limit: CARD_ALL,
-      }),
+      collectUnusedCatalog(
+        src,
+        {},
+        scope.files,
+      ),
   );
 
-  if (env.error) return { error: errorCard(env.error, env.hits) };
-
-  if (!env.of) return { error: "Нет точки" };
-
-  const counts = env.counts ?? usageCounts(src, env.sites);
-
-  const possible = candidateSites(src, {
-    kind: "indexed",
-    file: located.fileId,
-    symbol: located.fact.symbol,
-    repo: located.repo,
-  });
-
-  if (
-    counts.prod + counts.test === 0 &&
-    possible.length === 0 &&
-    env.sites.length === 0 &&
-    isUnusedSkipped(
-      located.fact,
-      factsOf(
-        graphForRow(asIndex(src), { file: located.fileId, repo: located.repo }),
-        located.fileId,
-      ),
-    )
-  )
-    return { kind: "skipped" };
-
-  return {
-    kind: "symbol",
-    rows: orderedPlaces(env.sites),
-    of: env.of,
-    counts,
-    possible,
-    declaration: {
-      file: located.fileId,
-      fact: located.fact,
-      repo: located.repo,
-    },
-  };
-}
-
-export function loadDead(src: QuerySource, args: DeadArgs): DeadResult {
-  if (args.symbol) {
-    if (!args.file) return { error: "Укажи file и symbol" };
-
-    return loadSymbol(src, { ...args, file: args.file, symbol: args.symbol });
-  }
-
-  const env = graphQuery(src, {
-    file: args.file,
-    repo: args.repo,
-    view: "unused",
-    limit: CARD_ALL,
-  });
-
-  if (env.error) return { error: errorCard(env.error, env.hits) };
-
-  const rows = orderedCatalog(src, env.hits ?? []);
+  const rows = orderedCatalog(src, env.hits);
 
   const counts = candidateUsageCounts(
     src,
@@ -213,14 +122,13 @@ export function loadDead(src: QuerySource, args: DeadArgs): DeadResult {
     })),
   );
 
-  for (const [index, hit] of rows.entries()) {
-    if (counts[index]) hit.possibleUsageCount = counts[index];
-  }
+  const marked = rows.map((hit, index) =>
+    counts[index] ? { ...hit, possibleUsageCount: counts[index] } : hit,
+  );
 
   return {
-    kind: "catalog",
-    rows,
-    uncertain: rows.filter((hit) => hit.possibleUsageCount).length,
-    counts: env.counts ?? { prod: env.hits?.length ?? 0, test: 0 },
+    rows: marked,
+    uncertain: marked.filter((hit) => hit.possibleUsageCount).length,
+    counts: env.counts,
   };
 }

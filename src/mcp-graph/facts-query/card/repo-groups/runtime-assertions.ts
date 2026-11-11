@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { runCardTool, type ToolName } from "../../../dispatch.ts";
 import { parseMcpCall } from "../../../cli/parse-call.ts";
+import { sourceRanges } from "../../../source-assertion-fixture.ts";
 import { assertUniqueRepositories } from "./integration-assertions.ts";
 import type { RuntimeFixture } from "./runtime-fixture.ts";
 
@@ -196,12 +197,7 @@ export function assertFixtureCounts(
     assert.equal((text.match(/decl host/g) ?? []).length, 3);
   }
 
-  if (tool === "dead" && query.symbol) {
-    assert.match(text, / live$/m);
-    assert.match(text, /^prod 15 · test 6$/m);
-  }
-
-  if (tool === "dead" && !query.symbol) {
+  if (tool === "dead") {
     assert.match(text, /^dead prod 11 · test 0$/m);
     assert.equal((text.match(/\bdecl host\b/g) ?? []).length, 3);
     assert.equal((text.match(/\bunused\b/g) ?? []).length, 6);
@@ -301,9 +297,23 @@ export function assertFixtureCounts(
     assert.match(text, /^\+export function target.*value \+ 2/m);
     assert.equal((text.match(/^  uses target 1$/gm) ?? []).length, 2);
 
-    assert.equal(
-      (text.match(/^  source src\/host\.[jt]s:3-7$/gm) ?? []).length,
-      3,
+    const headers = text.match(/^  source src\/host\.[jt]s$/gm) ?? [];
+
+    assert.equal(headers.length, 3);
+
+    const file = headers[0]!.trim().slice("source ".length);
+
+    assert.deepEqual(
+      sourceRanges(
+        text,
+        file,
+        "  ",
+      ),
+      Array.from({ length: 3 }, () => [
+        `source ${file}:1-1`,
+        `source ${file}:2-2`,
+        `source ${file}:3-7`,
+      ]).flat(),
     );
   }
 }

@@ -93,7 +93,7 @@ it("batches declarations and impact relations when rendering find(name) and dead
   await withSqlGraph(graph, async ({ index, reads }) => {
     for (const [tool, query] of [
       ["find", { name: "run", raw: true, more: "all" }],
-      ["dead", { more: "all" }],
+      ["dead", { src: ".", more: "all" }],
     ] as const) {
       const args = { queries: [query] };
 

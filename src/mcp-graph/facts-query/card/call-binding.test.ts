@@ -211,21 +211,19 @@ for (const extension of ["js", "ts"]) {
             [`binding a ${file}:2:7`],
           );
 
-          const dead = await runCardTool(
-            src,
-            "dead",
-            {
-              queries: [{ file, symbol: "a" }],
-            },
-          );
+          const dead = graphQuery(src, {
+            file,
+            symbol: "a",
+            view: "unused",
+          });
 
           const catalog = await runCardTool(
             src,
             "dead",
-            { queries: [{ file }] },
+            { queries: [{ src: file }] },
           );
 
-          assert.match(dead.split("\n")[0]!, /  live$/);
+          assert.ok((dead.counts?.prod ?? 0) > 0);
 
           assert.ok(
             !graphQuery(src, { file, view: "unused" }).hits?.some(

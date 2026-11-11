@@ -225,10 +225,12 @@ it("review keeps the whole files scope and excludes its binding source", async (
 
     assert.doesNotMatch(
       text,
-      /^source (?:inside|a)\.js:|inside\.js:2.*call foo/m,
+      /^source (?:inside|a)\.js(?::|$)|inside\.js:2.*call foo/m,
     );
 
-    assert.match(text, /^source outside\.js:/m);
+    assert.match(text, /^source outside\.js\n  1\n    1  import /m);
+    assert.match(text, /^  2-4\n    2  function outside\(\)/m);
+    assert.equal((text.match(/^source outside\.js$/gm) ?? []).length, 1);
     assert.doesNotMatch(text, /^binding .*inside\.js:/m);
   });
 });
