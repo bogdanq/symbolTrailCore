@@ -1,7 +1,10 @@
 import { throwApi, isApiError, bodyMessage } from "@/api/common/errors";
 
-export async function getJson(url: string): Promise<unknown> {
-  const response = await fetch(url);
+export async function getJson(
+  url: string,
+  signal?: AbortSignal,
+): Promise<unknown> {
+  const response = await fetch(url, signal ? { signal } : undefined);
   let body: unknown;
 
   try {
@@ -9,6 +12,8 @@ export async function getJson(url: string): Promise<unknown> {
   }
 
   catch {
+    signal?.throwIfAborted();
+
     body = undefined;
   }
 

@@ -1,5 +1,10 @@
 /** Покрытие исходников исключает уже показанные физические строки карточки. */
 import type { BindingFile } from "../bindings.ts";
+import { readSource } from "../../../../source-read.ts";
+import {
+  markSource,
+  sourceOutputActive,
+} from "../../../../source-delivery/output.ts";
 import {
   sourceFileKey,
   type SourceFrame,
@@ -46,14 +51,32 @@ export function appendSource(
   const key = sourceFileKey(file);
   const previous = frame.shown.get(key) ?? [];
   const remaining = remainingRanges(range, previous);
+  const source = sourceOutputActive() ? readSource(file.absolute) : undefined;
 
   const blocks = remaining.map((part) => ({
     file: file.file,
     repo: file.repo,
     range: part,
-    lines: file.lines
-      .slice(part.start - 1, part.end)
-      .map((line, index) => `${part.start + index}  ${line}`),
+    lines: file.lines.slice(part.start - 1, part.end).map((line, index) => {
+      const number = part.start + index;
+      const text = `${number} ${line}`;
+
+      return source
+        ? markSource(
+            text,
+            [
+              {
+                absolute: file.absolute,
+                file: file.file,
+                repo: file.repo,
+                hash: source.hash,
+                line: number,
+              },
+            ],
+            true,
+          )
+        : text;
+    }),
   }));
 
   frame.shown.set(key, [...previous, ...remaining]);

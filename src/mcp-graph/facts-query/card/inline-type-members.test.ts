@@ -82,7 +82,7 @@ async function assertMemberCards(
 
     assert.match(
       callers,
-      member === first ? /callers 3 · 1 files/ : /callers 2 · 1 files/,
+      member === first ? /callers=3 files=1/ : /callers=2 files=1/,
     );
 
     assert.match(callers, member === first ? /key 1/ : /key 2/);
@@ -96,7 +96,7 @@ async function assertMemberCards(
     const findArgs = { file, line: member.line, column, raw: true };
     const found = await findCard(maps, findArgs);
     assert.equal(await findCard(sql, findArgs), found);
-    assert.match(found, /points 1/);
+    assert.match(found, /points=1/);
 
     assert.ok(
       found.includes(`${file}:${member.line}:${column} decl run`),
@@ -144,8 +144,8 @@ it("согласует callers, callees и find inline-членов в свеж�
 
       const callees = await calleesCard(maps, { file, symbol: "first" });
       assert.equal(await calleesCard(sql, { file, symbol: "first" }), callees);
-      assert.match(callees, /calls 2/);
-      assert.match(callees, /definitions 1/);
+      assert.match(callees, /calls=2/);
+      assert.match(callees, /definitions=1/);
     }
 
     finally {

@@ -31,15 +31,17 @@ for (const kind of ["files", "federated", "repo"] as const) {
       for (let index = 0; index < DEPTH; index++) {
         const next = (index + 1) % DEPTH;
 
+        if (kind !== "repo" && index > 0) expected.push("");
+
         if (kind === "federated" && index % (DEPTH / 2) === 0)
-          expected.push(index === 0 ? "a" : "b");
+          expected.push(index === 0 ? "repo a" : "repo b");
 
         const from = kind === "repo" ? fileId(index) : `${fileId(index)}:1`;
         const cross = kind === "federated" && (index + 1) % (DEPTH / 2) === 0;
         const targetRepo = next === 0 ? "a" : "b";
         const suffix = cross ? ` repo ${targetRepo}` : "";
 
-        expected.push(`  ${from} → ${fileId(next)}${suffix}`);
+        expected.push(` ${from} → ${fileId(next)}${suffix}`);
       }
 
       assert.ok(result.pages > 1);
@@ -82,12 +84,16 @@ it("cycles keeps branching components and self-loops separate from outgoing path
   );
 
   const component = [
-    "  a.js",
-    "    1 → b.js",
-    "    2 → c.js",
-    "  b.js:1 → d.js",
-    "  c.js:1 → d.js",
-    "  d.js:1 → a.js",
+    " a.js",
+    "  1 → b.js",
+    "",
+    "  2 → c.js",
+    "",
+    " b.js:1 → d.js",
+    "",
+    " c.js:1 → d.js",
+    "",
+    " d.js:1 → a.js",
   ];
 
   assert.equal(
@@ -95,9 +101,12 @@ it("cycles keeps branching components and self-loops separate from outgoing path
     [
       "cycles 8",
       ...component,
-      "  e.js:1 → e.js",
-      "  f.js:1 → g.js",
-      "  g.js:1 → f.js",
+      "",
+      " e.js:1 → e.js",
+      "",
+      " f.js:1 → g.js",
+      "",
+      " g.js:1 → f.js",
     ].join("\n"),
   );
 

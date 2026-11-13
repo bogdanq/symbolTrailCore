@@ -54,7 +54,7 @@ function findLeaf(site: SitePrint, up: ReadonlySet<HoistKey>): string {
 export function printFindHits(
   src: QuerySource,
   hits: SearchHit[],
-  pad: 0 | 2,
+  pad: 0 | 1,
 ): string[] {
   const parents = parentAddressReader(src);
 

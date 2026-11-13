@@ -169,7 +169,8 @@ it("publishes compact continuations for all paged cards without an external view
       );
 
       assert.doesNotMatch(rest, /^(?:invalid-input|view-changed):/);
-      assert.match(rest, /start 2/);
+      assert.doesNotMatch(rest, /^selection\b/m);
+      assert.equal(readContinuation(token)?.offset, 2);
       graph.meta.version = "two";
 
       assert.match(
@@ -348,5 +349,5 @@ it("keeps separators, Unicode and the map scope intact across compact pages", as
     next.args,
   );
 
-  assert.match(rest, /start 2.*shown 1.*remaining 0.*complete/);
+  assert.doesNotMatch(rest, /^selection\b/m);
 });

@@ -36,13 +36,18 @@ export function readsLazyMetadata(): void {
       assert.deepEqual(metadata.imports, expected.imports);
       assert.deepEqual(metadata.draft, expected.draft);
       assert.equal(metadata.contentHash, expected.contentHash);
+      assert.ok(expected.references);
+      assert.deepEqual(metadata.references, expected.references);
       assert.throws(() => metadata.facts, /Не удалось распаковать/);
       assert.throws(() => metadata.scopes, /Не удалось распаковать/);
+
+      const compatible = { ...expected };
+      delete compatible.references;
 
       const legacy = Buffer.concat([
         Buffer.from("STPC"),
         Buffer.from([1]),
-        deflateRawSync(JSON.stringify(expected)),
+        deflateRawSync(JSON.stringify(compatible)),
       ]);
 
       replace.run(
@@ -51,7 +56,7 @@ export function readsLazyMetadata(): void {
         "entry.ts",
       );
 
-      assert.deepEqual(readParsedFiles(db, "app").get("entry.ts"), expected);
+      assert.deepEqual(readParsedFiles(db, "app").get("entry.ts"), compatible);
 
       assert.deepEqual(
         readParsedFiles(
@@ -59,7 +64,7 @@ export function readsLazyMetadata(): void {
           "app",
           { metadataOnly: true },
         ).get("entry.ts"),
-        expected,
+        compatible,
       );
     }
 

@@ -198,7 +198,7 @@ for (const extension of ["js", "ts"]) {
             },
           );
 
-          assert.match(aliasCard, /callers 2/);
+          assert.match(aliasCard, /callers=2/);
 
           assert.equal(
             aliasCard.split("\n").filter((line) => line.startsWith("binding "))
@@ -382,7 +382,7 @@ export function run() {
             },
           );
 
-          assert.match(card, /2  const a = work;/);
+          assert.match(card, /2 const a = work;/);
 
           assert.ok(
             !card.split("\n").some((line) => line.startsWith("binding ")),

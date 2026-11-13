@@ -220,7 +220,7 @@ describe("card review rename and deletion", () => {
       assert.ok(text.includes("a.test.js:1:1 call foo"), text);
       assert.ok(text.includes("c.js no-diff"), text);
       assert.ok(!text.includes("c.js:1:1 call foo"), text);
-      assert.ok(!/^  c\.js$/m.test(text), text);
+      assert.ok(!/^ c\.js$/m.test(text), text);
     }
 
     finally {
@@ -317,36 +317,36 @@ describe("card review rename and deletion", () => {
         repo: "nodejs",
       });
 
-      const cpaText = text.slice(text.indexOf("\ncpa\n") + 1);
-      const blocks = cpaText.split("\n\n");
+      const cpaText = text.split("\nrepo cpa\n")[1]!;
+      const blocks = cpaText.split(/\n\n(?= uses target \d)/);
 
-      const bar = blocks.find((b) => b.includes("  uses target 1"));
+      const bar = blocks.find((b) => b.includes(" uses target 1"));
 
-      const foo = blocks.find((b) => b.startsWith("  uses target 2"));
+      const foo = blocks.find((b) => b.startsWith(" uses target 2"));
 
       assert.ok(bar?.includes("App.tsx:21 import bar"), text);
 
       assert.match(
         text,
-        /nodejs\n  bar  a\.js:1:17 \[target 1\]\n    b\.js:1:1 call bar/,
+        /repo nodejs\n bar a\.js:1:17 \[target 1\]\n  b\.js:1:1 call bar/,
       );
 
       assert.ok(foo?.includes("App.tsx:41 call foo"), text);
       assert.ok(!foo?.includes("b.js"), foo!);
 
       assert.equal(
-        (text.match(/^nodejs$/gm) ?? []).length,
+        (text.match(/^repo nodejs$/gm) ?? []).length,
         1,
         text,
       );
 
       assert.equal(
-        (text.match(/^  foo  a\.js:1 \[target 2\]$/gm) ?? []).length,
+        (text.match(/^ foo a\.js:1 \[target 2\]$/gm) ?? []).length,
         1,
         text,
       );
 
-      assert.doesNotMatch(cpaText, /\brepo nodejs\b/);
+      assert.doesNotMatch(cpaText, /^ +.*\brepo nodejs\b/m);
     }
 
     finally {
@@ -439,8 +439,8 @@ describe("card review rename and deletion", () => {
       assert.ok(text.includes("-export function foo() {"), text);
       assert.ok(text.includes("+export function bar() {"), text);
       assert.ok(!text.includes("-foo delete"), text);
-      assert.ok(!text.includes("foo  renamed.js:"), text);
-      assert.ok(!text.includes("bar  renamed.js:"), text);
+      assert.ok(!text.includes("foo renamed.js:"), text);
+      assert.ok(!text.includes("bar renamed.js:"), text);
     }
 
     finally {

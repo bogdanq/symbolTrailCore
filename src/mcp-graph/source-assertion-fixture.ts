@@ -1,40 +1,51 @@
-/** Нормализует адреса исходников, сохраняя все отдельные диапазоны карточки. */
-export function sourceRanges(text: string, file: string, pad = ""): string[] {
-  const prefix = `${pad}source ${file}`;
+/** Восстанавливает диапазоны по доставленным физическим строкам, без служебных шапок. */
+export function sourceRanges(text: string, file: string, _pad = ""): string[] {
   const ranges: string[] = [];
-  let grouped = false;
+  let selected = false;
+  let start: number | undefined;
+  let end = 0;
 
-  const append = (range: string) => {
-    const match = range.match(/^(\d+)(?:-(\d+))?$/);
+  const flush = () => {
+    if (start !== undefined) ranges.push(`source ${file}:${start}-${end}`);
 
-    if (match)
-      ranges.push(`source ${file}:${match[1]}-${match[2] ?? match[1]}`);
+    start = undefined;
   };
 
   for (const line of text.split("\n")) {
-    if (line === prefix) {
-      grouped = true;
+    if (line.startsWith("[SOURCE] ")) {
+      flush();
+      selected = line === `[SOURCE] ${file}`;
 
       continue;
     }
 
-    if (grouped) {
-      if (line.startsWith(`${pad}  `)) append(line.slice(pad.length + 2));
+    const number = selected ? line.match(/^(\d+) /) : undefined;
 
-      else grouped = false;
+    if (!number) {
+      flush();
+      selected = false;
+
+      continue;
     }
 
-    if (line.startsWith(`${prefix}:`)) append(line.slice(prefix.length + 1));
+    const current = Number(number[1]);
+
+    if (start !== undefined && current !== end + 1) flush();
+
+    start ??= current;
+    end = current;
   }
+
+  flush();
 
   return ranges;
 }
 
-/** Убирает только структурный отступ перед номером физической строки исходника. */
+/** Канонические строки для сравнения текста исходников независимо от layout. */
 export function sourceRows(text: string): string[] {
   return text.split("\n").flatMap((line) => {
-    const match = line.match(/^ *(\d+  .*?)\r?$/);
+    const match = line.match(/^(\d+) (.*)$/);
 
-    return match ? [match[1]!] : [];
+    return match ? [`${match[1]}  ${match[2]}`] : [];
   });
 }

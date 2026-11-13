@@ -88,8 +88,8 @@ export async function assertHistoryFindRuntime({
     const args = { queries: [{ ...selector, raw: true }] };
     const text = await card("find", args);
 
-    assert.match(text, /^points 201 · 1 files/m);
-    assert.match(text, /total 201.*shown 200.*remaining 1/);
+    assert.match(text, /^points=201 files=1/m);
+    assert.match(text, /^selection 0\+200\/201 partial/m);
     assert.match(text, /later task|later author/);
     const fromCli = cli(JSON.stringify({ name: "find", arguments: args }));
 
@@ -103,7 +103,7 @@ export async function assertHistoryFindRuntime({
     const rest = await card(next.tool, next.args);
     const restCli = cli(page.slice(5));
 
-    assert.match(rest, /start 200.*shown 1.*remaining 0.*complete/);
+    assert.doesNotMatch(rest, /^selection\b/m);
 
     assertCliMatches(restCli, rest);
 

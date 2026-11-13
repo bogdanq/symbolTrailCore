@@ -152,7 +152,7 @@ it("batches each parent level for issue and semantic grouping with maps/SQL pari
       );
 
       assert.equal(actual, expected);
-      assert.match(actual, /grouping.*raw 405.*points 405/);
+      assert.match(actual, /grouping.*raw=405.*points=405/);
       assertBatchedDeclarations(reads, 6);
     }
   });
@@ -198,7 +198,7 @@ it("find groups span-suffixed parents by the nearest preceding declaration witho
     args,
   );
 
-  assert.match(expected, /^points 1 · 1 files/m);
+  assert.match(expected, /^points=1 files=1/m);
   assert.match(expected, /a\.js:3 decl host0 @30-50/);
   assert.doesNotMatch(expected, /unrelated/);
 

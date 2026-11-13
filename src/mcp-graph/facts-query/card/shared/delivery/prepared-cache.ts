@@ -10,18 +10,17 @@ import type { QuerySource } from "../../../../types.ts";
 import { cardModelRevision } from "../../../model-cache.ts";
 import { cardLimitsRevision } from "../limits.ts";
 import { currentSourceFrame } from "../source/context.ts";
-import type { DeliveryContent } from "./content.ts";
+import type { PreparedCard } from "./prepared-card.ts";
+import { cacheWeight } from "../../../../cache/weight.ts";
+import {
+  sourceSpansWeight,
+  UTF16_CHAR_BYTES,
+} from "../../../../source-delivery/weight.ts";
 
-export type PreparedCard = {
-  text: string;
-  query: string;
-  hash: string;
-  content: DeliveryContent;
-};
+export type { PreparedCard } from "./prepared-card.ts";
 
 const PREPARED_CACHE_BYTES = 32 * 1024 * 1024;
 const PREPARED_CACHE_TTL_MS = 120_000;
-const UTF16_CHAR_BYTES = 2;
 const ENTRY_BYTES = 512;
 const COMMAND_BYTES = 32;
 const DEPENDENCY_BYTES = 64;
@@ -67,7 +66,10 @@ function entryWeight(key: string, entry: Entry): number {
   const { card, dependencies } = entry;
 
   const textBytes =
-    (key.length + card.text.length + card.content.text.length) *
+    (key.length +
+      card.text.length +
+      card.content.text.length +
+      card.sourceRevision.length) *
     UTF16_CHAR_BYTES;
 
   const dependencyBytes = dependencies.reduce(
@@ -83,6 +85,9 @@ function entryWeight(key: string, entry: Entry): number {
     textBytes +
     dependencyBytes +
     card.content.positions.bytes +
+    cacheWeight(card.sections, PREPARED_CACHE_BYTES) +
+    cacheWeight(card.files, PREPARED_CACHE_BYTES) +
+    sourceSpansWeight(card.sources) +
     card.content.commands.length * COMMAND_BYTES
   );
 }

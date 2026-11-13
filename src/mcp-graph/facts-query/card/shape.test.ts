@@ -43,8 +43,8 @@ describe("shape", () => {
 
       const text = shapeCard(src, { name: "foo" });
 
-      assert.ok(text.includes("a.js  2"), text);
-      assert.ok(text.includes("b.js  1"), text);
+      assert.ok(text.includes("a.js 2"), text);
+      assert.ok(text.includes("b.js 1"), text);
       assert.equal(text.includes("a.js:1"), false);
     });
 
@@ -111,8 +111,8 @@ describe("shape", () => {
         return shapeCard(src, { name: "foo" });
       });
 
-      assert.ok(text.includes("1:1 call foo()  foo()"), text);
-      assert.ok(text.includes("2:1 call foo(a)  foo(a)"), text);
+      assert.ok(text.includes("1:1 call foo() foo()"), text);
+      assert.ok(text.includes("2:1 call foo(a) foo(a)"), text);
     });
 
     it("argsCount 0 drops a call that passes a name", () => {
@@ -146,7 +146,7 @@ describe("shape", () => {
 
       const text = shapeCard(src, { name: "useEffect", argsCount: 0 });
 
-      assert.ok(text.includes("2 calls"), text);
+      assert.ok(text.includes("calls=2"), text);
       assert.equal(text.includes("(fn)"), false);
     });
   });
@@ -185,10 +185,10 @@ describe("shape", () => {
       const text = shapeCard(src, { name: "foo" });
 
       assert.equal(nextCount(text, "shape"), 1);
-      assert.ok(text.includes("foo()  3"), text);
-      assert.ok(text.includes("foo(a)  1"), text);
+      assert.ok(text.includes("foo() 3"), text);
+      assert.ok(text.includes("foo(a) 1"), text);
       assert.ok(text.includes('next shape({ name: "foo", more: "page:'), text);
-      assert.equal(text.includes("\n  3"), false);
+      assert.equal(text.includes("\n 3"), false);
     });
 
     it("more all returns every form, no second next", () => {
@@ -256,7 +256,7 @@ describe("shape", () => {
 
       const text = shapeCard(src, { name: "foo", form: "foo(a)" });
 
-      assert.ok(text.includes("1 calls"), text);
+      assert.ok(text.includes("calls=1"), text);
       assert.ok(text.includes("form foo(a)"), text);
       assert.ok(text.includes("c.js"), text);
       assert.ok(text.includes("call foo(a)"), text);
@@ -270,7 +270,7 @@ describe("shape", () => {
 
       const text = shapeCard(src, { name: "foo", form: "foo(a)" });
 
-      assert.ok(text.includes("0 calls"), text);
+      assert.ok(text.includes("calls=0"), text);
       assert.ok(text.includes("form foo(a)"), text);
       assert.equal(text.includes("a.js"), false);
       assert.equal(text.includes("foo()"), false);
@@ -294,7 +294,7 @@ describe("shape", () => {
 
       const text = shapeCard(src, { name: "foo", form: "foo()" });
 
-      assert.ok(text.includes("3 calls"), text);
+      assert.ok(text.includes("calls=3"), text);
       assert.equal(text.includes("c.js"), false);
 
       assert.ok(

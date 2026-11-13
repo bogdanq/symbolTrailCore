@@ -141,12 +141,12 @@ for (const extension of ["js", "ts"]) {
 
       assert.match(
         memoryPages[0]!,
-        new RegExp(`dead prod ${expected.length} · test 0`),
+        new RegExp(`dead prod=${expected.length} test=0`),
       );
 
-      assert.match(
+      assert.doesNotMatch(
         memoryPages[memoryPages.length - 1]!,
-        /remaining 0 · complete/,
+        /^selection\b/m,
       );
 
       assert.doesNotMatch(memoryPages.join("\n"), /contractField/);
@@ -194,18 +194,18 @@ it("preserves repository and file groups while ranking only their declarations",
     assert.deepEqual(
       text
         .split("\n")
-        .filter((line) => /^(?:A|B|  [az]\.js|    decl)$/.test(line)),
+        .filter((line) => /^(?:repo A|repo B| [az]\.js|  decl)$/.test(line)),
       [
-        "A",
-        "  a.js",
-        "    decl",
-        "  z.js",
-        "    decl",
-        "B",
-        "  a.js",
-        "    decl",
-        "  z.js",
-        "    decl",
+        "repo A",
+        " a.js",
+        "  decl",
+        " z.js",
+        "  decl",
+        "repo B",
+        " a.js",
+        "  decl",
+        " z.js",
+        "  decl",
       ],
     );
 

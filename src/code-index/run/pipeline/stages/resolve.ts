@@ -3,6 +3,7 @@ import type { RepoIndex } from "../../../file-graph/repo/repo-index.ts";
 import { buildFactsMapsInParallel } from "../../resolve/resolve.ts";
 import type { IndexProgress } from "../../storage/index-progress.ts";
 import { prepareResolveInputs } from "./resolve-input.ts";
+import { publicationDeclarations } from "./resolve-context.ts";
 import type { ResolveStageResult } from "./types.ts";
 
 export async function runResolveStage(
@@ -23,6 +24,12 @@ export async function runResolveStage(
     return { factsByRepo: {}, milliseconds, changedRoots, resolveFileCounts };
   }
 
+  progress.set(
+    "types",
+    0,
+    changedRoots,
+  );
+
   const inputs = prepareResolveInputs(
     index,
     dbPath,
@@ -35,12 +42,6 @@ export async function runResolveStage(
   for (const [name, files] of Object.entries(inputs.resolveOnly)) {
     resolveFileCounts[name] = files.size;
   }
-
-  progress.set(
-    "types",
-    0,
-    changedRoots,
-  );
 
   const factsByRepo = await buildFactsMapsInParallel(index.snapshots, {
     ...inputs,
@@ -73,5 +74,11 @@ export async function runResolveStage(
     changedRoots,
   );
 
-  return { factsByRepo, milliseconds, changedRoots, resolveFileCounts };
+  return {
+    factsByRepo,
+    contextDeclarations: publicationDeclarations(index, inputs.context),
+    milliseconds,
+    changedRoots,
+    resolveFileCounts,
+  };
 }

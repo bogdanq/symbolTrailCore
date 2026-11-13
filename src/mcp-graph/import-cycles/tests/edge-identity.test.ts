@@ -78,8 +78,8 @@ for (const mode of ["local", "federated"] as const) {
 
         const expected = new Set([
           "cycles 4",
-          "app",
-          ...pairs.map(([from, to], index) => `  ${from}:${index + 1} → ${to}`),
+          "repo app",
+          ...pairs.map(([from, to], index) => ` ${from}:${index + 1} → ${to}`),
         ]);
 
         const replies: string[] = [];
@@ -91,7 +91,7 @@ for (const mode of ["local", "federated"] as const) {
             { queries: [mode === "local" ? { repo: "app" } : {}] },
           );
 
-          assert.deepEqual(new Set(text.split("\n")), expected);
+          assert.deepEqual(new Set(text.split("\n").filter(Boolean)), expected);
           assert.doesNotMatch(text, /:99\b/);
           replies.push(text);
         }
@@ -136,13 +136,13 @@ for (const reverse of [false, true]) {
     );
 
     assert.deepEqual(
-      new Set(text.split("\n")),
+      new Set(text.split("\n").filter(Boolean)),
       new Set([
         "cycles repo 4",
-        "  a|b → c",
-        "  c → a|b",
-        "  a → b|c",
-        "  b|c → a",
+        " a|b → c",
+        " c → a|b",
+        " a → b|c",
+        " b|c → a",
       ]),
     );
   });
@@ -203,11 +203,12 @@ it("cycles deduplicates only identical edge kinds and retains their first source
           ),
           [
             "cycles 3",
-            "app",
-            "  a.js",
-            "    → b.js",
-            "      1 3",
-            "  b.js:4 → a.js",
+            "repo app",
+            " a.js",
+            "  → b.js",
+            "   1 3",
+            "",
+            " b.js:4 → a.js",
           ].join("\n"),
         );
       }

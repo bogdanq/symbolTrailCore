@@ -5,6 +5,8 @@ import {
   newlineBefore,
   type DeliveryPositions,
 } from "./position-index.ts";
+import type { SourceSpan } from "../../../../source-delivery/types.ts";
+import { sourceTextLines } from "../../../../source-delivery/text-lines.ts";
 
 type CommandRange = { start: number; end: number };
 
@@ -12,24 +14,45 @@ export type DeliveryContent = {
   text: string;
   commands: readonly CommandRange[];
   positions: DeliveryPositions;
+  sources: readonly SourceSpan[];
 };
 
 /** Адресные хвосты открываются только после полного текста текущей карточки. */
 export function deliveryContent(
   text: string,
   tailLines: ReadonlySet<number>,
+  sources: readonly SourceSpan[] = [],
 ): DeliveryContent {
   if (!tailLines.size)
-    return { text, commands: [], positions: indexDeliveryPositions(text) };
+    return {
+      text,
+      commands: [],
+      positions: indexDeliveryPositions(text, sources),
+      sources,
+    };
 
-  const lines = text.split("\n");
   const body: string[] = [];
   const tails: string[] = [];
+  const mappedSources: SourceSpan[] = [];
+  let bodyOffset = 0;
 
-  for (const [index, line] of lines.entries()) {
-    if (tailLines.has(index)) tails.push(line);
+  for (const line of sourceTextLines(text, sources)) {
+    if (tailLines.has(line.index)) {
+      tails.push(line.text);
 
-    else body.push(line);
+      continue;
+    }
+
+    for (const span of line.sources) {
+      mappedSources.push({
+        ...span,
+        start: span.start - line.offset + bodyOffset,
+        end: span.end - line.offset + bodyOffset,
+      });
+    }
+
+    body.push(line.text);
+    bodyOffset += line.text.length + 1;
   }
 
   let result = body.join("\n");
@@ -44,7 +67,12 @@ export function deliveryContent(
     commands.push({ start, end: result.length });
   }
 
-  return { text: result, commands, positions: indexDeliveryPositions(result) };
+  return {
+    text: result,
+    commands,
+    positions: indexDeliveryPositions(result, mappedSources),
+    sources: mappedSources,
+  };
 }
 
 function commandBefore(commands: readonly CommandRange[], end: number) {
@@ -105,6 +133,7 @@ export function deliverFragment(
   start: number,
   maxChars: number,
   page: (offset: number) => string,
+  onDelivered?: (start: number, end: number) => void,
 ): string {
   const { text } = content;
   const at = deliveryPosition(content.positions, start);
@@ -116,7 +145,11 @@ export function deliverFragment(
 
     return {
       length: summary.length + 1 + end - start + tail.length,
-      render: () => `${summary}\n${text.slice(start, end)}${tail}`,
+      render: () => {
+        onDelivered?.(start, end);
+
+        return `${summary}\n${text.slice(start, end)}${tail}`;
+      },
     };
   };
 

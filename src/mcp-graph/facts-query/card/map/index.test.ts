@@ -131,19 +131,21 @@ describe("card map", () => {
         .filter((line) => !line.startsWith("selection "))
         .join("\n"),
       [
-        "map src/auth  repo web",
+        "map src/auth repo web",
         "",
-        "doors 1 of 1",
-        "  foo   src/auth/verify.ts:15   fanIn 1",
+        "repo web",
+        " doors 1 of 1",
+        "  foo src/auth/verify.ts:15 fanIn=1",
         "",
-        "neighbors 3 of 3",
-        "  ← src/api   1",
-        "  ← src/app.ts   1",
-        "  → src/db   1",
+        " neighbors 3 of 3",
+        "  ← src/api 1",
+        "  ← src/app.ts 1",
+        "  → src/db 1",
         "",
-        "inside 2 of 2",
-        "  foo   src/auth/verify.ts:15   fanIn 2",
-        "  baz   src/auth/hash.ts:4   fanIn 1",
+        " inside 2 of 2",
+        "  foo src/auth/verify.ts:15 fanIn=2",
+        "",
+        "  baz src/auth/hash.ts:4 fanIn=1",
         "",
         'next callers({ file: "src/auth/verify.ts", symbol: "foo", repo: "web" })',
       ].join("\n"),
@@ -288,14 +290,14 @@ describe("card map", () => {
         "map src/a",
         "",
         "doors 2 of 2",
-        "  src/a/a.js",
-        "    12 anonymous   fanIn 2",
-        "    40 anonymous   fanIn 1",
+        " src/a/a.js",
+        "  12 anonymous fanIn=2",
+        "  40 anonymous fanIn=1",
         "",
         "inside 2 of 2",
-        "  src/a/a.js",
-        "    12 anonymous   fanIn 2",
-        "    40 anonymous   fanIn 1",
+        " src/a/a.js",
+        "  12 anonymous fanIn=2",
+        "  40 anonymous fanIn=1",
         "",
         'next callers({ file: "src/a/a.js", symbol: "anonymous", line: 12 })',
       ].join("\n"),
@@ -332,7 +334,7 @@ describe("card map", () => {
 
     const hot = await mapCard(withGit, { prefix: "src/auth", repo: "web" });
     assert.ok(hot.includes("hotspot 1 of 1"), hot);
-    assert.ok(hot.includes("  src/auth/verify.ts   2 sha"), hot);
+    assert.ok(hot.includes(" src/auth/verify.ts 2 sha"), hot);
   });
 
   function doorArea(count: number) {

@@ -23,7 +23,6 @@ export function sectionLines(
       lines: [
         `${name} ${sites.length ? bucket.items.length : 0} of ${totals.get(bucket.repo) ?? 0}`,
         ...(sites.length ? mapDeclarationLines(bucket.items) : []),
-        "",
       ],
     };
   });

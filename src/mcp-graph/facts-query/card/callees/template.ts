@@ -1,4 +1,5 @@
 /** Шаблон callees сохраняет порядок вызовов, новых определений и исходников. */
+import { metadataFields } from "../shared/layout.ts";
 import { repoSectionLines, type RepoSection } from "../shared/repo.ts";
 import type { CardTemplate } from "../shared/template.ts";
 
@@ -36,17 +37,22 @@ export const calleesTemplate: CardTemplate<CalleesInput> = {
     const { declaration } = input;
 
     return [
-      `${declaration.name}  ${declaration.location}${declaration.repo ? ` repo ${declaration.repo}` : ""}  ${declaration.signature}`,
+      metadataFields(
+        declaration.name,
+        declaration.location,
+        declaration.repo ? `repo ${declaration.repo}` : undefined,
+        declaration.signature,
+      ),
       input.returnText
         ? `return ${input.returnText.replace(/^:\s*/, "")}`
         : undefined,
       input.callers
-        ? `callers ${input.callers.total} · testCall ${input.callers.tests}`
+        ? `callers=${input.callers.total} testCall=${input.callers.tests}`
         : undefined,
-      `calls ${input.total}`,
-      input.summary,
+      `calls=${input.total}`,
+      input.summary || undefined,
       input.definitionsTotal
-        ? `definitions ${input.definitionsTotal} · new ${input.newDefinitions} · prior ${input.definitionsTotal - input.newDefinitions} (page targets)`
+        ? `definitions=${input.definitionsTotal} new=${input.newDefinitions} prior=${input.definitionsTotal - input.newDefinitions} (page targets)`
         : undefined,
       repoSectionLines(
         [
@@ -55,7 +61,7 @@ export const calleesTemplate: CardTemplate<CalleesInput> = {
           ...input.definitions,
           ...input.sources,
         ],
-        false,
+        true,
         input.repo,
       ),
       input.tail || undefined,

@@ -21,7 +21,13 @@ export function useGraphSlice(
 ) {
   const query = useQuery({
     queryKey: ["slices", "graph", world, options],
-    queryFn: () => fetchGraph(world, options),
+    queryFn: ({ signal }) =>
+      fetchGraph(
+        world,
+        options,
+        signal,
+      ),
+    gcTime: 30_000,
     enabled: world !== "" && enabled,
   });
 

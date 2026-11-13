@@ -40,8 +40,7 @@ export function printFormSites(
     pad: 0,
     mergeSnippet: true,
     collapseSame: true,
-    fileLine: (file, group) =>
-      `${file}  ${group[0]?.fileCount ?? group.length}`,
+    fileLine: (file, group) => `${file} ${group[0]?.fileCount ?? group.length}`,
     one: (site) => {
       const loc =
         site.column != null ? `${site.line}:${site.column}` : `${site.line}`;
@@ -49,8 +48,8 @@ export function printFormSites(
       const text = shapeLeaf(site, new Set());
 
       return [
-        `${site.file}  ${site.fileCount ?? 1}`,
-        text ? `  ${loc} ${text}` : `  ${loc}`,
+        `${site.file} ${site.fileCount ?? 1}`,
+        text ? ` ${loc} ${text}` : ` ${loc}`,
       ];
     },
     leaf: (site, up) => shapeLeaf(site, new Set([...up, "form"])),
@@ -96,9 +95,9 @@ function shapePlace(
 
 function shapeLeaf(site: SitePrint, up: ReadonlySet<HoistKey>): string {
   const form = up.has("form") ? "" : `call ${site.form ?? site.name}`;
-  const snippet = site.snippet ? `  ${site.snippet}` : "";
+  const snippet = site.snippet ? ` ${site.snippet}` : "";
   const parent = !up.has("parent") && site.parent ? ` ${site.parent}` : "";
-  const source = site.source ? `  ${site.source}` : "";
+  const source = site.source ? ` ${site.source}` : "";
 
   return `${form}${parent}${site.range ? ` ${site.range}` : ""}${source}${snippet}`.trim();
 }

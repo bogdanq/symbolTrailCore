@@ -103,7 +103,7 @@ it("find cards retain metadata from later repositories and distinguish shared is
   await withHistoryIndexes(async (index) => {
     for (const [selector, banner] of [
       [{ issue: "GRAPH-20" }, "GRAPH-20 second task"],
-      [{ sha: SECOND_SHA }, "second author  2026-10-25  second commit"],
+      [{ sha: SECOND_SHA }, "second author 2026-10-25 second commit"],
     ] as const) {
       const text = await runCardTool(
         index,
@@ -111,9 +111,9 @@ it("find cards retain metadata from later repositories and distinguish shared is
         { queries: [selector] },
       );
 
-      assert.match(text, /^points 1 · 1 files/m);
+      assert.match(text, /^points=1 files=1/m);
       assert.ok(text.includes(banner), text);
-      assert.match(text, /^two$/m);
+      assert.match(text, /^repo two$/m);
     }
 
     const shared = await runCardTool(
@@ -124,10 +124,10 @@ it("find cards retain metadata from later repositories and distinguish shared is
       },
     );
 
-    assert.match(shared, /^points 4 · 4 files/m);
-    assert.match(shared, /^one\n  GRAPH-12 one task$/m);
-    assert.match(shared, /^two\n  GRAPH-12 two task$/m);
-    assert.doesNotMatch(shared, /\brepo (?:one|two)\b/);
+    assert.match(shared, /^points=4 files=4/m);
+    assert.match(shared, /^repo one\n GRAPH-12 one task$/m);
+    assert.match(shared, /^repo two\n GRAPH-12 two task$/m);
+    assert.doesNotMatch(shared, /^ +.*\brepo (?:one|two)\b/m);
 
     setCardLimits(index, { FIND_LIST: 2 });
 
@@ -139,7 +139,7 @@ it("find cards retain metadata from later repositories and distinguish shared is
       },
     );
 
-    assert.match(first, /total 4.*shown 2.*remaining 2/);
+    assert.match(first, /selection\b 0\+2\/4 partial/m);
     assert.match(first, /one author/);
     assert.doesNotMatch(first, /two author/);
 
@@ -155,11 +155,11 @@ it("find cards retain metadata from later repositories and distinguish shared is
       next.args,
     );
 
-    assert.match(rest, /start 2.*shown 2.*remaining 0.*complete/);
+    assert.doesNotMatch(rest, /^selection\b/m);
     assert.match(rest, /two author/);
     assert.doesNotMatch(rest, /one author/);
-    assert.match(first + "\n" + rest, /^one$/m);
-    assert.match(first + "\n" + rest, /^two$/m);
+    assert.match(first + "\n" + rest, /^repo one$/m);
+    assert.match(first + "\n" + rest, /^repo two$/m);
     assert.doesNotMatch(rest, /^page /m);
 
     for (const selector of [{ issue: "GRAPH-999" }, { sha: "c".repeat(40) }]) {

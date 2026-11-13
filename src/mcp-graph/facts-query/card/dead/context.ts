@@ -20,8 +20,8 @@ export function deadHeader(args: DeadArgs, model: DeadModel): string[] {
   const { prod, test } = model.counts;
 
   return [
-    `dead ${args.src}  ${prod}`,
-    `dead prod ${prod} · test ${test}`,
+    `dead ${args.src} ${prod}`,
+    `dead prod=${prod} test=${test}`,
     ...(model.uncertain
       ? [`uncertain ${model.uncertain} · possible usages exist`]
       : []),

@@ -2,12 +2,13 @@
 import { formatLine } from "../column.ts";
 import { packItems } from "../lines.ts";
 import type { HoistKey, SitePrint, SitePrintSpec } from "./types.ts";
+import { markSnippets } from "../../../../source-delivery/output.ts";
 
 type LeafGroup = {
   locs: string[];
   text: string;
-  snippet: string;
   original: string[];
+  sites: SitePrint[];
 };
 
 function leafLocation(site: SitePrint): string {
@@ -20,18 +21,14 @@ function leafLocation(site: SitePrint): string {
   );
 }
 
-function collapsedLine(
-  locs: readonly string[],
-  text: string,
-  snippet: string,
-): string {
+function collapsedLine(locs: readonly string[], text: string): string {
   if (locs.length === 0) return text;
 
   const head = locs.join(" ");
 
   if (!text) return head;
 
-  const gap = snippet && text === snippet ? "  " : " ";
+  const gap = " ";
 
   return `${head}${gap}${text}`;
 }
@@ -52,29 +49,48 @@ function leafGroupKey(site: SitePrint, text: string, snippet: string): string {
 }
 
 function packedLeafLines(group: LeafGroup): string[] {
+  const original = () =>
+    group.original.map((line, index) =>
+      markSnippets(line, [group.sites[index]]),
+    );
+
   if (group.original.length < 2 || group.locs.length !== group.original.length)
-    return group.original;
+    return original();
 
   const packed = packItems(group.locs, (locs) =>
-    collapsedLine(
-      locs,
-      group.text,
-      group.snippet,
-    ),
+    collapsedLine(locs, group.text),
   );
 
-  // У листа всегда есть хотя бы два пробела от заголовка файла.
+  // Один уровень листа учитывается в сравнении длины готовых строк.
   const packedSize = packed.reduce(
-    (size, line) => size + line.length + 2,
+    (size, line) => size + line.length + 1,
     Math.max(0, packed.length - 1),
   );
 
   const originalSize = group.original.reduce(
-    (size, line) => size + line.length + 2,
+    (size, line) => size + line.length + 1,
     Math.max(0, group.original.length - 1),
   );
 
-  return packedSize < originalSize ? packed : group.original;
+  if (packedSize >= originalSize) return original();
+
+  const byLocation = new Map<string, SitePrint[]>();
+
+  for (const [index, location] of group.locs.entries()) {
+    const sites = byLocation.get(location) ?? [];
+    sites.push(group.sites[index]);
+    byLocation.set(location, sites);
+  }
+
+  return packed.map((line) => {
+    const prefix = line.slice(0, line.length - group.text.length).trim();
+
+    const sites = prefix
+      .split(" ")
+      .flatMap((location) => byLocation.get(location) ?? []);
+
+    return markSnippets(line, sites);
+  });
 }
 
 /** Общий текст печатается один раз, каждое вхождение сохраняет координату. */
@@ -104,7 +120,7 @@ export function collapseLeaves(
     let group = at.get(key);
 
     if (!group) {
-      group = { locs: [], text, snippet, original: [] };
+      group = { locs: [], text, original: [], sites: [] };
       at.set(key, group);
       groups.push(group);
     }
@@ -113,13 +129,9 @@ export function collapseLeaves(
       ? spec.leaf(site, up, fileSites).trim()
       : text;
 
-    group.original.push(
-      formatLeafLine(
-        loc,
-        originalText,
-        snippet,
-      ),
-    );
+    group.original.push(formatLeafLine(loc, originalText));
+
+    group.sites.push(site);
 
     if (loc) group.locs.push(`${loc}${site.range ?? ""}`);
   }
@@ -136,19 +148,15 @@ export function leafLine(
   const text = spec.leaf(site, up, fileSites).trim();
   const loc = leafLocation(site);
 
-  return formatLeafLine(
-    loc,
-    text,
-    site.snippet?.trim(),
-  );
+  return markSnippets(formatLeafLine(loc, text), [site]);
 }
 
-function formatLeafLine(loc: string, text: string, snippet?: string): string {
+function formatLeafLine(loc: string, text: string): string {
   if (!loc) return text;
 
   if (!text) return loc;
 
-  const gap = snippet && text === snippet ? "  " : " ";
+  const gap = " ";
 
   return `${loc}${gap}${text}`;
 }

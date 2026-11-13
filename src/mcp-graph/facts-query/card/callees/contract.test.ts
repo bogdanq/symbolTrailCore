@@ -1,3 +1,4 @@
+import { sourceRanges } from "../../../source-assertion-fixture.ts";
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { extractFacts } from "../../../../code-index/lang/index.ts";
@@ -83,7 +84,7 @@ it("does not repeat definitions or selected bodies and introduces definitions fi
       },
     );
 
-    assert.match(first, /source host\.js:1-5/);
+    assert.deepEqual(sourceRanges(first, "host.js"), ["source host.js:1-5"]);
     assert.match(first, /if \(flag\) first\(\)/);
     assert.match(first, /first function first\.js:1/);
 
@@ -96,12 +97,12 @@ it("does not repeat definitions or selected bodies and introduces definitions fi
       next.args,
     );
 
-    assert.match(rest, /^host  host\.js:1:10-5.*function host\(flag\)/m);
-    assert.match(rest, /definitions 2.*new 1.*prior 1/);
+    assert.match(rest, /^host host\.js:1:10-5.*function host\(flag\)/m);
+    assert.match(rest, /definitions=2.*new=1.*prior=1/);
     assert.match(rest, /second function second\.js:1/);
-    assert.match(rest, /source second\.js:1/);
+    assert.deepEqual(sourceRanges(rest, "second.js"), ["source second.js:1-1"]);
     assert.doesNotMatch(rest, /first function|source (?:host|first)\.js/);
-    assert.match(rest, /start 1.*shown 2.*remaining 0.*complete/);
+    assert.doesNotMatch(rest, /^selection\b/m);
 
     assert.equal(
       await runCardTool(
@@ -240,10 +241,10 @@ for (const extension of ["js", "ts"]) {
         );
 
         assert.equal(new Set([...columns(first), ...columns(rest)]).size, 3);
-        assert.match(rest, /definitions 1.*new 0.*prior 1/);
+        assert.match(rest, /definitions=1.*new=0.*prior=1/);
         assert.doesNotMatch(rest, /target function|^source /m);
         assert.doesNotMatch(rest, /function host\(\) \{/);
-        assert.match(rest, /remaining 0.*complete/);
+        assert.doesNotMatch(rest, /^selection\b/m);
 
         const all = await runCardTool(
           sql,
@@ -253,7 +254,7 @@ for (const extension of ["js", "ts"]) {
           },
         );
 
-        assert.match(all, /start 0.*shown 3/);
+        assert.doesNotMatch(all, /^selection\b/m);
         assert.match(all, /target function/);
       }
 
@@ -320,13 +321,10 @@ it("keeps a selected callee through delivery pagination and excludes other forms
   );
 
   const first = batch.split(/^\[2\]\n/m)[0];
-  assert.match(first, /selection "worker.run".*total 2000/);
+  assert.doesNotMatch(first, /^selection "worker.run"/m);
   assert.doesNotMatch(first, /other\.run/);
 
-  assert.match(
-    first,
-    /selection "worker.run".*total 2000.*remaining 0.*complete/,
-  );
+  assert.doesNotMatch(first, /^selection "worker.run"/m);
 
   assert.doesNotMatch(first, /^page /m);
 
@@ -405,23 +403,23 @@ it("introduces identical definition paths in different repositories independentl
     next.args,
   );
 
-  assert.match(first, /\ndefinitions\n  target function target\.js:1/);
-  assert.doesNotMatch(first, /^one$/m);
+  assert.match(first, /\n definitions\n  target function target\.js:1/);
+  assert.match(first, /^repo one$/m);
 
   assert.equal(
     (first.match(/\brepo one\b/g) ?? []).length,
-    1,
+    2,
     first,
   );
 
-  assert.doesNotMatch(first, /\ntwo\n/);
-  assert.match(rest, /definitions 1.*new 1.*prior 0/);
-  assert.match(rest, /\ntwo\n[\s\S]*target function target\.js:1/);
-  assert.match(rest, /^      via target host\.js:3 repo one$/m);
+  assert.doesNotMatch(first, /\nrepo two\n/);
+  assert.match(rest, /definitions=1.*new=1.*prior=0/);
+  assert.match(rest, /\nrepo two\n[\s\S]*target function target\.js:1/);
+  assert.match(rest, /^   via target host\.js:3 repo one$/m);
 
   assert.equal(
     (rest.match(/\brepo one\b/g) ?? []).length,
-    2,
+    3,
     rest,
   );
 });
@@ -460,9 +458,9 @@ it("delivers full callee context before continuing the next address page", () =>
       query,
     );
 
-    assert.match(first, /total 130.*start 0.*shown 100.*remaining 30/);
-    assert.match(first, /^host  host\.js:1:10-132.*function host\(\)/m);
-    assert.match(first, /^source host\.js:1-132$/m);
+    assert.match(first, /selection\b 0\+100\/130 partial/m);
+    assert.match(first, /^host host\.js:1:10-132.*function host\(\)/m);
+    assert.deepEqual(sourceRanges(first, "host.js"), ["source host.js:1-132"]);
     assert.doesNotMatch(first, /context limited|source-omitted|truncated/);
 
     for (const call of calls) assert.ok(first.includes(call), call);
@@ -475,11 +473,11 @@ it("delivers full callee context before continuing the next address page", () =>
       next.args,
     );
 
-    assert.match(rest, /total 130.*start 100.*shown 30.*remaining 0.*complete/);
+    assert.doesNotMatch(rest, /^selection\b/m);
     assert.doesNotMatch(rest, /^page /m);
     assert.doesNotMatch(rest, /context limited|source-omitted|truncated/);
 
-    assert.doesNotMatch(rest, /^source host\.js(?::|$)/m);
+    assert.doesNotMatch(rest, /^\[SOURCE\] host\.js(?::|$)/m);
   });
 });
 
@@ -526,7 +524,7 @@ it("preserves parameter kinds, likely evidence and full arguments through delive
     },
   );
 
-  assert.match(text, /shown 12.*remaining 0.*complete/);
+  assert.doesNotMatch(text, /^selection\b/m);
   assert.match(text, /callback parameter host\.js:1/);
   assert.match(text, /via callback host\.js:2 likely any/);
   assert.doesNotMatch(text, /context limited|truncated/);

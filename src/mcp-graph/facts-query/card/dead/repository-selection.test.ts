@@ -159,7 +159,7 @@ it("selects exact files and nested folders without neighboring prefixes in maps 
       assert.match(text, /appDirect/);
       assert.match(text, /appNested/);
       assert.doesNotMatch(text, /appNeighbor|usedOutside/);
-      assert.match(text, /dead prod 2 · test 0/);
+      assert.match(text, /dead prod=2 test=0/);
     }
 
     const file = await runCardTool(
@@ -191,7 +191,7 @@ it("selects exact files and nested folders without neighboring prefixes in maps 
       },
     );
 
-    assert.match(empty, /dead prod 0 · test 0/);
+    assert.match(empty, /dead prod=0 test=0/);
   });
 });
 
@@ -248,8 +248,8 @@ it("retains repo disambiguation for identical relative paths and isolates absolu
 
       assert.match(all, /leftDirect/);
       assert.match(all, /rightDirect/);
-      assert.match(all, /^left$/m);
-      assert.match(all, /^right$/m);
+      assert.match(all, /^repo left$/m);
+      assert.match(all, /^repo right$/m);
 
       for (const src of ["area/a.js", "/fixture/right/area/a.js"]) {
         const right = await runCardTool(

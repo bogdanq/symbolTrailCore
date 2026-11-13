@@ -1,5 +1,9 @@
 /** Общий исполнитель запросов, адресных страниц и фрагментов доставки карточек. */
 import type { QuerySource } from "./types.ts";
+import type {
+  SourceDeliverySession,
+  SourceHistory,
+} from "./source-delivery/session.ts";
 import { contextualCard, restartCard } from "./answer-context.ts";
 import {
   withCardSources,
@@ -29,6 +33,7 @@ async function runPage(
   args: Record<string, unknown>,
   maxChars: number,
   build: CardBuilder,
+  history?: SourceHistory,
 ): Promise<string> {
   try {
     const more = typeof args.more === "string" ? args.more : undefined;
@@ -63,6 +68,7 @@ async function runPage(
 
         return { text, tailLines };
       },
+      history,
     );
   }
 
@@ -81,24 +87,29 @@ export function runCardRuntime(
   name: string,
   queries: readonly Record<string, unknown>[],
   build: CardBuilder,
+  session?: SourceDeliverySession,
 ): Promise<string> {
-  return withCardSources(async () => {
-    const blocks: string[] = [];
+  const run = (history?: SourceHistory) =>
+    withCardSources(async () => {
+      const blocks: string[] = [];
 
-    for (const [index, query] of queries.entries()) {
-      const text = await withIsolatedCardSources(() =>
-        runPage(
-          graph,
-          name,
-          query,
-          Math.floor(RESPONSE_CHARS / queries.length) - BATCH_HEADER_CHARS,
-          build,
-        ),
-      );
+      for (const [index, query] of queries.entries()) {
+        const text = await withIsolatedCardSources(() =>
+          runPage(
+            graph,
+            name,
+            query,
+            Math.floor(RESPONSE_CHARS / queries.length) - BATCH_HEADER_CHARS,
+            build,
+            history,
+          ),
+        );
 
-      blocks.push(queries.length === 1 ? text : `[${index + 1}]\n${text}`);
-    }
+        blocks.push(queries.length === 1 ? text : `[${index + 1}]\n${text}`);
+      }
 
-    return blocks.join("\n\n");
-  });
+      return blocks.join("\n\n");
+    });
+
+  return session ? session.run(run) : run();
 }

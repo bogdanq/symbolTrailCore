@@ -3,10 +3,13 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { toolInputSchemas } from "./tool-input";
 import { runCardToolLoaded } from "./dispatch";
+import { SourceDeliverySession } from "./source-delivery/session.ts";
+
+const sourceSession = new SourceDeliverySession();
 
 const server = new McpServer({
   name: "SymbolTrail",
-  version: "9.1.0",
+  version: "9.2.0",
 });
 
 function textResult(text: string) {
@@ -16,7 +19,11 @@ function textResult(text: string) {
 }
 
 async function cardResult(name: string, args: Record<string, unknown>) {
-  const out = await runCardToolLoaded(name, args);
+  const out = await runCardToolLoaded(
+    name,
+    args,
+    sourceSession,
+  );
 
   if (typeof out === "string") {
     const result = textResult(out);

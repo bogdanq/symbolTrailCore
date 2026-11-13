@@ -11,23 +11,23 @@ Selected usages can show target `candidates`.
 `points` counts selected locations and repo/file pairs, not a symbol's complete consumers.
 
 ```text
-points 4 · 1 files
-selection · total 4 · start 0 · shown 4 · remaining 0 · complete
-  a.js
-    decl
-      1:10-3 4:10-6
-    call
-      bar:8:10-12
-        10:3 11:3
+points=4 files=1
+ a.js
+  decl
+   1:10-3 4:10-6
+
+  call
+   bar:8:10-12
+    10:3 11:3
 ```
 
 For name searches the queried name can be omitted from leaves. `decl`/`call` are roles; bar identifies the enclosing declaration, shown inline for a single call. A single file hit is explicit: `a.js:3 decl foo`.
 
-List declarations and addressed parents show available end lines without bodies. Auto-opened callers can supply consumer `source` blocks.
+List declarations and addressed parents show available end lines without bodies. Auto-opened callers can supply consumer `[SOURCE]` blocks.
 
 Annotated point lists retain symbol names. Issue rows can include source text; commit rows include names without snippets, with author/date/message above files.
 
-`grouping · raw N · points M` means hits were folded: complete covers grouped points, not all raw addresses. Follow the supplied `open` to inspect original hits.
+`grouping raw=N points=M` means hits were folded: complete covers grouped points, not all raw addresses. Follow the supplied `open` to inspect original hits.
 
 Empty results retain no-name/no-semantic/no-issue; an empty semantic result is not evidence of absent code.
 

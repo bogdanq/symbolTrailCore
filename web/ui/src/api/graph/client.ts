@@ -7,6 +7,7 @@ import type { GraphPage, GraphQuery, NodeDetail } from "./types";
 export async function fetchGraph(
   world: string,
   query: GraphQuery,
+  signal?: AbortSignal,
 ): Promise<GraphPage> {
   const params = new URLSearchParams({
     kind: query.kind,
@@ -24,6 +25,7 @@ export async function fetchGraph(
         "graph",
         params,
       ),
+      signal,
     ),
     isGraphPage,
   );

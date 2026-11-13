@@ -1,3 +1,4 @@
+import { sourceRanges } from "../../../source-assertion-fixture.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
@@ -73,13 +74,13 @@ it("groups review usages, bindings and source under one repository heading", () 
     assert.ok(text.startsWith(raw), text);
 
     assert.equal(
-      (text.match(/^app$/gm) ?? []).length,
+      (text.match(/^repo app$/gm) ?? []).length,
       1,
       text,
     );
 
     assert.equal(
-      (text.match(/^dep$/gm) ?? []).length,
+      (text.match(/^repo dep$/gm) ?? []).length,
       1,
       text,
     );
@@ -87,25 +88,40 @@ it("groups review usages, bindings and source under one repository heading", () 
     assert.doesNotMatch(text, /^source |source .*\brepo\b/m);
 
     const ownSection = text.slice(
-      text.indexOf("\napp\n") + 5,
-      text.indexOf("\ndep\n"),
+      text.indexOf("\nrepo app\n") + "\nrepo app\n".length,
+      text.indexOf("\nrepo dep\n"),
     );
 
-    const foreignSection = text.slice(text.indexOf("\ndep\n") + 5);
+    const foreignSection = text.slice(
+      text.indexOf("\nrepo dep\n") + "\nrepo dep\n".length,
+    );
 
-    assert.match(ownSection, /^  source uses\.js:1$/m);
-    assert.match(ownSection, /^  1  function ownConsumer\(\)/m);
-    assert.match(ownSection, /^  target\s+target\.js:1:.* \[target 1\]$/m);
-    assert.match(foreignSection, /^  uses target 1$/m);
+    assert.deepEqual(sourceRanges(ownSection, "uses.js"), [
+      "source uses.js:1-1",
+    ]);
+
+    assert.match(ownSection, /^1 function ownConsumer\(\)/m);
+    assert.match(ownSection, /^ target\s+target\.js:1:.* \[target 1\]$/m);
+    assert.match(foreignSection, /^ uses target 1$/m);
     assert.doesNotMatch(foreignSection, /\brepo app\b/);
-    assert.match(foreignSection, /^  binding remote binding\.js:1:/m);
-    assert.match(foreignSection, /^  source uses\.js:1$/m);
-    assert.match(foreignSection, /^  1  function foreignConsumer\(\)/m);
+    assert.match(foreignSection, /^ binding remote binding\.js:1:/m);
+
+    assert.deepEqual(sourceRanges(foreignSection, "uses.js"), [
+      "source uses.js:1-1",
+    ]);
+
+    assert.match(foreignSection, /^1 function foreignConsumer\(\)/m);
 
     assert.ok(
       foreignSection
         .split("\n")
-        .every((line) => !line || line.startsWith("  ")),
+        .every(
+          (line) =>
+            !line ||
+            line.startsWith(" ") ||
+            line.startsWith("[SOURCE] ") ||
+            /^\d+ /.test(line),
+        ),
     );
   });
 });
@@ -168,10 +184,11 @@ it("review references identical cross-repository targets without repeating their
     let current: string[] | undefined;
 
     for (const line of text.split("\n")) {
-      if (["alpha", "beta", "gamma"].includes(line)) {
-        assert.ok(!sections.has(line), text);
+      if (["repo alpha", "repo beta", "repo gamma"].includes(line)) {
+        const repo = line.slice(5);
+        assert.ok(!sections.has(repo), text);
         current = [];
-        sections.set(line, current);
+        sections.set(repo, current);
       }
 
       else current?.push(line);
@@ -188,7 +205,7 @@ it("review references identical cross-repository targets without repeating their
 
       assert.match(
         section,
-        new RegExp(`^  foo  target\\.js:1:.* \\[target ${index + 1}\\]$`, "m"),
+        new RegExp(`^ foo target\\.js:1:.* \\[target ${index + 1}\\]$`, "m"),
       );
 
       assert.doesNotMatch(section, /uses target|uses\.js/);
@@ -196,8 +213,8 @@ it("review references identical cross-repository targets without repeating their
 
     const uses = sections.get("gamma")!.join("\n");
 
-    assert.match(uses, /^  uses target 1\n    uses\.js:1:1 call foo @0-5$/m);
-    assert.match(uses, /^  uses target 2\n    uses\.js:2:1 call foo @7-12$/m);
-    assert.doesNotMatch(uses, /foo  target\.js|\brepo (?:alpha|beta)\b/);
+    assert.match(uses, /^ uses target 1\n  uses\.js:1:1 call foo @0-5$/m);
+    assert.match(uses, /^ uses target 2\n  uses\.js:2:1 call foo @7-12$/m);
+    assert.doesNotMatch(uses, /foo target\.js|\brepo (?:alpha|beta)\b/);
   });
 });

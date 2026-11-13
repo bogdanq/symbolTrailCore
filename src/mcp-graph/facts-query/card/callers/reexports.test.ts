@@ -43,7 +43,7 @@ it("does not attach a legacy multiline arrow export to another declaration on it
           { queries: [{ file: "a.js", symbol }] },
         );
 
-        assert.match(text, /callers 0/);
+        assert.match(text, /callers=0/);
         assert.match(text, /reexports unresolved/);
         assert.doesNotMatch(text, /barrel.js:\d.*reexport/);
       }

@@ -225,7 +225,7 @@ export async function embed(): Promise<number[]> {
         }
 
         else {
-          assert.match(text, /^points 1 · 1 files/m);
+          assert.match(text, /^points=1 files=1/m);
           assert.match(text, /entry\.ts/);
 
           assert.match(

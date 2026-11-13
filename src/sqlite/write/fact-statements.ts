@@ -5,6 +5,7 @@ import { createFactDictionary } from "./fact-dictionary";
 import type { FactReferences } from "./fact-references";
 import { createCandidateTargets } from "./candidate-targets";
 import { prepareLibraryWriters } from "./library-statements";
+import { RESOLUTION_COLUMNS } from "./fact-values";
 
 export function prepareFactWriters(db: IndexDb, references?: FactReferences) {
   return {
@@ -43,19 +44,35 @@ export function prepareFactWriters(db: IndexDb, references?: FactReferences) {
         name_start: number | null;
         name_end: number | null;
         reference_kind: Fact["referenceKind"] | null;
+        resolution: string;
       }
     >(
-      `SELECT id, line, role, name, symbol, name_start, name_end, reference_kind
-       FROM fact WHERE repo = ? AND file = ? ORDER BY id`,
+      `SELECT f.id, f.line, f.role, f.name, s.value AS symbol,
+              f.name_start, f.name_end, f.reference_kind,
+              json_array(${RESOLUTION_COLUMNS.map((column) =>
+                column === "lib_id" ? "CAST(f.lib_id AS TEXT)" : `f.${column}`,
+              ).join(", ")}) AS resolution
+       FROM fact_data f
+       JOIN fact_file ff ON ff.repo = f.repo AND ff.id = f.file_id
+       JOIN fact_string s ON s.id = f.symbol_id
+       WHERE f.repo = ? AND ff.file = ? ORDER BY f.id`,
     ),
     updateResolution: db.prepare(
-      `UPDATE fact_data SET origin_file_id = @origin_file_id, origin_symbol_id = @origin_symbol_id,
-       origin_repo = @origin_repo, likely = @likely, overrides_id = @overrides_id, lib_id = @lib_id,
-       origin_source = @origin_source, origin_target = @origin_target,
-       binding_file_id = @binding_file_id, binding_symbol_id = @binding_symbol_id,
-       binding_repo = @binding_repo,
-       candidates_reason = @candidates_reason, candidates_complete = @candidates_complete
+      `UPDATE fact_data SET ${RESOLUTION_COLUMNS.map(
+        (column) => `${column} = @${column}`,
+      ).join(", ")}
        WHERE id = @id`,
+    ),
+    factCandidates: db.prepare<
+      [repo: string, file: string],
+      { fact_id: number; target_id: string }
+    >(
+      `SELECT c.fact_id, CAST(c.target_id AS TEXT) AS target_id
+       FROM fact_data f
+       JOIN fact_file ff ON ff.repo = f.repo AND ff.id = f.file_id
+       JOIN fact_target_candidates c ON c.fact_id = f.id
+       WHERE f.repo = ? AND ff.file = ?
+       ORDER BY c.fact_id, c.ord`,
     ),
     insertDecl: db.prepare(
       `INSERT INTO decl (

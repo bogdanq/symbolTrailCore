@@ -71,7 +71,7 @@ describe("callers", () => {
       const src = callersOf([1, 2]);
       const text = callersCard(src, { file: "a.js", symbol: "foo" });
 
-      assert.ok(text.includes("b.js  2 call"), text);
+      assert.ok(text.includes("b.js 2 call"), text);
       assert.equal(text.includes("call foo"), false);
 
       assert.deepEqual(
@@ -210,8 +210,8 @@ describe("callers", () => {
 
       const text = callersCard(src, { file: "a.js", symbol: "foo" });
 
-      assert.ok(text.includes("bar:1  likely imported"), text);
-      assert.match(text, /^b\.js  2 call$/m);
+      assert.ok(text.includes("bar:1 likely imported"), text);
+      assert.match(text, /^b\.js 2 call$/m);
 
       assert.deepEqual(
         bareLocations(text),
@@ -269,7 +269,7 @@ describe("callers", () => {
 
       const text = callersCard(src, { file: "a.js", symbol: "foo" });
 
-      assert.match(text, /^b\.js  2 call\n  bar:1\n/m);
+      assert.match(text, /^b\.js 2 call\n bar:1\n/m);
 
       assert.deepEqual(
         bareLocations(text),
@@ -465,7 +465,7 @@ describe("callers", () => {
 
       const line = text.split("\n").find((row) => row.includes("a.test.js:"));
 
-      assert.ok(text.includes("test  "), text);
+      assert.ok(text.includes("test "), text);
       assert.ok(line, text);
 
       assert.equal(
@@ -517,8 +517,8 @@ describe("callers", () => {
         },
       );
 
-      assert.ok(text.includes("1:1 2:1 4:1  foo();"), text);
-      assert.ok(text.includes("3:8  return foo(a);"), text);
+      assert.ok(text.includes("1:1 2:1 4:1 foo();"), text);
+      assert.ok(text.includes("3:8 return foo(a);"), text);
     });
 
     it("two names on one line join from the left column", () => {
@@ -630,8 +630,8 @@ describe("callers", () => {
         .split("\n")
         .filter((line) => line === "b.js:4 call foo main");
 
-      assert.match(text, /fanIn 1/);
-      assert.match(text, /callers 1 · 1 files/);
+      assert.match(text, /fanIn=1/);
+      assert.match(text, /callers=1 files=1/);
 
       assert.equal(
         rows.length,
@@ -682,7 +682,7 @@ describe("callers", () => {
       const text = callersCard(src, { file: "a.js", symbol: "foo" });
 
       assert.equal(nextCount(text, "callers"), 0);
-      assert.match(text, /^b\.js  3 call$/m);
+      assert.match(text, /^b\.js 3 call$/m);
 
       assert.deepEqual(
         bareLocations(text),
@@ -710,7 +710,7 @@ describe("callers", () => {
       );
 
       assert.equal(text.includes("%"), false);
-      assert.match(text, /selection .*shown 3 .*remaining 1 .*partial/);
+      assert.match(text, /^selection 0\+3\/4 partial/m);
 
       assert.deepEqual(
         bareLocations(text),
@@ -732,7 +732,7 @@ describe("callers", () => {
 
       assert.equal(nextCount(text, "callers"), 0);
       assert.equal(text.includes("\nmore "), false);
-      assert.match(text, /^b\.js  4 call$/m);
+      assert.match(text, /^b\.js 4 call$/m);
 
       assert.deepEqual(
         bareLocations(text),
@@ -818,7 +818,7 @@ describe("callers", () => {
 
       const text = callersCard(src, { file: "a.js" });
 
-      assert.ok(text.includes("fanIn 0 testCall 0"), text);
+      assert.ok(text.includes("fanIn=0 testCall=0"), text);
 
       assert.equal(
         text.includes('symbol: "bar"'),
@@ -877,10 +877,10 @@ describe("callers", () => {
         },
       );
 
-      assert.ok(String(first).startsWith("anonymous  b.js:127"), String(first));
+      assert.ok(String(first).startsWith("anonymous b.js:127"), String(first));
 
       assert.ok(
-        String(opened).startsWith("anonymous  b.js:158"),
+        String(opened).startsWith("anonymous b.js:158"),
         String(opened),
       );
     });

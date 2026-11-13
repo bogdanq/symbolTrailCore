@@ -1,7 +1,8 @@
 import { decl, fact, project } from "../fixture.ts";
 
 export function repoHeaders(text: string, repo: string): number {
-  return text.split("\n").filter((line) => line.trim() === repo).length;
+  return text.split("\n").filter((line) => line.trim() === `repo ${repo}`)
+    .length;
 }
 
 export function usageGraph(repo: string) {

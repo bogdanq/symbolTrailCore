@@ -53,7 +53,7 @@ it("сохраняет область default и all в транспортных
       const chunk = full.split(/^\[2\]\n/m)[0];
       assert.ok(chunk);
       const first = chunk.replace(/^\[1\]\n/, "");
-      assert.match(first, /total 2.*shown 1.*remaining 1/);
+      assert.match(first, /selection "a.js" 0\+1\/2 partial/m);
       const page = first.match(/^page (.+)$/m);
       assert.ok(page, first);
       const token = page[1];
@@ -76,12 +76,12 @@ it("сохраняет область default и all в транспортных
         rest,
       );
 
-      assert.match(rest, /total 2.*start 1.*shown 1.*remaining 0.*complete/);
+      assert.doesNotMatch(rest, /^selection\b/m);
 
       for (const text of [first, rest]) {
-        assert.match(text, /^childForFieldName  a\.js:3:/);
-        assert.match(text, /callers 2 · 1 files/);
-        assert.match(text, /fanIn 2 · fanOut 0 · testCall 0/);
+        assert.match(text, /^childForFieldName a\.js:3:/);
+        assert.match(text, /callers=2 files=1/);
+        assert.match(text, /fanIn=2 fanOut=0 testCall=0/);
         assert.doesNotMatch(text, /b\.js/);
 
         assert.ok(
@@ -122,10 +122,10 @@ it("сохраняет область default и all в транспортных
       const allChunk = allFull.split(/^\[2\]\n/m)[0];
       assert.ok(allChunk);
       const all = allChunk.replace(/^\[1\]\n/, "");
-      assert.match(all, /^childForFieldName  a\.js:3:/);
-      assert.match(all, /callers 4 · 2 files/);
-      assert.match(all, /fanIn 4 · fanOut 0 · testCall 0/);
-      assert.match(all, /total 4.*shown 4.*remaining 0.*complete/);
+      assert.match(all, /^childForFieldName a\.js:3:/);
+      assert.match(all, /callers=4 files=2/);
+      assert.match(all, /fanIn=4 fanOut=0 testCall=0/);
+      assert.doesNotMatch(all, /^selection\b/m);
       assert.ok(all.includes("b.js"), all);
 
       assert.ok(

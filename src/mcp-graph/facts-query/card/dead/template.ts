@@ -11,7 +11,7 @@ type DeadTemplateInput = {
 export const deadTemplate: CardTemplate<DeadTemplateInput> = {
   render: (input) => [
     input.header,
-    input.selection,
+    input.selection || undefined,
     input.rows,
     input.continuation || undefined,
   ],

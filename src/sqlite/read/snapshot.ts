@@ -408,13 +408,18 @@ function readChunks(db: IndexDb, repoName: string): ChunkMap {
 export function readFactsMap(
   db: IndexDb,
   repoName: string,
-  options?: { skipFiles?: readonly string[]; declarationsOnly?: boolean },
+  options?: {
+    skipFiles?: readonly string[];
+    declarationsOnly?: boolean;
+    files?: readonly string[];
+  },
 ): FactsMap {
   return readFacts(
     db,
     repoName,
     options?.skipFiles,
     options?.declarationsOnly,
+    options?.files,
   ).factsMap;
 }
 

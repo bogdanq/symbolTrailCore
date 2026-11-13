@@ -25,19 +25,16 @@ for (const extension of ["js", "ts"] as const) {
       assert.equal(blocks.length, queries.length);
 
       for (const block of blocks.slice(0, -1)) {
-        assert.match(block, /^target  0 calls · 0 files/);
+        assert.match(block, /^target calls=0 files=0/);
 
-        assert.match(
-          block,
-          /total 0 · start 0 · shown 0 · remaining 0 · complete/,
-        );
+        assert.doesNotMatch(block, /^selection\b/m);
 
         assert.doesNotMatch(block, /^page /m);
       }
 
       const selected = blocks[blocks.length - 1]!;
 
-      assert.match(selected, /^target  9 calls · 6 files/);
+      assert.match(selected, /^target calls=9 files=6/);
       assert.match(selected, /argsCount 0.*isNew false/);
     }));
 }

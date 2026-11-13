@@ -51,7 +51,7 @@ export function loadFindPage(
     };
 
     page.notes.push(
-      `grouping · raw ${raw.length} · points ${hits.length} · selection counts grouped points; raw addresses via open`,
+      `grouping raw=${raw.length} points=${hits.length} · selection counts grouped points; raw addresses via open`,
       `open find({ queries: [${JSON.stringify(rawArgs)}] })`,
     );
   }

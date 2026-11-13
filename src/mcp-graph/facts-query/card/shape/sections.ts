@@ -22,17 +22,17 @@ export function formSections(
     for (const bucket of groupsByRepo(
       page.sites.length ? page.sites : page.form.sites,
     )) {
-      const pad = bucket.repo ? "" : "  ";
+      const pad = bucket.repo ? "" : " ";
 
       sections.push({
         repo: bucket.repo,
         lines: [
-          `${pad}${formLabel(page.form.form)}  ${totals.get(bucket.repo) ?? 0}`,
+          `${pad}${formLabel(page.form.form)} ${totals.get(bucket.repo) ?? 0}`,
           ...printFormSites(
             src,
             page.sites.length ? bucket.items : [],
             context,
-          ).map((line) => `${pad}  ${line}`),
+          ).map((line) => (line ? `${pad} ${line}` : "")),
         ],
       });
     }

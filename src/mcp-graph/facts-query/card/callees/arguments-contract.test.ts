@@ -1,3 +1,4 @@
+import { sourceRows } from "../../../source-assertion-fixture.ts";
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { buildFactsMap } from "../../../../code-index/fact-graph/index.ts";
@@ -39,7 +40,7 @@ for (const extension of ["js", "ts"]) {
         { queries: [{ file, symbol: "host" }] },
       );
 
-      assert.match(first, /total 2.*start 0.*shown 1.*remaining 1/);
+      assert.match(first, /selection\b 0\+1\/2 partial/m);
 
       const transition = first
         .split("\n")
@@ -57,8 +58,12 @@ for (const extension of ["js", "ts"]) {
         next.args,
       );
 
-      assert.match(rest, /total 2.*start 1.*shown 1.*remaining 0.*complete/);
-      assert.doesNotMatch(rest, /^source host\.[jt]s:3-6$/m);
+      assert.doesNotMatch(rest, /^selection\b/m);
+
+      assert.doesNotMatch(
+        sourceRows(rest).join("\n"),
+        /^3  export function host/m,
+      );
 
       assert.match(
         rest,
@@ -114,8 +119,13 @@ for (const extension of ["js", "ts"]) {
         next.args,
       );
 
-      assert.match(rest, /total 4.*start 2.*shown 2.*remaining 0.*complete/);
-      assert.doesNotMatch(rest, /^source host\.[jt]s:3-8$/m);
+      assert.doesNotMatch(rest, /^selection\b/m);
+
+      assert.doesNotMatch(
+        sourceRows(rest).join("\n"),
+        /^3  export function host/m,
+      );
+
       assert.match(rest, /^\s+6:3 call second\s+\(after\)$/m);
       assert.match(rest, /^\s+7:3 call first\s+\(before\)$/m);
     });

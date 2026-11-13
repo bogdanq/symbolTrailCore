@@ -3,7 +3,7 @@ import { groupsByRepo } from "./repo.ts";
 
 /** Подпись индекса в одну строку: переносы читаются как места карточки. */
 export function oneLine(text: string): string {
-  return text.replace(/\s+/g, " ").trim();
+  return text.replace(/\r?\n[ \t]*/g, " ").trim();
 }
 
 /** Одинаковые отрендеренные строки — один раз (движок держит сайты с тем же ключом при разном origin). */
@@ -73,17 +73,17 @@ function fileLines(rows: CardSiteRow[]): string[] {
           ? `${g.file}:${locOf(r.line, r.column)}`
           : g.file;
 
-      out.push(`  ${loc} ${r.text}`);
+      out.push(` ${loc} ${r.text}`);
       continue;
     }
 
-    out.push(`  ${g.file}`);
+    out.push(` ${g.file}`);
 
     for (const r of g.rows) {
       out.push(
         r.line != null && r.line !== ""
-          ? `    ${locOf(r.line, r.column)} ${r.text}`
-          : `    ${r.text}`,
+          ? `  ${locOf(r.line, r.column)} ${r.text}`
+          : `  ${r.text}`,
       );
     }
   }
@@ -96,7 +96,7 @@ export function cardSiteLines(rows: CardSiteRow[]): string[] {
   const out: string[] = [];
 
   for (const bucket of groupsByRepo(rows)) {
-    if (bucket.repo) out.push(bucket.repo);
+    if (bucket.repo) out.push(`repo ${bucket.repo}`);
 
     out.push(...fileLines(bucket.items));
   }

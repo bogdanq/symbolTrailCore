@@ -9,9 +9,13 @@ import {
   sqlBaselineSchema,
 } from "./baseline.ts";
 import { checkCoverage } from "./coverage.ts";
-import { assertContentRestart } from "./cursors.ts";
+import { assertContentRestart, CURSOR_PREFIX } from "./cursors.ts";
 import { withFixture } from "./fixture.ts";
-import { FORMAT_V2_SCENARIOS } from "./format-v2.ts";
+import {
+  FORMAT_V2_SCENARIOS,
+  FORMAT_V3_SCENARIOS,
+  FORMAT_V4_SCENARIOS,
+} from "./format-v2.ts";
 import { replay } from "./replay.ts";
 import { SCENARIOS } from "./scenarios.ts";
 import { withSql } from "./sql.ts";
@@ -68,7 +72,12 @@ it("preserves frozen SQLite responses and explicit format overrides in all cache
 
 it("restarts frozen content cursors after explicit format changes on maps and SQLite", async () => {
   const frozen = baselineSchema.parse(readBaseline("baseline.json"));
-  const updated = new Set<string>(FORMAT_V2_SCENARIOS);
+
+  const updated = new Set<string>([
+    ...FORMAT_V2_SCENARIOS,
+    ...FORMAT_V3_SCENARIOS,
+    ...FORMAT_V4_SCENARIOS,
+  ]);
 
   await withFixture((maps) =>
     withSql(maps, async (sql) => {
@@ -77,6 +86,12 @@ it("restarts frozen content cursors after explicit format changes on maps and SQ
           if (!updated.has(transcript.name)) continue;
 
           await assertContentRestart(index, transcript);
+
+          await assertContentRestart(
+            index,
+            transcript,
+            CURSOR_PREFIX.address,
+          );
         }
       }
     }),
@@ -132,7 +147,7 @@ it("preserves every dead src page on maps and SQLite", async () => {
       const first = expected.exchanges[0];
 
       assert.ok(first, "Missing first dead page");
-      assert.match(first.response, /total 85.*shown 80.*remaining 5/);
+      assert.match(first.response, /selection\b 0\+80\/85 partial/m);
 
       const complete = expected.exchanges
         .map((entry) => entry.response)
@@ -165,7 +180,7 @@ it("preserves empty and missing dead src selections on maps and SQLite", async (
 
         assert.equal(stored, before);
 
-        if (query.src === "neighbor0") assert.match(before, /dead prod 0/);
+        if (query.src === "neighbor0") assert.match(before, /dead prod=0/);
 
         else assert.match(before, /не найден/);
       }

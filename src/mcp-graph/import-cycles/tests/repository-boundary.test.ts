@@ -89,7 +89,7 @@ for (const kind of ["import", "reexport"] as const) {
 
         assert.equal(
           text,
-          "cycles 2\napp\n  local.js:3 → local.js\n  same-repo.js:4 → same-repo.js",
+          "cycles 2\nrepo app\n local.js:3 → local.js\n\n same-repo.js:4 → same-repo.js",
         );
 
         assert.equal(
@@ -108,7 +108,7 @@ for (const kind of ["import", "reexport"] as const) {
           "cycles",
           { queries: [{}] },
         ),
-        "cycles 2\napp\n  local.js:3 → local.js\n  same-repo.js:4 → same-repo.js",
+        "cycles 2\nrepo app\n local.js:3 → local.js\n\n same-repo.js:4 → same-repo.js",
       );
     }
 

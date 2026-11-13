@@ -98,24 +98,23 @@ it("groups nonadjacent map declarations with ranges and SQLite parity", () => {
       for (const section of ["doors", "inside"]) {
         const body = memoryText
           .split(`\n${section} 3 of 3\n`)[1]
-          ?.split("\n\n")[0];
+          ?.split(/\n\n(?=(?:doors|inside|open|next|page)\b)/)[0];
 
         assert.equal(
           body,
           [
-            "  src/a.js",
-            "    1-3 alpha   fanIn 3",
-            "    5-7 gamma   fanIn 1",
-            "  beta   src/b.js:1-3   fanIn 2",
+            " src/a.js",
+            "  1-3 alpha fanIn=3",
+            "  5-7 gamma fanIn=1",
+            "",
+            " beta src/b.js:1-3 fanIn=2",
           ].join("\n"),
           memoryText,
         );
 
-        assert.match(
+        assert.doesNotMatch(
           memoryText,
-          new RegExp(
-            `selection "${section}" · total 3 · start 0 · shown 3 · remaining 0 · complete`,
-          ),
+          new RegExp(`^selection "${section}"`, "m"),
         );
       }
 

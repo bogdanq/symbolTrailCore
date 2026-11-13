@@ -23,6 +23,8 @@ import { readFiles } from "./files.ts";
 import { readHeat } from "./heat.ts";
 import { readRepos } from "./repos.ts";
 import { SliceNotFound } from "./sql-util.ts";
+import { readRepoMap } from "./repo-map.ts";
+import { cachedGraph } from "./graph-cache.ts";
 
 const GRAPH_KINDS = new Set([
   "world-repos",
@@ -58,21 +60,27 @@ export function readGraph(db: IndexDb, query: URLSearchParams): GraphPage {
   const prefix = query.get("prefix") ?? "";
   const hidden = query.get("test") === "0";
 
-  const graph = buildGraph(
+  return cachedGraph(
     db,
-    kind,
-    repo,
-    file,
-    symbol,
-    prefix,
-    hidden,
-  );
+    query,
+    () => {
+      const graph = buildGraph(
+        db,
+        kind,
+        repo,
+        file,
+        symbol,
+        prefix,
+        hidden,
+      );
 
-  return {
-    ...graph,
-    totalNodes: graph.nodes.length,
-    totalEdges: graph.edges.length,
-  };
+      return {
+        ...graph,
+        totalNodes: graph.nodes.length,
+        totalEdges: graph.edges.length,
+      };
+    },
+  );
 }
 
 function buildGraph(
@@ -84,6 +92,23 @@ function buildGraph(
   prefix: string,
   hidden: boolean,
 ): GraphData {
+  if (kind === "repo-map") {
+    const { nodes, edges } = readRepoMap(
+      db,
+      repo,
+      prefix,
+      hidden,
+    );
+
+    return {
+      nodes,
+      edges,
+      layout: "graph",
+      cycles: 0,
+      heat: [],
+    };
+  }
+
   if (kind === "world-repos" || kind === "world-repo-cycles") {
     const repos = readRepos(db);
 
@@ -108,7 +133,7 @@ function buildGraph(
   const files = readFiles(
     db,
     true,
-    kind === "repo-map",
+    false,
   );
 
   if (kind === "world-files" || kind === "world-cycles") {
@@ -141,15 +166,14 @@ function buildGraph(
     };
   }
 
-  const view =
-    kind === "repo-cycles" ? "cycles" : kind === "repo-heat" ? "heat" : "map";
+  const view = kind === "repo-cycles" ? "cycles" : "heat";
 
   const graph = canvasGraph(
     view,
     repo,
     prefix,
     files,
-    view === "map" ? readChain(db, repo) : [],
+    [],
     hidden,
   );
 

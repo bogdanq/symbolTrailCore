@@ -88,7 +88,7 @@ it("ranks the entire find selection before paging and rebuilds the same remainde
     { queries: [query] },
   );
 
-  assert.match(first, /total 12.*shown 3.*remaining 9/);
+  assert.match(first, /selection\b 0\+3\/12 partial/m);
 
   assert.equal(
     pointFiles(first)[0],
@@ -139,7 +139,7 @@ it("ranks the entire find selection before paging and rebuilds the same remainde
   );
 
   assert.equal(new Set([...pointFiles(first), ...pointFiles(rest)]).size, 12);
-  assert.match(rest, /start 3.*shown 9.*remaining 0.*complete/);
+  assert.doesNotMatch(rest, /^selection\b/m);
   assert.doesNotMatch(rest, /^page /m);
 });
 
@@ -188,7 +188,7 @@ it("opens a single declaration with a callers continuation bound to its actual m
   );
 
   assert.match(rest, /^foo\s+a.js:1/m);
-  assert.match(rest, /start 1.*shown 2.*remaining 0.*complete/);
+  assert.doesNotMatch(rest, /^selection\b/m);
   assert.doesNotMatch(rest, /view-changed|^points |^page /m);
 });
 
@@ -244,8 +244,8 @@ it("explains collapsed issue hits and opens their raw addresses with the origina
     { queries: [query] },
   );
 
-  assert.match(first, /grouping.*raw 10.*points 1/);
-  assert.match(first, /selection.*total 1.*complete/);
+  assert.match(first, /grouping.*raw=10.*points=1/);
+  assert.doesNotMatch(first, /^selection\b/m);
   const raw = transition(first, "open");
   assert.equal(raw.tool, "find");
   assert.equal(raw.query.raw, true);
@@ -258,7 +258,7 @@ it("explains collapsed issue hits and opens their raw addresses with the origina
     raw.args,
   );
 
-  assert.match(addresses, /total 10.*shown 3.*remaining 7/);
+  assert.match(addresses, /selection\b 0\+3\/10 partial/m);
   const next = transition(addresses);
 
   const rest = await runCardTool(
@@ -267,7 +267,7 @@ it("explains collapsed issue hits and opens their raw addresses with the origina
     next.args,
   );
 
-  assert.match(rest, /start 3.*shown 7.*remaining 0.*complete/);
+  assert.doesNotMatch(rest, /^selection\b/m);
   assert.equal((addresses + "\n" + rest).match(/todo\d+/g)?.length, 10);
   assert.doesNotMatch(rest, /^page /m);
 });
@@ -312,7 +312,7 @@ for (const extension of ["js", "ts"]) {
             first,
           );
 
-          assert.match(first, /total 3.*shown 1.*remaining 2/);
+          assert.match(first, /selection\b 0\+1\/3 partial/m);
           const next = transition(first);
 
           const rest = await runCardTool(
@@ -330,7 +330,7 @@ for (const extension of ["js", "ts"]) {
             rest,
           );
 
-          assert.match(rest, /start 1.*shown 2.*remaining 0.*complete/);
+          assert.doesNotMatch(rest, /^selection\b/m);
 
           const columns = [...(first + "\n" + rest).matchAll(/\b1:(\d+)/g)].map(
             (match) => Number(match[1]),
@@ -408,7 +408,7 @@ it("preserves the default 40-point name overview and returns only its remaining 
     { queries: [{ name: "foo" }] },
   );
 
-  assert.match(first, /total 41.*shown 40.*remaining 1/);
+  assert.match(first, /selection\b 0\+40\/41 partial/m);
   const next = transition(first);
 
   const rest = await runCardTool(
@@ -417,7 +417,7 @@ it("preserves the default 40-point name overview and returns only its remaining 
     next.args,
   );
 
-  assert.match(rest, /total 41.*start 40.*shown 1.*remaining 0.*complete/);
+  assert.doesNotMatch(rest, /^selection\b/m);
   assert.match(rest, /a.js:41 call foo/);
   assert.doesNotMatch(rest, /^page /m);
 });
@@ -539,7 +539,7 @@ it("keeps issue, sha and semantic selectors, file scope, and their 200/40 limits
         rest,
       );
 
-      assert.match(rest, /remaining 0.*complete/);
+      assert.doesNotMatch(rest, /^selection\b/m);
       assert.doesNotMatch(rest, /excluded|b.js|^page /m);
 
       for (const change of [
@@ -596,7 +596,7 @@ it("keeps a file selection through transport pages without expanding the origina
 
   const first = batch.split(/^\[2\]\n/m)[0]!;
   assert.match(first, /^delivery .*partial/m);
-  assert.match(first, /selection "a.js".*total 2000/);
+  assert.doesNotMatch(first, /^selection "a.js"/m);
   assert.doesNotMatch(first, /b.js/);
   const next = transition(first);
 
@@ -610,7 +610,7 @@ it("keeps a file selection through transport pages without expanding the origina
 
   const received = deliveryPart(first.replace(/^\[1\]\n/, "")) + rest;
 
-  assert.match(received, /selection "a.js".*remaining 0.*complete/);
+  assert.doesNotMatch(received, /^selection "a.js"/m);
 
   const locations = [...received.matchAll(/^\s+(?:a.js:)?(\d+)(?=\s|$)/gm)];
 
@@ -657,7 +657,7 @@ it("keeps column-selected declarations and multiple same-named declarations at t
       { queries: [{ sha, raw: true }] },
     );
 
-    assert.match(fromCommit, /total 2.*shown 2.*complete/);
+    assert.doesNotMatch(fromCommit, /^selection\b/m);
 
     const column = source.lastIndexOf("foo") + 1;
 
@@ -669,7 +669,7 @@ it("keeps column-selected declarations and multiple same-named declarations at t
       },
     );
 
-    assert.match(selected, /total 1.*shown 1.*complete/);
+    assert.doesNotMatch(selected, /^selection\b/m);
     assert.match(selected, new RegExp("a.js:1:" + column + " decl foo"));
     assert.doesNotMatch(selected, /callers|^page /m);
 
@@ -683,7 +683,7 @@ it("keeps column-selected declarations and multiple same-named declarations at t
       },
     );
 
-    assert.match(first, /total 2.*shown 1.*remaining 1/);
+    assert.match(first, /selection\b 0\+1\/2 partial/m);
     const next = transition(first);
 
     const rest = await runCardTool(
@@ -692,7 +692,7 @@ it("keeps column-selected declarations and multiple same-named declarations at t
       next.args,
     );
 
-    assert.match(rest, /start 1.*shown 1.*remaining 0.*complete/);
+    assert.doesNotMatch(rest, /^selection\b/m);
 
     const columns = [...(first + "\n" + rest).matchAll(/\b1:(\d+)/g)].map(
       (match) => Number(match[1]),

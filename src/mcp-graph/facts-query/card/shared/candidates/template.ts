@@ -14,7 +14,7 @@ function candidateItemLines(item: CandidateItem): string[] {
       ? libSourceText({ lib: target.lib })
       : `${oneLine(target.name)} ${target.location} · ${target.category}${target.repo ? ` repo ${target.repo}` : ""}`;
 
-  return [`  ${label}`, `    open ${formatCardCall("callers", item.open)}`];
+  return [` ${label}`, `  open ${formatCardCall("callers", item.open)}`];
 }
 
 export const candidatesTemplate: CardTemplate<CandidateGroup> = {
@@ -30,7 +30,7 @@ export function possibleUsageLines(
 ): string[] {
   return sites.map(
     (site) =>
-      `  possible ${formatLoc(
+      ` possible ${formatLoc(
         site.file,
         site.line ?? "?",
         columnOf(src, site),

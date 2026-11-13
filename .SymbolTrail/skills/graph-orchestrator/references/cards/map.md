@@ -4,32 +4,30 @@ Select by snapshot-root-relative file/folder `prefix` or `q`; a nonempty prefix 
 
 First-page row caps across repositories: doors 16, neighbors 20, inside 150, hotspot 10. Each unfinished section has its own page tail; continue required sections independently. A section page selects all remaining rows. Its token pins the resolved area across cache expiry/backend restart without rerunning semantic search. Manual `all` starts all sections without row caps. Legacy offsets such as `doors 16` are accepted; other manual `more` values are invalid.
 
-Sections contain overview rows. `selection "doors"` counts the section across repositories before grouping; `doors 1 of 1` is shown/total for one repository on this page. Overall complete covers the four overview sections' rows. An explicit repo appears in the card header rather than section headings; transitions retain it.
+Sections contain overview rows. `selection "doors"` counts the section across repositories before grouping; `doors 1 of 1` is shown/total for one repository on this page. Completed selection summaries are omitted for each scope; partial initial overviews retain aggregate scope coverage. An explicit repo appears in the card header and scopes the corresponding sections under `repo NAME`; transitions retain it.
 
 Example response (all scopes complete; first-door transition included):
 
 The ranked doors are `a.js/foo` (4), `b.js/baz` (3), `a.js/bar` (2).
 
 ```text
-map src/a  repo web
-selection · complete (4/4 scopes complete)
-selection "doors" · total 3 · start 0 · shown 3 · remaining 0 · complete
-selection "neighbors" · total 1 · start 0 · shown 1 · remaining 0 · complete
-selection "inside" · total 2 · start 0 · shown 2 · remaining 0 · complete
+map src/a repo web
 
-doors 3 of 3
+repo web
+ doors 3 of 3
   src/a/a.js
-    10-18 foo   fanIn 4
-    20-28 bar   fanIn 2
-  baz   src/a/b.js:30-38   fanIn 3
+   10-18 foo fanIn=4
+   20-28 bar fanIn=2
 
-neighbors 1 of 1
-  ← src/b   2
+  baz src/a/b.js:30-38 fanIn=3
 
-inside 2 of 2
+ neighbors 1 of 1
+  ← src/b 2
+
+ inside 2 of 2
   src/a/a.js
-    20-28 bar   fanIn 1
-    10-18 foo   fanIn 1
+   20-28 bar fanIn=1
+   10-18 foo fanIn=1
 
 open callers({ queries: [{ file: "src/a/a.js", symbol: "foo", repo: "web" }] })
 ```

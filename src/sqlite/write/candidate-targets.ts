@@ -25,12 +25,28 @@ export function createCandidateTargets(db: IndexDb) {
     INSERT INTO candidate_target (
       kind, target_repo, target_file, target_symbol, target_category, lib_id
     ) VALUES (?, ?, ?, ?, ?, ?)
-    ON CONFLICT DO UPDATE SET kind = excluded.kind RETURNING id
+    ON CONFLICT DO NOTHING RETURNING id
   `,
     )
     .safeIntegers();
 
   const ids = new Map<string, bigint>();
+
+  const selectIndexed = db
+    .prepare(
+      `
+    SELECT id FROM candidate_target WHERE kind = 'indexed'
+      AND target_repo = ? AND target_file = ?
+      AND target_symbol = ? AND target_category = ?
+  `,
+    )
+    .safeIntegers();
+
+  const selectLibrary = db
+    .prepare(
+      "SELECT id FROM candidate_target WHERE kind = 'library' AND lib_id = ?",
+    )
+    .safeIntegers();
 
   const remember = (
     key: string,
@@ -40,7 +56,17 @@ export function createCandidateTargets(db: IndexDb) {
 
     if (cached != null) return cached;
 
-    const row = insert.get(...parameters) as { id: bigint } | undefined;
+    const [kind, repo, file, symbol, category, lib] = parameters;
+
+    const row = (insert.get(...parameters) ??
+      (kind === "indexed"
+        ? selectIndexed.get(
+            repo,
+            file,
+            symbol,
+            category,
+          )
+        : selectLibrary.get(lib))) as { id: bigint } | undefined;
 
     if (!row) throw new Error("Не найден адрес кандидата");
 

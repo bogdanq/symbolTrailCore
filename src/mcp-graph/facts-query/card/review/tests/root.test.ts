@@ -108,7 +108,7 @@ describe("card review root", () => {
       );
 
       assert.ok(text.includes("diff --git a/a.js b/a.js"), text);
-      assert.ok(text.includes("foo  a.js:1"), text);
+      assert.ok(text.includes("foo a.js:1"), text);
       assert.ok(text.includes("b.js:2:1 call foo"), text);
       assert.ok(!text.includes("import foo"), text);
     }
@@ -136,7 +136,7 @@ describe("card review root", () => {
 
       const text = reviewCard(index, { files: ["a.js"], repo: "r" });
       assert.ok(text.includes("diff --git a/a.js b/a.js"), text);
-      assert.ok(text.includes("foo  a.js:1"), text);
+      assert.ok(text.includes("foo a.js:1"), text);
       assert.ok(text.includes("b.js:2:1 call foo"), text);
       assert.ok(!text.includes("import foo"), text);
     }

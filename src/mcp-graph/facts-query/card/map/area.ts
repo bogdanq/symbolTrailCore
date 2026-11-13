@@ -63,7 +63,7 @@ export function areaSlice(
     inside: inside.map((row) => ({
       repo: row.hit.repo,
       symbol: row.hit.symbol,
-      text: `${row.hit.name}   ${row.hit.file}:${row.hit.line}   fanIn ${row.fanIn}`,
+      text: `${row.hit.name} ${row.hit.file}:${row.hit.line} fanIn=${row.fanIn}`,
       declaration: { ...row.hit, fanIn: row.fanIn },
     })),
     ...areaFileRows(files),

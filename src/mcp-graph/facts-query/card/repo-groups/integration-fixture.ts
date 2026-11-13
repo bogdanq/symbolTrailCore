@@ -20,7 +20,11 @@ export type IntegrationFixture = {
   extension: "js" | "ts";
 };
 
-function sources(repo: string, extension: string): Record<string, string> {
+function sources(
+  repo: string,
+  extension: string,
+  padding: number,
+): Record<string, string> {
   const target = repo === "alpha" ? `./target.${extension}` : "alpha/target";
 
   return {
@@ -41,7 +45,7 @@ function sources(repo: string, extension: string): Record<string, string> {
       "export function host() {",
       "  target();",
       "  target(1);",
-      "  local();",
+      `  local();${padding ? ` // ${"x".repeat(padding)}` : ""}`,
       "}",
       "",
     ].join("\n"),
@@ -103,15 +107,19 @@ export function withIntegrationFixture(
   extension: "js" | "ts",
   count: number,
   run: (fixture: IntegrationFixture) => Promise<void>,
+  padding = 0,
 ): Promise<void> {
   const names = ["alpha", "beta", "gamma"].slice(0, count);
 
   const files = Object.fromEntries(
     names.flatMap((repo) =>
-      Object.entries(sources(repo, extension)).map(([file, code]) => [
-        `${repo}/${file}`,
-        code,
-      ]),
+      Object.entries(
+        sources(
+          repo,
+          extension,
+          padding,
+        ),
+      ).map(([file, code]) => [`${repo}/${file}`, code]),
     ),
   );
 

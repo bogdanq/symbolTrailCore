@@ -53,12 +53,12 @@ describe("card review selection", () => {
       assert.ok(text.includes("+  const h = 9;"), text);
 
       assert.equal(
-        (text.match(/^foo  a\.js:/gm) ?? []).length,
+        (text.match(/^foo a\.js:/gm) ?? []).length,
         1,
         text,
       );
 
-      assert.ok(text.includes("foo  a.js:1"), text);
+      assert.ok(text.includes("foo a.js:1"), text);
       assert.ok(text.includes("b.js:2:1 call foo"), text);
       assert.ok(!text.includes("import foo"), text);
       assert.deepEqual(symbols, ["foo"]);
@@ -162,7 +162,7 @@ describe("card review selection", () => {
       assert.ok(text.includes("+  return 2;"), text);
       assert.ok(text.includes("b.js:2:1 call foo"), text);
       assert.ok(!text.includes("import foo"), text);
-      assert.ok(text.includes("foo  a.js:1"), text);
+      assert.ok(text.includes("foo a.js:1"), text);
     }
 
     finally {
@@ -208,7 +208,7 @@ describe("card review selection", () => {
       assert.ok(!text.includes("signature"), text);
       assert.ok(!text.includes("delete"), text);
       const diffAt = text.indexOf("-export function foo() {");
-      const markerAt = text.indexOf("foo  a.js:1");
+      const markerAt = text.indexOf("foo a.js:1");
       assert.ok(diffAt >= 0 && markerAt > diffAt, text);
     }
 
@@ -318,7 +318,7 @@ describe("card review selection", () => {
 
     try {
       const text = reviewCard(g, { files: ["a.js"] });
-      assert.ok(text.includes("foo  a.js:10"), text);
+      assert.ok(text.includes("foo a.js:10"), text);
       assert.ok(!text.includes("bar  a.js"), text);
     }
 

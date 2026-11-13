@@ -143,8 +143,8 @@ for (const extension of ["js", "ts"]) {
             const text = section(card, name);
 
             assert.match(text, /\b4 of 4$/m);
-            assert.match(text, /^\s+5 foo\s+fanIn 2$/m);
-            assert.match(text, /^\s+2 foo\s+fanIn 1$/m);
+            assert.match(text, /^\s+5 foo\s+fanIn=2$/m);
+            assert.match(text, /^\s+2 foo\s+fanIn=1$/m);
           }
 
           const open = transition(card, "open ");
@@ -163,7 +163,7 @@ for (const extension of ["js", "ts"]) {
 
           assert.match(opened, /^foo\s+area\/targets\.[jt]s:5:/);
           assert.match(opened, /foo\(b(?:: unknown)?\)/);
-          assert.match(opened, /^callers 4 · 2 files$/m);
+          assert.match(opened, /^callers=4 files=2$/m);
 
           setCardLimits(source, { MAP_DOORS: 1 });
 
@@ -175,7 +175,7 @@ for (const extension of ["js", "ts"]) {
 
           assert.match(
             section(first, "doors"),
-            /foo\s+area\/targets\.[jt]s:5\s+fanIn 2/,
+            /foo\s+area\/targets\.[jt]s:5\s+fanIn=2/,
           );
 
           const next = transition(first, "page ");
@@ -188,13 +188,10 @@ for (const extension of ["js", "ts"]) {
 
           const remaining = section(rest, "doors");
 
-          assert.match(
-            rest,
-            /selection "doors".*total 4.*start 1.*shown 3.*complete/,
-          );
+          assert.doesNotMatch(rest, /^selection "doors"/m);
 
-          assert.match(remaining, /(?:^|\s)2 foo\s+fanIn 1$/m);
-          assert.doesNotMatch(remaining, /(?:^|\s)5 foo\s+fanIn 2$/m);
+          assert.match(remaining, /(?:^|\s)2 foo\s+fanIn=1$/m);
+          assert.doesNotMatch(remaining, /(?:^|\s)5 foo\s+fanIn=2$/m);
         }
       },
     ));
@@ -245,7 +242,7 @@ for (const extension of ["js", "ts"]) {
             assert.match(selected, /foo\(b(?:: unknown)?\)/);
 
             if (tool === "callers") {
-              assert.match(selected, /^callers 4 · 2 files$/m);
+              assert.match(selected, /^callers=4 files=2$/m);
             }
 
             else {

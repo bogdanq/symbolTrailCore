@@ -168,8 +168,8 @@ it("preserves type preference when exported type and callable declarations share
       args,
     );
 
-    assert.match(expected, /Foo type fanIn 0/);
-    assert.match(expected, /Foo function fanIn 0/);
+    assert.match(expected, /Foo type fanIn=0/);
+    assert.match(expected, /Foo function fanIn=0/);
 
     assert.equal(
       await runCardTool(

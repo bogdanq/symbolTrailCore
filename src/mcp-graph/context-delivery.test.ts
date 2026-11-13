@@ -231,7 +231,7 @@ it(
       }
 
       assert.ok(replies >= 3, String(replies));
-      assert.match(combined, /total 48.*shown 48.*remaining 0.*complete/);
+      assert.doesNotMatch(combined, /^selection\b/m);
 
       for (const marker of markers) {
         assert.equal(

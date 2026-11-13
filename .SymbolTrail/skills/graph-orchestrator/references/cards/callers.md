@@ -10,26 +10,25 @@ Library cards show `source package · name · signature` metadata, no library im
 
 `possible callers` lists possible usages separately from confirmed sites and metrics.
 
-`callers N` includes production and test sites of all roles; files count by repo+path; `fanIn` and `testCall` count calls only. Querying a variable finds calls through its exact binding; its header supplies that address.
+`callers=N files=M` counts production and test sites of all roles; files count by repo+path; `fanIn` and `testCall` count calls only. Querying a variable finds calls through its exact binding; its header supplies that address.
 
 Example logical response excerpt (complete selection; only Baz's source block is shown):
 
 ```text
-foo  a.js:10:10-12  function foo()
-fanIn 5 · fanOut 1 · testCall 0 · fragilityCallers 2
-callers 5 · 2 files
-selection · total 5 · start 0 · shown 5 · remaining 0 · complete
-b.js  4 call
-  bar:4:10-180 function bar()
-    5:3 6:3 8:3  foo();
-    7:10  return foo(a);
-c.js:3:10 call foo baz:1:17-5
-source c.js:1-5
-1  export function baz(a, b) {
-2  
-3    return foo(a, b);
-4  
-5  }
+foo a.js:10:10-12 function foo()
+fanIn=5 fanOut=1 testCall=0 fragilityCallers=2
+callers=5 files=2
+b.js 4 call
+ bar:4:10-180 function bar()
+  5:3 6:3 8:3 foo();
+  7:10 return foo(a);
+
+c.js:2:10 call foo baz:1:17-3
+
+[SOURCE] c.js
+1 export function baz(a, b) {
+2   return foo(a, b);
+3 }
 ```
 
 `b.js 4 call` counts four calls; three share a snippet row under bar. Baz's source suppresses its inline snippet.

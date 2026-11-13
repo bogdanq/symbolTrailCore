@@ -1,3 +1,4 @@
+import { sourceRanges } from "./source-assertion-fixture.ts";
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { extractFacts } from "../code-index/lang/index.ts";
@@ -31,9 +32,9 @@ function sourceGraph(root: string, sources: Record<string, string>) {
   return project(files, root);
 }
 
-function groupedSource(text: string, file: string, pad = ""): string[] {
+function groupedSource(text: string, file: string, _pad = ""): string[] {
   const lines = text.split("\n");
-  const heading = `${pad}source ${file}`;
+  const heading = `[SOURCE] ${file}`;
   const start = lines.indexOf(heading);
 
   assert.notEqual(
@@ -51,9 +52,9 @@ function groupedSource(text: string, file: string, pad = ""): string[] {
   const body: string[] = [];
 
   for (const line of lines.slice(start + 1)) {
-    if (!line.startsWith(`${pad}  `)) break;
+    if (!/^\d+ /.test(line)) break;
 
-    body.push(line.slice(pad.length));
+    body.push(line);
   }
 
   return body;
@@ -94,24 +95,23 @@ for (const tool of ["callers", "callees"] as const) {
 
       const source = groupedSource(text, "uses.js");
 
-      assert.deepEqual(
-        source.filter((line) => /^  \d+(?:-\d+)?$/.test(line)),
-        ["  1", "  3-6", "  8-10"],
-      );
+      assert.deepEqual(sourceRanges(text, "uses.js"), [
+        "source uses.js:1-1",
+        "source uses.js:3-6",
+        "source uses.js:8-10",
+      ]);
 
       assert.deepEqual(
-        source
-          .filter((line) => /^    \d+  /.test(line))
-          .map((line) => line.slice(4)),
+        source,
         sources["uses.js"]
           .split("\n")
           .flatMap((line, index) =>
-            index === 1 || index === 6 ? [] : [`${index + 1}  ${line}`],
+            index === 1 || index === 6 ? [] : [`${index + 1} ${line}`],
           ),
       );
 
-      assert.doesNotMatch(text, /^source uses\.js:/m);
-      assert.doesNotMatch(source.join("\n"), /^  :/m);
+      assert.doesNotMatch(text, /^\[SOURCE\] uses\.js:/m);
+      assert.doesNotMatch(source.join("\n"), /^ :/m);
     });
   });
 }
@@ -168,23 +168,33 @@ it("keeps grouped sources independent across repositories and repeated queries",
     );
 
     for (const block of blocks) {
-      const own = groupedSource(block, "uses.js");
+      const ownSection = block
+        .split("\nrepo left\n")[1]!
+        .split("\nrepo right\n")[0]!;
 
-      const foreign = groupedSource(
-        block,
+      const foreignSection = block.split("\nrepo right\n")[1]!;
+
+      const own = groupedSource(
+        ownSection,
         "uses.js",
         "  ",
       );
 
-      assert.deepEqual(
-        own.filter((line) => /^  \d+-\d+$/.test(line)),
-        ["  1-3", "  5-7"],
+      const foreign = groupedSource(
+        foreignSection,
+        "uses.js",
+        "  ",
       );
 
-      assert.deepEqual(
-        foreign.filter((line) => /^  \d+-\d+$/.test(line)),
-        ["  1-3", "  5-7"],
-      );
+      assert.deepEqual(sourceRanges(ownSection, "uses.js"), [
+        "source uses.js:1-3",
+        "source uses.js:5-7",
+      ]);
+
+      assert.deepEqual(sourceRanges(foreignSection, "uses.js"), [
+        "source uses.js:1-3",
+        "source uses.js:5-7",
+      ]);
 
       assert.equal((own.join("\n").match(/target\("left"\)/g) ?? []).length, 2);
 
@@ -197,12 +207,12 @@ it("keeps grouped sources independent across repositories and repeated queries",
       assert.doesNotMatch(foreign.join("\n"), /target\("left"\)/);
 
       assert.equal(
-        (block.match(/^right$/gm) ?? []).length,
+        (block.match(/^repo right$/gm) ?? []).length,
         1,
         block,
       );
 
-      assert.doesNotMatch(block, /^\s*source uses\.js:/m);
+      assert.doesNotMatch(block, /^\s*\[SOURCE\] uses\.js:/m);
     }
   });
 });
@@ -236,9 +246,9 @@ it("uses identical declaration ranges in full and file-relative addresses", () =
     );
 
     assert.match(full, /^first\s+declarations\.js:1:10-3\s/);
-    assert.match(grouped, /^  1:10-3 first /m);
-    assert.match(grouped, /^  5:10-7 second /m);
-    assert.doesNotMatch(grouped, /^  :\d/m);
+    assert.match(grouped, /^ 1:10-3 first /m);
+    assert.match(grouped, /^ 5:10-7 second /m);
+    assert.doesNotMatch(grouped, /^ :\d/m);
     assert.doesNotMatch(grouped, /^source /m);
   });
 });

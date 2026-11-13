@@ -15,7 +15,7 @@ export function WorldCard({ className, world }: WorldCardProps) {
     <li
       className={cn(
         surface.panel,
-        "flex flex-col gap-3 p-4",
+        "flex min-w-0 flex-col gap-3 p-4 [overflow-wrap:anywhere]",
         className,
       )}
     >

@@ -20,6 +20,7 @@ export function SearchPage({ className, searchRef }: SearchPageProps) {
     <div className={cn("flex h-full min-h-0 flex-col gap-3 p-3", className)}>
       <QueryField
         className="shrink-0"
+        loading={search.fetching}
         editor={search.editor}
         suggestions={search.suggestions}
         inputRef={searchRef}

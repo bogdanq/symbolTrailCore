@@ -131,10 +131,18 @@ export function heatRgb(point: HeatPoint, maxShas: number): Rgb {
   const scale = maxShas <= 0 ? 0 : Math.min(point.shas / maxShas, 1);
 
   if (scale < 0.5) {
-    return mix(NEUTRAL, AMBER, scale * 2);
+    return mix(
+      NEUTRAL,
+      AMBER,
+      scale * 2,
+    );
   }
 
-  return mix(AMBER, WARM, (scale - 0.5) * 2);
+  return mix(
+    AMBER,
+    WARM,
+    (scale - 0.5) * 2,
+  );
 }
 
 export function maxCommits(points: readonly HeatPoint[]): number {
@@ -183,15 +191,20 @@ export function layoutHeat(points: readonly HeatPoint[]): LayoutPoint[] {
   }
 
   const measures = sorted.map((point) => heatMeasure(point));
+
   const maxMeasure = Math.max(1, maxOf(measures));
+
   const spans = measures.map((measure) =>
     Math.max(
       HEAT_MIN_SPAN,
       (Math.sqrt(measure) / Math.sqrt(maxMeasure)) * HEAT_SPAN_SCALE,
     ),
   );
+
   const widest = maxOf(spans);
+
   const total = spans.reduce((sum, span) => sum + span, 0);
+
   const rowWidth = Math.max(HEAT_ROW_MIN, Math.sqrt(total * widest) * 2);
   const placed: LayoutPoint[] = [];
   let cursorX = 0;
@@ -218,6 +231,7 @@ export function layoutHeat(points: readonly HeatPoint[]): LayoutPoint[] {
       y: -(cursorY + span / 2),
       span,
     });
+
     cursorX += span + HEAT_ITEM_GAP;
     rowHeight = Math.max(rowHeight, span);
   }
@@ -295,7 +309,15 @@ export function directedEnds(
   const ux = dx / len;
   const uy = dy / len;
   const axis = Math.max(Math.abs(ux), Math.abs(uy));
-  const shifted = shiftLine(fromX, fromY, toX, toY, shift);
+
+  const shifted = shiftLine(
+    fromX,
+    fromY,
+    toX,
+    toY,
+    shift,
+  );
+
   const startX = shifted.x1 + ux * (fromHalf / axis);
   const startY = shifted.y1 + uy * (fromHalf / axis);
   const tipX = shifted.x2 - ux * (toHalf / axis);
@@ -357,6 +379,34 @@ type Bus = {
   y: number;
 };
 
+function rowsOf<T extends { y: number }>(
+  items: readonly T[],
+): Map<number, T[]> {
+  const rows = new Map<number, T[]>();
+
+  for (const item of items) {
+    const key = Math.floor(item.y / ROW_SLACK);
+    const row = rows.get(key) ?? [];
+    row.push(item);
+    rows.set(key, row);
+  }
+
+  return rows;
+}
+
+function* nearRows<T>(
+  rows: ReadonlyMap<number, T[]>,
+  y: number,
+): Generator<T[]> {
+  const key = Math.floor(y / ROW_SLACK);
+
+  for (let offset = -1; offset <= 1; offset += 1) {
+    const row = rows.get(key + offset);
+
+    if (row !== undefined) yield row;
+  }
+}
+
 function covers(
   left: number,
   right: number,
@@ -375,7 +425,11 @@ function meets(
   return left < otherRight + CROSS_PAD && right > otherLeft - CROSS_PAD;
 }
 
-function foreignCenter(bus: Bus, edges: readonly RowEnd[], centerX: number): boolean {
+function foreignCenter(
+  bus: Bus,
+  edges: readonly RowEnd[],
+  centerX: number,
+): boolean {
   for (const index of bus.indexes) {
     const edge = edges[index];
 
@@ -398,19 +452,35 @@ function foreignCenter(bus: Bus, edges: readonly RowEnd[], centerX: number): boo
 function crossesCenter(
   bus: Bus,
   edges: readonly RowEnd[],
-  centers: readonly { x: number; y: number }[],
+  centers: ReadonlyMap<number, { x: number; y: number }[]>,
 ): boolean {
-  for (const center of centers) {
-    if (Math.abs(center.y - bus.y) > ROW_SLACK) {
-      continue;
+  for (const row of nearRows(centers, bus.y)) {
+    let left = 0;
+    let right = row.length;
+
+    while (left < right) {
+      const middle = Math.floor((left + right) / 2);
+
+      if (row[middle].x <= bus.left + CROSS_PAD) left = middle + 1;
+
+      else right = middle;
     }
 
-    if (center.x <= bus.left + CROSS_PAD || center.x >= bus.right - CROSS_PAD) {
-      continue;
-    }
+    for (let index = left; index < row.length; index += 1) {
+      const center = row[index];
 
-    if (foreignCenter(bus, edges, center.x)) {
-      return true;
+      if (center.x >= bus.right - CROSS_PAD) break;
+
+      if (
+        sameRow(center.y, bus.y) &&
+        foreignCenter(
+          bus,
+          edges,
+          center.x,
+        )
+      ) {
+        return true;
+      }
     }
   }
 
@@ -447,14 +517,23 @@ function sameRow(left: number, right: number): boolean {
   return Math.abs(left - right) <= ROW_SLACK;
 }
 
-function overlapsBus(bus: Bus, buses: readonly Bus[]): boolean {
-  for (const other of buses) {
-    if (other === bus || !sameRow(other.y, bus.y)) {
-      continue;
-    }
+function overlapsBus(bus: Bus, buses: ReadonlyMap<number, Bus[]>): boolean {
+  for (const row of nearRows(buses, bus.y)) {
+    for (const other of row) {
+      if (other === bus || !sameRow(other.y, bus.y)) {
+        continue;
+      }
 
-    if (covers(bus.left, bus.right, other.left, other.right)) {
-      return true;
+      if (
+        covers(
+          bus.left,
+          bus.right,
+          other.left,
+          other.right,
+        )
+      ) {
+        return true;
+      }
     }
   }
 
@@ -463,15 +542,21 @@ function overlapsBus(bus: Bus, buses: readonly Bus[]): boolean {
 
 function shouldLift(
   bus: Bus,
-  buses: readonly Bus[],
+  buses: ReadonlyMap<number, Bus[]>,
   edges: readonly RowEnd[],
-  centers: readonly { x: number; y: number }[],
+  centers: ReadonlyMap<number, { x: number; y: number }[]>,
 ): boolean {
   if (bus.indexes.length >= 2) {
     return true;
   }
 
-  if (crossesCenter(bus, edges, centers)) {
+  if (
+    crossesCenter(
+      bus,
+      edges,
+      centers,
+    )
+  ) {
     return true;
   }
 
@@ -490,21 +575,34 @@ function byWidth(left: Bus, right: Bus): number {
 
 function laneOf(buses: readonly Bus[]): number[] {
   const order = buses.map((bus, index) => ({ bus, index }));
+
   order.sort((left, right) => byWidth(left.bus, right.bus));
-  const lanes: Bus[][] = [];
+  const lanes: Map<number, Bus[]>[] = [];
+
   const assigned = buses.map(() => 0);
 
   for (const item of order) {
     let lane = 0;
 
     while (lane < lanes.length) {
-      const bucket = lanes[lane] ?? [];
-      const busy = bucket.some((other) => {
-        return (
-          sameRow(other.y, item.bus.y) &&
-          meets(item.bus.left, item.bus.right, other.left, other.right)
-        );
-      });
+      const rows = lanes[lane];
+      let busy = false;
+
+      for (const bucket of nearRows(rows, item.bus.y)) {
+        busy = bucket.some((other) => {
+          return (
+            sameRow(other.y, item.bus.y) &&
+            meets(
+              item.bus.left,
+              item.bus.right,
+              other.left,
+              other.right,
+            )
+          );
+        });
+
+        if (busy) break;
+      }
 
       if (!busy) {
         break;
@@ -513,9 +611,12 @@ function laneOf(buses: readonly Bus[]): number[] {
       lane += 1;
     }
 
-    const bucket = lanes[lane] ?? [];
+    const rows = lanes[lane] ?? new Map<number, Bus[]>();
+    const key = Math.floor(item.bus.y / ROW_SLACK);
+    const bucket = rows.get(key) ?? [];
     bucket.push(item.bus);
-    lanes[lane] = bucket;
+    rows.set(key, bucket);
+    lanes[lane] = rows;
     assigned[item.index] = lane;
   }
 
@@ -553,22 +654,34 @@ function nudge(part: LinePart, atStart: boolean, extra: number): LinePart {
   };
 }
 
-function elbow(edge: RowEnd, lane: number, drop: number, gap: number): LinePart[] {
+export function routeRow(
+  edge: RowEnd,
+  lane: number,
+  drop: number,
+  gap: number,
+): LinePart[] {
   const x1 = edge.fromX;
   const x2 = edge.toX;
   const fromBottom = edge.fromY - edge.fromHalf;
   const toBottom = edge.toY - edge.toHalf;
   const laneY = Math.min(fromBottom, toBottom) - drop - lane * gap;
+
   const rise = nudge(
     { x1, y1: fromBottom, x2: x1, y2: laneY, arrow: false },
     false,
     JOINT,
   );
+
   const run = nudge(
-    nudge({ x1, y1: laneY, x2, y2: laneY, arrow: false }, true, JOINT),
+    nudge(
+      { x1, y1: laneY, x2, y2: laneY, arrow: false },
+      true,
+      JOINT,
+    ),
     false,
     JOINT,
   );
+
   const dropPart = nudge(
     { x1: x2, y1: laneY, x2, y2: toBottom, arrow: true },
     true,
@@ -584,7 +697,23 @@ export function routeRows(
   drop: number,
   gap: number,
 ): (LinePart[] | null)[] {
-  const routed: (LinePart[] | null)[] = [];
+  return rowLanes(edges, centers).map((lane, index) =>
+    lane === null
+      ? null
+      : routeRow(
+          edges[index],
+          lane,
+          drop,
+          gap,
+        ),
+  );
+}
+
+export function rowLanes(
+  edges: readonly RowEnd[],
+  centers: readonly { x: number; y: number }[],
+): (number | null)[] {
+  const routed: (number | null)[] = [];
 
   for (let index = 0; index < edges.length; index += 1) {
     routed.push(null);
@@ -620,7 +749,22 @@ export function routeRows(
   }
 
   const buses = busesOf(spans);
-  const lifted = buses.filter((bus) => shouldLift(bus, buses, edges, centers));
+
+  if (buses.length === 0) return routed;
+
+  const busRows = rowsOf(buses);
+  const centerRows = rowsOf(centers);
+
+  for (const row of centerRows.values()) row.sort((a, b) => a.x - b.x);
+
+  const lifted = buses.filter((bus) =>
+    shouldLift(
+      bus,
+      busRows,
+      edges,
+      centerRows,
+    ),
+  );
 
   if (lifted.length === 0) {
     return routed;
@@ -643,7 +787,7 @@ export function routeRows(
         continue;
       }
 
-      routed[index] = elbow(edge, lane, drop, gap);
+      routed[index] = lane;
     }
   }
 
@@ -802,6 +946,7 @@ function placeFlow(
     }
 
     const depths = [...layers.keys()].sort((left, right) => left - right);
+
     let width = 0;
 
     for (const depth of depths) {
@@ -992,7 +1137,13 @@ function packByFolder(
 
     for (const file of [...files.keys()].sort(byName)) {
       const members = files.get(file) ?? [];
-      const local = placeFlow(members, fileLinks(members, adjacent), INNER_GAP);
+
+      const local = placeFlow(
+        members,
+        fileLinks(members, adjacent),
+        INNER_GAP,
+      );
+
       const box = boundsOf(local);
 
       if (box === null) {
@@ -1003,7 +1154,14 @@ function packByFolder(
       const height = box.maxY - box.minY + FILE_PAD * 2;
       const dx = cursor + FILE_PAD - box.minX;
       const dy = -((box.minY + box.maxY) / 2);
-      points.push(...movePoints(local, dx, dy));
+
+      points.push(
+        ...movePoints(
+          local,
+          dx,
+          dy,
+        ),
+      );
 
       if (members.length >= 2) {
         frames.push({
@@ -1032,6 +1190,7 @@ function packByFolder(
     }
 
     const contentRight = cursor - FILE_GAP;
+
     frames.push({
       kind: "folder",
       label: folderLabel(repo, folder),
@@ -1040,6 +1199,7 @@ function packByFolder(
       w: contentRight - originX + FOLDER_PAD * 2,
       h: maxHalf * 2 + FOLDER_PAD * 2,
     });
+
     originX = contentRight + FOLDER_PAD * 2 + FOLDER_GAP;
   }
 
@@ -1059,7 +1219,14 @@ function joinLoose(packed: LaidOut, loose: readonly LayoutPoint[]): LaidOut {
   const dy = -((looseBox.minY + looseBox.maxY) / 2);
 
   return {
-    points: [...packed.points, ...movePoints(loose, dx, dy)],
+    points: [
+      ...packed.points,
+      ...movePoints(
+        loose,
+        dx,
+        dy,
+      ),
+    ],
     frames: packed.frames,
   };
 }
@@ -1075,20 +1242,36 @@ export function layoutGraph(
   for (const node of unique) {
     if (node.file) {
       grouped.push(node);
-    } else {
+    }
+
+    else {
       loose.push(node);
     }
   }
 
   if (grouped.length === 0) {
     return {
-      points: center(placeFlow(unique, linksOf(unique, edges), GROUP_GAP)),
+      points: center(
+        placeFlow(
+          unique,
+          linksOf(unique, edges),
+          GROUP_GAP,
+        ),
+      ),
       frames: [],
     };
   }
 
   const packed = packByFolder(grouped, edges);
-  const joined = joinLoose(packed, placeFlow(loose, linksOf(loose, edges), GROUP_GAP));
+
+  const joined = joinLoose(
+    packed,
+    placeFlow(
+      loose,
+      linksOf(loose, edges),
+      GROUP_GAP,
+    ),
+  );
 
   return recenter(joined.points, joined.frames);
 }
@@ -1113,6 +1296,7 @@ function childFolder(parent: Folder, name: string): Folder {
     children: [],
     byName: new Map(),
   };
+
   parent.children.push(created);
   parent.byName.set(name, created);
 
@@ -1139,7 +1323,12 @@ function freshExtent(nextY: number): FolderExtent {
   };
 }
 
-function coverPoint(extent: FolderExtent, x: number, y: number, span: number): void {
+function coverPoint(
+  extent: FolderExtent,
+  x: number,
+  y: number,
+  span: number,
+): void {
   const half = span / 2;
   extent.minX = Math.min(extent.minX, x - half);
   extent.maxX = Math.max(extent.maxX, x + half);
@@ -1173,6 +1362,7 @@ function folderTitle(name: string): string {
 function treeParts(id: string): string[] {
   const repo = repoOf(id);
   const rest = repo === "" ? id : id.slice(repo.length + 1);
+
   const fileParts = rest.split("/").filter((part) => part.length > 0);
 
   if (repo !== "") {
@@ -1213,13 +1403,21 @@ export function layoutFolders(nodes: readonly CanvasNode[]): LaidOut {
     if (folder.leafId !== null) {
       const x = depth * TREE_DEPTH_X;
       const pointY = -extent.nextY;
+
       placed.push({
         id: folder.leafId,
         x,
         y: pointY,
         span: NODE_SPAN,
       });
-      coverPoint(extent, x, pointY, NODE_SPAN);
+
+      coverPoint(
+        extent,
+        x,
+        pointY,
+        NODE_SPAN,
+      );
+
       extent.leaves += 1;
       extent.nextY += TREE_LEAF_STEP;
     }
@@ -1229,7 +1427,12 @@ export function layoutFolders(nodes: readonly CanvasNode[]): LaidOut {
     );
 
     for (const child of children) {
-      const nested = walk(child, depth + 1, extent.nextY);
+      const nested = walk(
+        child,
+        depth + 1,
+        extent.nextY,
+      );
+
       absorbExtent(extent, nested);
       extent.nextY = nested.nextY + TREE_SIBLING_GAP;
     }
@@ -1248,7 +1451,11 @@ export function layoutFolders(nodes: readonly CanvasNode[]): LaidOut {
     return extent;
   }
 
-  walk(root, 0, 0);
+  walk(
+    root,
+    0,
+    0,
+  );
 
   return recenter(placed, frames);
 }

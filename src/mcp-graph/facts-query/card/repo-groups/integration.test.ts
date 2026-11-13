@@ -65,24 +65,27 @@ for (const extension of ["js", "ts"] as const) {
 
           const host = `src/host.${extension}`;
 
-          assert.deepEqual(sourceRanges(callers, host), [
-            `source ${host}:1-1`,
-            `source ${host}:2-2`,
-            `source ${host}:3-7`,
-          ]);
+          assert.deepEqual(
+            sourceRanges(
+              callers,
+              host,
+              count > 1 ? " " : "",
+            ),
+            Array.from({ length: count }, () => [`source ${host}:1-7`]).flat(),
+          );
 
           assert.equal(
             (
               callers.match(
-                new RegExp(`^\\s*source src/host\\.${extension}$`, "gm"),
+                new RegExp(`^\\s*\\[SOURCE\\] src/host\\.${extension}$`, "gm"),
               ) ?? []
             ).length,
             count,
             callers,
           );
 
-          assert.match(callers, /^test  1 call$/m);
-          assert.match(callers, /src\/host\.[jt]s  2 call/);
+          assert.match(callers, /^\s*test 1 call$/m);
+          assert.match(callers, /src\/host\.[jt]s 2 call/);
 
           for (const [card, declaration] of [
             [
@@ -108,7 +111,7 @@ for (const extension of ["js", "ts"] as const) {
           }
 
           for (const repo of names.slice(1)) {
-            assert.match(callers, new RegExp(`^${repo}$`, "m"));
+            assert.match(callers, new RegExp(`^repo ${repo}$`, "m"));
           }
 
           for (const card of scopedCases(extension)) {
@@ -136,7 +139,7 @@ for (const extension of ["js", "ts"] as const) {
             for (const repo of card.tool === "map" ? [] : names.slice(1)) {
               assert.doesNotMatch(
                 text,
-                new RegExp(`^${repo}$|\\brepo ${repo}\\b`, "m"),
+                new RegExp(`^repo ${repo}$|\\brepo ${repo}\\b`, "m"),
               );
             }
           }
@@ -169,7 +172,7 @@ for (const extension of ["js", "ts"] as const) {
           assertUniqueRepositories(cycles, names);
 
           for (const repo of count > 1 ? names : []) {
-            assert.match(cycles, new RegExp(`^${repo}$`, "m"));
+            assert.match(cycles, new RegExp(`^repo ${repo}$`, "m"));
           }
         },
       ));

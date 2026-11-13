@@ -104,7 +104,7 @@ it(
       const selection = (parsed.args.queries as Record<string, unknown>[])[0]!;
       const expected = cli(selection);
       assert.match(expected, /source parser@1/);
-      assert.match(expected, /callers 0 · 0 files/);
+      assert.match(expected, /callers=0 files=0/);
       assert.match(expected, /possible callers 1/);
 
       const client = new Client({ name: "candidate-targets", version: "1" });

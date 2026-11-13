@@ -43,7 +43,7 @@ export function run() { consume({ handler }); }
           },
         );
 
-        assert.match(first, /total 4.*shown 1.*remaining 3/);
+        assert.match(first, /selection\b 0\+1\/4 partial/m);
         const page = first.match(/^page (.+)$/m);
         assert.ok(page, first);
         const token = page[1];
@@ -57,7 +57,7 @@ export function run() { consume({ handler }); }
           next.args,
         );
 
-        assert.match(rest, /total 4.*start 1.*shown 3.*complete/);
+        assert.doesNotMatch(rest, /^selection\b/m);
         const text = first + "\n" + rest;
 
         assert.ok(

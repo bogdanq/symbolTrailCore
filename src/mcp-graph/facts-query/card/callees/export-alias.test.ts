@@ -1,3 +1,4 @@
+import { sourceRows } from "../../../source-assertion-fixture.ts";
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { buildFactsMap } from "../../../../code-index/fact-graph/index.ts";
@@ -81,8 +82,8 @@ for (const extension of ["js", "ts"]) {
             args,
           );
 
-          assert.match(direct, /callers 1 · testCall 0/);
-          assert.match(direct, /calls 2/);
+          assert.match(direct, /callers=1 testCall=0/);
+          assert.match(direct, /calls=2/);
 
           assert.equal(aliased, direct);
 
@@ -94,7 +95,7 @@ for (const extension of ["js", "ts"]) {
             args,
           );
 
-          assert.match(first, /total 2.*start 0.*shown 1.*remaining 1/);
+          assert.match(first, /selection\b 0\+1\/2 partial/m);
 
           const tail = first
             .split("\n")
@@ -113,10 +114,14 @@ for (const extension of ["js", "ts"]) {
             continuation.args,
           );
 
-          assert.match(rest, /callers 1 · testCall 0/);
-          assert.match(rest, /total 2.*start 1.*shown 1.*remaining 0/);
+          assert.match(rest, /callers=1 testCall=0/);
+          assert.doesNotMatch(rest, /^selection\b/m);
           assert.match(rest, /call second\s+\(after\)/);
-          assert.doesNotMatch(rest, /source host\.[jt]s:9-12/);
+
+          assert.doesNotMatch(
+            sourceRows(rest).join("\n"),
+            /^9  function host/m,
+          );
         }
       }
 

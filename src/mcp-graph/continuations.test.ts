@@ -92,8 +92,8 @@ it("continues callers without repeating sites, independently of model cache", as
 
   assert.deepEqual(consumers(first), ["b0.js", "b1.js"]);
   assert.deepEqual(consumers(rest), ["b2.js", "b3.js", "b4.js"]);
-  assert.match(first, /selection .*total 5.*shown 2.*remaining 3/);
-  assert.match(rest, /selection .*total 5.*shown 3.*remaining 0.*complete/);
+  assert.match(first, /selection\b 0\+2\/5 partial/m);
+  assert.doesNotMatch(rest, /^selection\b/m);
   assert.doesNotMatch(rest, /^page /m);
 
   assert.equal(
@@ -136,7 +136,7 @@ it("handles empty, exact, last and exhausted pages and rejects obsolete cursors"
     );
 
     assert.equal(consumers(text).length, count);
-    assert.match(text, /remaining 0.*complete/);
+    assert.doesNotMatch(text, /^selection\b/m);
     assert.doesNotMatch(text, /^page /m);
   }
 
@@ -179,7 +179,7 @@ it("handles empty, exact, last and exhausted pages and rejects obsolete cursors"
     altered(3),
   );
 
-  assert.match(exhausted, /start 3.*shown 0.*remaining 0.*complete/);
+  assert.doesNotMatch(exhausted, /^selection\b/m);
   assert.doesNotMatch(exhausted, /^page /m);
 
   assert.match(
@@ -356,8 +356,13 @@ it("continues only the selected map section with its original query", async () =
   );
 
   assert.match(first, /neighbors/);
-  assert.match(rest, /\ntwo\n/);
-  assert.doesNotMatch(rest, /\none\n|neighbors|inside|hotspot|open callers/);
+  assert.match(rest, /\nrepo two\n/);
+
+  assert.doesNotMatch(
+    rest,
+    /\nrepo one\n|neighbors|inside|hotspot|open callers/,
+  );
+
   assert.doesNotMatch(rest, /^page /m);
 });
 
@@ -463,8 +468,8 @@ it("preserves a legacy file subset when the response budget creates its continua
 
     const complete = deliveryPart(first.replace(/^\[1\]\n/, "")) + rest;
 
-    assert.match(complete, /selection "b.js".*total 2000/);
-    assert.match(complete, /remaining 0.*complete/);
+    assert.doesNotMatch(complete, /^selection "b.js"/m);
+    assert.doesNotMatch(complete, /^selection\b/m);
 
     const locations = (text: string) =>
       text.split("\n").flatMap((line) => {
@@ -550,7 +555,7 @@ it("bounds large replies and makes progress until every consumer is returned onc
 
     assert.equal(places.length, 120);
     assert.equal(new Set(places).size, 120);
-    assert.equal((complete.match(/^source b\d+\.js:1-3$/gm) ?? []).length, 120);
+    assert.equal((complete.match(/^\[SOURCE\] b\d+\.js$/gm) ?? []).length, 120);
     assert.equal((complete.match(/x{1750}/g) ?? []).length, 120);
     assert.ok(pages >= 3);
     assert.doesNotMatch(complete, /context limited|source-omitted/);

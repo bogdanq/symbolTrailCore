@@ -6,6 +6,7 @@ import { groupByKey, printFileGroups } from "./grouping.ts";
 import { collapseLeaves, leafLine } from "./site-list/leaves.ts";
 import { mergeSites } from "./site-list/merge.ts";
 import type { HoistKey, SitePrint, SitePrintSpec } from "./site-list/types.ts";
+import { markSnippets } from "../../../source-delivery/output.ts";
 
 export { joinByColumn, mergeSites } from "./site-list/merge.ts";
 export type { HoistKey, SitePrint, SitePrintSpec } from "./site-list/types.ts";
@@ -65,6 +66,8 @@ function printGrouped(
   const out: string[] = [];
 
   for (const group of groups) {
+    if (out.length) out.push("");
+
     if (!group.header) {
       for (const line of printGrouped(
         group.items,
@@ -89,7 +92,7 @@ function printGrouped(
       fileSites,
       next,
     )) {
-      out.push(`  ${line}`);
+      out.push(line ? ` ${line}` : "");
     }
   }
 
@@ -118,7 +121,10 @@ function printFiles(sites: SitePrint[], spec: SitePrintSpec): string[] {
   return printFileGroups(sites, {
     pad: spec.pad,
     fileLine: spec.fileLine,
-    one: spec.one,
+    one: spec.one
+      ? (site) =>
+          spec.one?.(site).map((line) => markSnippets(line, [site])) ?? []
+      : undefined,
     lines: (items) =>
       printHoisted(
         items,
@@ -130,7 +136,7 @@ function printFiles(sites: SitePrint[], spec: SitePrintSpec): string[] {
   });
 }
 
-/** Снимок один раз над файлами. `pad: 0` — тело снимка сдвигается на два пробела. */
+/** Снимок один раз над файлами. `pad: 0` — один уровень внутри снимка. */
 export function printSiteList(
   sites: SitePrint[],
   spec: SitePrintSpec,
@@ -146,10 +152,12 @@ export function printSiteList(
       continue;
     }
 
-    out.push(bucket.repo);
+    if (out.length) out.push("");
+
+    out.push(`repo ${bucket.repo}`);
 
     for (const line of body) {
-      out.push(spec.pad === 0 ? `  ${line}` : line);
+      out.push(spec.pad === 0 && line ? ` ${line}` : line);
     }
   }
 

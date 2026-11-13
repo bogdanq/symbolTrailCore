@@ -197,6 +197,7 @@ async function preparePublicationItem(
     item.factsMap = {};
     delete item.git;
     delete results.resolved.factsByRepo[item.name];
+    delete results.resolved.contextDeclarations?.[item.name];
     results.git.collected.delete(item.name);
   }
 

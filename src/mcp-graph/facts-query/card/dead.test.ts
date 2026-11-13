@@ -58,8 +58,8 @@ describe("dead", () => {
 
       const text = deadCard(src, { src: "." });
 
-      assert.ok(text.includes("dead .  1"), text);
-      assert.ok(text.includes("dead prod 1 · test 1"), text);
+      assert.ok(text.includes("dead . 1"), text);
+      assert.ok(text.includes("dead prod=1 test=1"), text);
       assert.ok(text.includes("bar"), text);
 
       assert.equal(
@@ -104,7 +104,7 @@ describe("dead", () => {
 
       const text = deadCard(src, { src: "a.js" });
 
-      assert.ok(text.includes("  a.js\n"), text);
+      assert.ok(text.includes(" a.js\n"), text);
       assert.ok(text.includes("decl"), text);
       assert.ok(text.includes("4 bar"), text);
       assert.ok(text.includes("6 baz"), text);
@@ -177,8 +177,8 @@ describe("dead", () => {
 
       assert.equal(nextCount(text, "dead"), 1);
       assert.ok(text.includes('next dead({ src: ".", more: "page:'), text);
-      assert.ok(text.includes("dead .  4"), text);
-      assert.ok(text.includes("dead prod 4 · test 0"), text);
+      assert.ok(text.includes("dead . 4"), text);
+      assert.ok(text.includes("dead prod=4 test=0"), text);
     });
 
     it("manual more all starts from the beginning without a second next", () => {

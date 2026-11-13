@@ -1,3 +1,4 @@
+import { sourceRanges } from "../../../source-assertion-fixture.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
@@ -89,7 +90,7 @@ it("review delivers raw diff and all 120 consumer bodies through bounded respons
       assert.match(text, new RegExp(`use${index}\\.js:2:10 call foo`));
 
       assert.equal(
-        (text.match(new RegExp(`^source use${index}\\.js:1-3$`, "gm")) ?? [])
+        (text.match(new RegExp(`^\\[SOURCE\\] use${index}\\.js$`, "gm")) ?? [])
           .length,
         1,
       );
@@ -228,9 +229,9 @@ it("review keeps the whole files scope and excludes its binding source", async (
       /^source (?:inside|a)\.js(?::|$)|inside\.js:2.*call foo/m,
     );
 
-    assert.match(text, /^source outside\.js\n  1\n    1  import /m);
-    assert.match(text, /^  2-4\n    2  function outside\(\)/m);
-    assert.equal((text.match(/^source outside\.js$/gm) ?? []).length, 1);
+    assert.match(text, /^\[SOURCE\] outside\.js\n1 import /m);
+    assert.match(text, /^2 function outside\(\)/m);
+    assert.equal((text.match(/^\[SOURCE\] outside\.js$/gm) ?? []).length, 1);
     assert.doesNotMatch(text, /^binding .*inside\.js:/m);
   });
 });
@@ -304,7 +305,11 @@ it("review delivers long bodies and refreshes source without changing links", as
 
     assert.match(text, /2:3\b/);
     assert.match(text, /3:3\b/);
-    assert.match(text, /^source outside\.js:1-4$/m);
+
+    assert.deepEqual(sourceRanges(text, "outside.js"), [
+      "source outside.js:1-4",
+    ]);
+
     assert.ok(text.includes("x".repeat(6000)));
     assert.ok(text.includes("y".repeat(6000)));
     assert.doesNotMatch(text, /truncated|^context omitted /m);
@@ -342,7 +347,7 @@ it("review delivers complete source independently within eight batch scopes", as
       },
     );
 
-    assert.equal((text.match(/^source outside\.js:/gm) ?? []).length, 4);
+    assert.equal((text.match(/^\[SOURCE\] outside\.js$/gm) ?? []).length, 4);
     const blocks = text.split(/^\[\d+\]\n/gm).slice(1);
     assert.equal(blocks.length, 8);
 
@@ -352,7 +357,7 @@ it("review delivers complete source independently within eight batch scopes", as
 
       if (index % 2) {
         assert.match(block, /outside\.js no-diff/);
-        assert.doesNotMatch(block, /^foo  a\.js:/m);
+        assert.doesNotMatch(block, /^foo a\.js:/m);
       }
 
       else {
@@ -360,7 +365,7 @@ it("review delivers complete source independently within eight batch scopes", as
         assert.match(block, /3:3\b/);
 
         assert.equal(
-          (block.match(/^source outside\.js:1-4$/gm) ?? []).length,
+          (block.match(/^\[SOURCE\] outside\.js$/gm) ?? []).length,
           1,
         );
       }
@@ -520,8 +525,10 @@ it("review delivers all code independently after a bounded initial batch", async
         assert.match(block, new RegExp(`use${index}\\.js:2:10 call foo`));
 
         assert.equal(
-          (block.match(new RegExp(`^source use${index}\\.js:1-3$`, "gm")) ?? [])
-            .length,
+          (
+            block.match(new RegExp(`^\\[SOURCE\\] use${index}\\.js$`, "gm")) ??
+            []
+          ).length,
           1,
         );
       }

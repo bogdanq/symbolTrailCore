@@ -103,7 +103,7 @@ it("keeps cross-repository type consumers separate from identical paths and symb
         ),
       );
 
-      assert.match(actual, /fanIn 1/);
+      assert.match(actual, /fanIn=1/);
       assert.match(actual, /app/);
       assert.match(actual, /use\.js/);
       assert.doesNotMatch(actual, /decoy/);
@@ -185,7 +185,7 @@ it("updates unresolved type lookup after resolution-only changes without rewriti
 
       const identities = db.prepare("SELECT id FROM fact ORDER BY id").all();
 
-      assert.match(before, /fanIn 1/);
+      assert.match(before, /fanIn=1/);
 
       maps.factsMap["b.js"]!.facts[1]!.origin = {
         file: "a.js",
@@ -219,7 +219,7 @@ it("updates unresolved type lookup after resolution-only changes without rewriti
           "callers",
           args,
         ),
-        /callers 0/,
+        /callers=0/,
       );
 
       const after = await runCardTool(
@@ -228,7 +228,7 @@ it("updates unresolved type lookup after resolution-only changes without rewriti
         { queries: [{ file: "a.js", symbol: "Other" }] },
       );
 
-      assert.match(after, /fanIn 1/);
+      assert.match(after, /fanIn=1/);
       assert.match(after, /use\.js/);
     }
 

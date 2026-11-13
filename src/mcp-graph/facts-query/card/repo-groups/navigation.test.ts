@@ -105,13 +105,13 @@ it("callees: shares repository headings between calls and definition addresses",
 
   assert.equal(
     repoHeaders(text, "one"),
-    0,
+    1,
     text,
   );
 
   assert.equal(
     (text.match(/\brepo one\b/g) ?? []).length,
-    2,
+    3,
     text,
   );
 
@@ -128,9 +128,9 @@ it("callees: shares repository headings between calls and definition addresses",
   );
 
   assert.doesNotMatch(text, /bar function b\.js:1 repo/);
-  assert.match(text, /^    via bar a\.js:2$/m);
-  assert.match(text, /^      via bar a\.js:3 repo one$/m);
-  assert.match(text, /calls 2/);
+  assert.match(text, /^   via bar a\.js:2$/m);
+  assert.match(text, /^   via bar a\.js:3 repo one$/m);
+  assert.match(text, /calls=2/);
 });
 
 it("empty limited pages retain group counts and continuations", async () => {
@@ -156,6 +156,6 @@ it("empty limited pages retain group counts and continuations", async () => {
 
   assert.match(map, /doors 0 of 1/);
   assert.match(map, /page map.*more: "page:/);
-  assert.match(shape, /target\(\)  2/);
+  assert.match(shape, /target\(\) 2/);
   assert.match(shape, /page shape/);
 });

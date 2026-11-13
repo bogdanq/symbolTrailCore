@@ -11,12 +11,13 @@ import { PayloadWindow } from "./payload-window.ts";
 import { createResultFold } from "./result-fold.ts";
 import { runWorkers } from "./worker-pool.ts";
 import { createResolveProfile, writeResolveProfile } from "./profile.ts";
+import type { SemanticReadContext } from "./protocol.ts";
 
 export type { SemanticResolveOptions } from "./scheduling.ts";
 
 export async function buildFactsMapsInParallel(
   snapshots: RootSnapshot[],
-  options?: BuildFactsMapsOptions,
+  options?: BuildFactsMapsOptions & { context?: SemanticReadContext },
   scheduling: SemanticResolveOptions = {},
 ): Promise<Record<string, FactsMap>> {
   const profile = createResolveProfile();
@@ -43,7 +44,11 @@ export async function buildFactsMapsInParallel(
     return prepared.catalog;
   }
 
-  const context = contextOf(snapshots, prepared.catalog);
+  const context = contextOf(
+    snapshots,
+    prepared.catalog,
+    options?.context,
+  );
 
   if (profile) profile.contextBuildMs = performance.now() - jobsPrepared;
 

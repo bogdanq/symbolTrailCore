@@ -33,7 +33,7 @@ export function marker(
 
   const crossRepo = buckets.length > (own ? 1 : 0);
 
-  const head = `${fact.name}  ${formatLoc(
+  const head = `${fact.name} ${formatLoc(
     file,
     fact.line,
     columnOf(src, { file, line: fact.line, name: fact.name, repo }),

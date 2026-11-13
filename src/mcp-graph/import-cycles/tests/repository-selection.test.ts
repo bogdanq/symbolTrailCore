@@ -70,7 +70,7 @@ it("rejects an unknown cycle repository without selecting another snapshot", asy
           { queries: [{ repo: "app", file }] },
         );
 
-        assert.match(text, /^cycles 1\n(?:app\n)?  a\.js:1 → a\.js$/);
+        assert.match(text, /^cycles 1\n(?:repo app\n)? a\.js:1 → a\.js$/);
         assert.doesNotMatch(text, /lib/);
       }
 

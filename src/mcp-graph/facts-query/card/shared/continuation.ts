@@ -237,6 +237,8 @@ export function selectionCoverage(
 ): string {
   const complete = pages.filter((page) => page.remaining === 0).length;
 
+  if (complete === pages.length) return "";
+
   const summary = `selection · ${complete === pages.length ? "complete" : "partial"} (${complete}/${pages.length} scopes complete)`;
 
   return summary;
@@ -326,7 +328,9 @@ export function cardSelectionSummary(
   const next = start + shown;
   const remaining = rows.length - next;
 
-  return `selection${key === undefined ? "" : ` ${JSON.stringify(key)}`} · total ${rows.length} · start ${start} · shown ${shown} · remaining ${remaining} · ${remaining ? "partial" : "complete"}${repoProgress(
+  if (!remaining) return "";
+
+  return `selection${key === undefined ? "" : ` ${JSON.stringify(key)}`} ${start}+${shown}/${rows.length} partial${repoProgress(
     rows,
     next,
     remaining,

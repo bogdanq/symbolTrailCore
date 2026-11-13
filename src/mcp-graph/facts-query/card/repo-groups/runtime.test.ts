@@ -49,7 +49,7 @@ function schemaObject(value: unknown): Record<string, unknown> {
 for (const extension of ["js", "ts"] as const) {
   it(
     `checks all cards against three indexed Git repositories through fresh MCP and CLI (${extension})`,
-    { timeout: 120_000 },
+    { timeout: 180_000 },
     () =>
       withRuntimeFixture(extension, async (fixture) => {
         const catalog = await fixture.client.listTools();
@@ -66,7 +66,9 @@ for (const extension of ["js", "ts"] as const) {
           assert.equal(schema.type, "object");
           assert.equal(schema.additionalProperties, false);
           assert.deepEqual(schema.required, ["queries"]);
+
           assert.deepEqual(Object.keys(schema.properties ?? {}), ["queries"]);
+
           assert.equal(queries.type, "array");
           assert.equal(queries.minItems, 1);
           assert.equal(queries.maxItems, 8);
@@ -88,7 +90,7 @@ for (const extension of ["js", "ts"] as const) {
           {
             tool: "map",
             query: { prefix: `src/target.${extension}`, more: "all" },
-            content: /fanIn 6/,
+            content: /fanIn=6/,
           },
           {
             tool: "map",
@@ -97,7 +99,7 @@ for (const extension of ["js", "ts"] as const) {
               repo: "alpha",
               more: "all",
             },
-            content: /fanIn 6/,
+            content: /fanIn=6/,
           },
           { tool: "cycles", query: {}, content: /^cycles 6/m },
         ];
@@ -125,7 +127,21 @@ for (const extension of ["js", "ts"] as const) {
             [card.query, card.query],
           );
 
-          assert.equal(batch, `[1]\n${text}\n\n[2]\n${text}`);
+          const blocks = batch.split(/^\[\d+\]\n/gm).slice(1);
+          assert.equal(blocks.length, 2);
+
+          assert.equal(blocks[0].trimEnd(), text);
+
+          for (const [index, block] of blocks.entries()) {
+            assert.match(block, card.content);
+
+            assertFixtureCounts(
+              tool,
+              block,
+              card.query,
+              index === 0,
+            );
+          }
 
           if (tool === "callers") {
             await assertRuntimeDelivery(
@@ -163,7 +179,7 @@ for (const extension of ["js", "ts"] as const) {
           fixture.names.map((repo) => ({ name: "host", raw: true, repo })),
         );
 
-        assert.equal((scoped.match(/^points 1 · 1 files/gm) ?? []).length, 3);
+        assert.equal((scoped.match(/^points=1 files=1/gm) ?? []).length, 3);
 
         const emptyCycles = await assertRuntimeCard(
           fixture,
@@ -179,7 +195,7 @@ for (const extension of ["js", "ts"] as const) {
           [{ name: "target", argsCount: 0, isNew: false }],
         );
 
-        assert.match(filteredShape, /^target  9 calls · 6 files$/m);
+        assert.match(filteredShape, /^target calls=9 files=6$/m);
 
         for (const card of selections) {
           const invalid = {

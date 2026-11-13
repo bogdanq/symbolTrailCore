@@ -84,7 +84,7 @@ it("shares exact callers and generic possible callers across signature cards in 
       for (const query of [candidate, exact]) {
         const text = callersCard(maps, query);
         assert.equal(callersCard(sql, query), text);
-        assert.match(text, /callers 2 · 1 files/);
+        assert.match(text, /callers=2 files=1/);
         assert.match(text, /possible callers 1/);
         assert.match(text, /possible entry\.ts:1/);
       }
@@ -100,7 +100,7 @@ it("selects one known library declaration across overload calls without requirin
       const query = { file: "overloads.ts", symbol: "parse" };
       const text = callersCard(maps, query);
       assert.equal(callersCard(sql, query), text);
-      assert.match(text, /callers 2 · 1 files/);
+      assert.match(text, /callers=2 files=1/);
       assert.doesNotMatch(text, /Несколько целей/);
     },
     { libraries: LIBRARIES, setup: stampTargets },
@@ -123,7 +123,7 @@ it("keeps a saved candidate when only its known declaration's signature changes"
       library.signature = "parse(value: number): void";
       const text = callersCard(maps, query);
       assert.doesNotMatch(text, /Candidate selection changed/);
-      assert.match(text, /callers 2 · 1 files/);
+      assert.match(text, /callers=2 files=1/);
     },
     {
       libraries: LIBRARIES.map((card) => ({ ...card })),

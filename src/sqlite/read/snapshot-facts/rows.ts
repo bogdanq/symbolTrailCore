@@ -46,9 +46,39 @@ function* readFactRows(
   repoName: string,
   skipFiles: readonly string[] | undefined,
   declarationsOnly: boolean,
+  files?: readonly string[],
 ): Generator<FactSqlRow> {
   const skip = [...new Set(skipFiles?.filter((id) => id.length > 0) ?? [])];
   const role = declarationsOnly ? " AND f.role = 'decl'" : "";
+
+  if (files) {
+    if (files.length === 0) return;
+
+    const exclusion =
+      skip.length > 0
+        ? " AND f.file NOT IN (SELECT value FROM json_each(?))"
+        : "";
+
+    yield* db
+      .prepare<string[], FactSqlRow>(
+        `
+      ${FACT_SELECT} WHERE f.repo = ?${role}
+        AND f.file_id IN (
+          SELECT id FROM fact_file
+          WHERE repo = ? AND file IN (SELECT value FROM json_each(?))
+        )${exclusion}
+      ORDER BY f.id
+    `,
+      )
+      .iterate(
+        repoName,
+        repoName,
+        JSON.stringify(files),
+        ...(skip.length > 0 ? [JSON.stringify(skip)] : []),
+      );
+
+    return;
+  }
 
   if (skip.length <= SKIP_SQL_LIMIT) {
     const marks = skip.map(() => "?").join(", ");
@@ -76,6 +106,7 @@ export function* readSnapshotFactBatches(
   repoName: string,
   skipFiles: readonly string[] | undefined,
   declarationsOnly: boolean,
+  files?: readonly string[],
 ): Generator<readonly FactSqlRow[]> {
   let batch: FactSqlRow[] = [];
 
@@ -84,6 +115,7 @@ export function* readSnapshotFactBatches(
     repoName,
     skipFiles,
     declarationsOnly,
+    files,
   )) {
     batch.push(row);
 

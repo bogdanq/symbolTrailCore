@@ -15,6 +15,8 @@ export type GitStageResult = {
 
 export type ResolveStageResult = {
   factsByRepo: Record<string, FactsMap>;
+  /** Только контекст неизменённых файлов; публикация не заменяет им сохранённые использования. */
+  contextDeclarations?: Record<string, FactsMap>;
   milliseconds: Map<string, number>;
   changedRoots: number;
   resolveFileCounts: Readonly<Record<string, number>>;

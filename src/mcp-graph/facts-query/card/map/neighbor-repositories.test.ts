@@ -190,17 +190,14 @@ it("map groups foreign neighbors by their repository without applying local path
       text,
     );
 
-    const foreign = text.slice(text.indexOf("\ntwo\n"));
+    const foreign = text.slice(text.indexOf("\nrepo two\n"));
 
     assert.match(foreign, /neighbors 2 of 2/);
     assert.match(foreign, /← shared\.js\s+1/);
     assert.match(foreign, /→ src\/area\s+1/);
     assert.doesNotMatch(text, /local\.js/);
 
-    assert.match(
-      text,
-      /selection "neighbors" · total 2 · start 0 · shown 2 · remaining 0 · complete/,
-    );
+    assert.doesNotMatch(text, /^selection "neighbors"/m);
   }
 });
 
@@ -239,11 +236,11 @@ it("map keeps inherited repository sections before foreign neighbors when there 
     { queries: [{ prefix: "src/area", repo: "one" }] },
   );
 
-  assert.match(text, /^map src\/area  repo one\n/);
+  assert.match(text, /^map src\/area repo one\n/);
 
   assert.equal(
     repoHeaders(text, "one"),
-    0,
+    1,
     text,
   );
 
@@ -255,6 +252,6 @@ it("map keeps inherited repository sections before foreign neighbors when there 
 
   assert.match(
     text,
-    /\nhotspot 1 of 1\n  src\/area\/a\.js\s+1 sha\n\ntwo\n  neighbors 1 of 1\n    → outside\s+1/,
+    /\n\nrepo one\n hotspot 1 of 1\n  src\/area\/a\.js\s+1 sha\n\nrepo two\n neighbors 1 of 1\n  → outside\s+1/,
   );
 });

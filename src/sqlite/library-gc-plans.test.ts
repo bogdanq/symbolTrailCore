@@ -74,6 +74,11 @@ it("очищает библиотеки инкремента без повтор
       plan.every((step) => !step.includes("CORRELATED")),
       plan.join("\n"),
     );
+
+    assert.ok(
+      plan.some((step) => step.includes("fact_lib")),
+      plan.join("\n"),
+    );
   }
 
   finally {

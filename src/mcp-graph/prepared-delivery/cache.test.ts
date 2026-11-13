@@ -1,3 +1,4 @@
+import { sourceRanges } from "../source-assertion-fixture.ts";
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { withFiles } from "../facts-query/card/fixture.ts";
@@ -25,7 +26,7 @@ it("builds one prepared card for a complete public delivery chain", () => {
     assert.ok(received.pages > 2);
     assert.equal(after.builds - before.builds, 1);
     assert.equal(after.hits - before.hits, received.pages - 1);
-    assert.match(received.text, /^source a\.js:1-3$/m);
+    assert.deepEqual(sourceRanges(received.text, "a.js"), ["source a.js:1-3"]);
     assert.ok(received.text.includes("x".repeat(PAYLOAD_CHARS)));
     assert.match(received.text, /BODY_END_A/);
     assert.doesNotMatch(received.text, /OUTSIDE_A/);

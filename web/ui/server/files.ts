@@ -52,42 +52,15 @@ const FILE_COLUMNS = `
   f.repo AS repo,
   f.id AS id,
   f.tag AS tag,
-  COALESCE(inc.n, 0) AS in_count,
-  COALESCE(outc.n, 0) AS out_count
-`;
-
-const FILE_OUT_JOIN = `
-LEFT JOIN (
-  SELECT repo, from_file, COUNT(*) AS n
-  FROM file_edge
-  GROUP BY repo, from_file
-) outc ON outc.repo = f.repo AND outc.from_file = f.id
-`;
-
-const FILE_IN_JOIN = `
-LEFT JOIN (
-  SELECT repo, to_file, SUM(n) AS n
-  FROM (
-    SELECT repo, to_file, COUNT(*) AS n
-    FROM file_edge
-    WHERE to_repo IS NULL
-    GROUP BY repo, to_file
-    UNION ALL
-    SELECT to_repo AS repo, to_file, COUNT(*) AS n
-    FROM file_edge
-    WHERE to_repo IS NOT NULL
-    GROUP BY to_repo, to_file
-  ) part
-  GROUP BY repo, to_file
-) inc ON inc.repo = f.repo AND inc.to_file = f.id
+  (SELECT COUNT(*) FROM file_edge e
+    WHERE e.repo = f.repo AND e.to_file = f.id AND e.to_repo IS NULL)
+    + (SELECT COUNT(*) FROM file_edge e
+      WHERE e.to_repo = f.repo AND e.to_file = f.id) AS in_count,
+  (SELECT COUNT(*) FROM file_edge e
+    WHERE e.repo = f.repo AND e.from_file = f.id) AS out_count
 `;
 
 const PROD_FILE = "(f.tag IS NULL OR f.tag <> 'test')";
-
-const COUNTED_COLUMNS = `
-  COALESCE(dead.prod_n, 0) AS prod_count,
-  COALESCE(dead.test_n, 0) AS test_count
-`;
 
 const ZERO_COLUMNS = `
   0 AS prod_count,
@@ -113,50 +86,6 @@ AND (
   OR f.id = ?
   OR substr(f.id, 1, length(?) + 1) = ? || '/'
 )
-`;
-
-const DEAD_JOIN = `
-LEFT JOIN (
-  SELECT
-    d.repo AS repo,
-    d.file AS file,
-    SUM(
-      CASE
-        WHEN (df.tag IS NULL OR df.tag <> 'test')
-          AND COALESCE(called.has_prod, 0) = 0
-        THEN 1
-        ELSE 0
-      END
-    ) AS prod_n,
-    SUM(
-      CASE
-        WHEN df.tag = 'test' AND called.symbol IS NULL
-        THEN 1
-        ELSE 0
-      END
-    ) AS test_n
-  FROM fact d
-  JOIN file df ON df.repo = d.repo AND df.id = d.file
-  LEFT JOIN (
-    SELECT
-      c.origin_symbol AS symbol,
-      MAX(
-        CASE
-          WHEN cf.tag IS NULL OR cf.tag <> 'test' THEN 1
-          ELSE 0
-        END
-      ) AS has_prod
-    FROM fact c
-    JOIN file cf ON cf.repo = c.repo AND cf.id = c.file
-    WHERE c.repo = ?
-      AND c.role = 'call'
-      AND IFNULL(c.origin_symbol, '') <> ''
-    GROUP BY c.origin_symbol
-  ) called ON called.symbol = d.symbol
-  WHERE d.repo = ?
-    AND d.role = 'decl'
-  GROUP BY d.repo, d.file
-) dead ON dead.repo = f.repo AND dead.file = f.id
 `;
 
 type FileSortKey = keyof typeof FILE_ORDER;
@@ -224,8 +153,6 @@ type FileFilter = {
 type FilterArgs = [string, string, string, string, string, string];
 
 type PageArgs = [...FilterArgs, number, number];
-
-type CountedArgs = [string, string, ...FilterArgs, number, number];
 
 export function readFiles(
   db: IndexDb,
@@ -502,33 +429,15 @@ function fileRows(
   const offset = pageOffset(query);
   const match = filterArgs(filter);
 
-  if (filter.repo === "") {
-    return db
-      .prepare<PageArgs, FileTableSqlRow>(
-        fileTableSql(
-          query,
-          filter.hideTest,
-          false,
-        ),
-      )
-      .all(
-        ...match,
-        query.pageSize,
-        offset,
-      );
-  }
-
   return db
-    .prepare<CountedArgs, FileTableSqlRow>(
+    .prepare<PageArgs, FileTableSqlRow>(
       fileTableSql(
         query,
         filter.hideTest,
-        true,
+        filter.repo !== "",
       ),
     )
     .all(
-      filter.repo,
-      filter.repo,
       ...match,
       query.pageSize,
       offset,
@@ -548,21 +457,57 @@ function fileTableSql(
   hideTest: boolean,
   counted: boolean,
 ): string {
-  const dead = counted ? DEAD_JOIN : "";
-  const counts = counted ? COUNTED_COLUMNS : ZERO_COLUMNS;
+  const counts = counted
+    ? `${deadCount(true)} AS prod_count, ${deadCount(false)} AS test_count`
+    : ZERO_COLUMNS;
+
+  const column = columnOf(query.sort);
+
+  const pageFirst = ![
+    "in_count",
+    "out_count",
+    "prod_count",
+    "test_count",
+  ].includes(column);
+
+  // Счётчики не влияют на порядок этих колонок: считаем только страницу.
+  const page = pageFirst
+    ? `WITH page_files AS MATERIALIZED (
+        SELECT f.repo, f.id, f.tag FROM file f
+        ${fileWhere(hideTest)}
+        ORDER BY ${orderBy(query)} LIMIT ? OFFSET ?
+      )`
+    : "";
 
   return `
+${page}
 SELECT
 ${FILE_COLUMNS},
 ${counts}
-FROM file f
-${FILE_OUT_JOIN}
-${FILE_IN_JOIN}
-${dead}
-${fileWhere(hideTest)}
+FROM ${pageFirst ? "page_files" : "file"} f
+${pageFirst ? "" : fileWhere(hideTest)}
 ORDER BY ${orderBy(query)}
-LIMIT ? OFFSET ?
+${pageFirst ? "" : "LIMIT ? OFFSET ?"}
 `;
+}
+
+function deadCount(prod: boolean): string {
+  const tag = prod ? PROD_FILE : "f.tag = 'test'";
+  const caller = prod ? "AND (source.tag IS NULL OR source.tag <> 'test')" : "";
+
+  return `CASE WHEN ${tag} THEN (
+    SELECT COUNT(*) FROM fact_file df
+    JOIN fact_data d ON d.repo = df.repo AND d.file_id = df.id
+    JOIN fact_string symbol ON symbol.id = d.symbol_id
+    WHERE df.repo = f.repo AND df.file = f.id AND d.role = 'decl'
+      AND NOT EXISTS (
+        SELECT 1 FROM fact_data c
+        JOIN fact_file cf ON cf.repo = c.repo AND cf.id = c.file_id
+        JOIN file source ON source.repo = cf.repo AND source.id = cf.file
+        WHERE c.origin_symbol_id = d.symbol_id AND symbol.value <> ''
+          AND c.repo = d.repo AND c.role = 'call' ${caller}
+      )
+  ) ELSE 0 END`;
 }
 
 function fileWhere(hideTest: boolean): string {

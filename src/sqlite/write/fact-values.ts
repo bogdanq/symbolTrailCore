@@ -1,10 +1,30 @@
 /** Именованные SQL-параметры факта и его обновляемой части. */
 import type { Fact } from "../../code-index/fact-graph";
-import type { Writers } from "./writers";
+import type { createFactDictionary } from "./fact-dictionary";
 import { validateTargetCandidates } from "./candidate-validation";
 
+export const RESOLUTION_COLUMNS = [
+  "origin_file_id",
+  "origin_symbol_id",
+  "origin_repo",
+  "likely",
+  "overrides_id",
+  "lib_id",
+  "origin_source",
+  "origin_target",
+  "binding_file_id",
+  "binding_symbol_id",
+  "binding_repo",
+  "candidates_reason",
+  "candidates_complete",
+] as const;
+
+export type ResolutionValues = ReturnType<typeof resolutionValues>;
+
+type ValueWriters = { dictionary: ReturnType<typeof createFactDictionary> };
+
 export function resolutionValues(
-  writers: Writers,
+  writers: ValueWriters,
   fact: Fact,
   libId: bigint | null,
 ) {
@@ -29,7 +49,11 @@ export function resolutionValues(
   };
 }
 
-export function factValues(writers: Writers, fact: Fact, libId: bigint | null) {
+export function factValues(
+  writers: ValueWriters,
+  fact: Fact,
+  libId: bigint | null,
+) {
   return {
     line: fact.line,
     role: fact.role,

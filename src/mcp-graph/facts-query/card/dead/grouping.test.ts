@@ -48,16 +48,16 @@ it("dead: catalog keeps identical declaration paths under distinct repository gr
     { queries: [{ src: "." }] },
   );
 
-  assert.match(text, /^dead \.  2$/m);
+  assert.match(text, /^dead \. 2$/m);
 
   assert.equal(
-    (text.match(/^left$/gm) ?? []).length,
+    (text.match(/^repo left$/gm) ?? []).length,
     1,
     text,
   );
 
   assert.equal(
-    (text.match(/^right$/gm) ?? []).length,
+    (text.match(/^repo right$/gm) ?? []).length,
     1,
     text,
   );
@@ -74,13 +74,13 @@ it("dead: catalog keeps identical declaration paths under distinct repository gr
     { queries: [{ src: "a.js", repo: "right" }] },
   );
 
-  assert.match(scoped, /^dead a\.js  1$/m);
+  assert.match(scoped, /^dead a\.js 1$/m);
 
   assert.equal(
-    (scoped.match(/^right$/gm) ?? []).length,
+    (scoped.match(/^repo right$/gm) ?? []).length,
     1,
     scoped,
   );
 
-  assert.doesNotMatch(scoped, /^left$/m);
+  assert.doesNotMatch(scoped, /^repo left$/m);
 });

@@ -70,16 +70,16 @@ it("map groups declaration files while preserving per-file order and metrics", a
 
   assert.match(
     text,
-    /doors 4 of 4\n  src\/area\/long-shared-declaration-file\.ts\n    10 alpha   fanIn 1\n    20 beta   fanIn 1\n    40 delta   fanIn 1\n  charlie   src\/area\/long-other-declaration-file\.ts:30   fanIn 1/,
+    /doors 4 of 4\n src\/area\/long-shared-declaration-file\.ts\n  10 alpha fanIn=1\n  20 beta fanIn=1\n  40 delta fanIn=1\n\n charlie src\/area\/long-other-declaration-file\.ts:30 fanIn=1/,
   );
 
   assert.match(
     text,
-    /inside 4 of 4\n  src\/area\/long-shared-declaration-file\.ts\n    10 alpha   fanIn 1\n    20 beta   fanIn 1/,
+    /inside 4 of 4\n src\/area\/long-shared-declaration-file\.ts\n  10 alpha fanIn=1\n  20 beta fanIn=1/,
   );
 
-  assert.match(text, /selection "doors" · total 4 · start 0 · shown 4/);
-  assert.match(text, /selection "inside" · total 4 · start 0 · shown 4/);
+  assert.doesNotMatch(text, /^selection "doors"/m);
+  assert.doesNotMatch(text, /^selection "inside"/m);
 });
 
 it("map keeps a declaration group local to its section page", async () => {
@@ -107,19 +107,16 @@ it("map keeps a declaration group local to its section page", async () => {
     call.args,
   );
 
-  assert.match(first, /alpha   src\/area\/long-shared-declaration-file\.ts:10/);
+  assert.match(first, /alpha src\/area\/long-shared-declaration-file\.ts:10/);
 
   assert.match(
     next,
-    /src\/area\/long-shared-declaration-file\.ts\n    20 beta   fanIn 1\n    40 delta   fanIn 1/,
+    /src\/area\/long-shared-declaration-file\.ts\n  20 beta fanIn=1\n  40 delta fanIn=1/,
   );
 
   assert.doesNotMatch(next, /alpha/);
 
-  assert.match(
-    next,
-    /selection "doors" · total 4 · start 1 · shown 3 · remaining 0 · complete/,
-  );
+  assert.doesNotMatch(next, /^selection "doors"/m);
 
   assert.doesNotMatch(next, /^page map\(/m);
 });
@@ -160,11 +157,11 @@ it("map consistently groups short file names in every repository", async () => {
       { queries: [{ prefix: file }] },
     );
 
-    const indent = file !== "a" ? "    " : "  ";
+    const indent = file !== "a" ? "  " : " ";
 
     assert.ok(
       text.includes(
-        `doors 2 of 2\n${indent}${file}\n${indent}  1 alpha   fanIn 1\n${indent}  2 beta   fanIn 1`,
+        `doors 2 of 2\n${indent}${file}\n${indent} 1 alpha fanIn=1\n${indent} 2 beta fanIn=1`,
       ),
       text,
     );

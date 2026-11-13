@@ -66,8 +66,8 @@ it("counts a call at the same path in another repository as external", async () 
     { queries: [{ repo: "lib", file: "a.js", symbol: "foo" }] },
   );
 
-  assert.match(text, /fanIn 1 · fanOut 0 · testCall 1 · fragilityCallers 1/);
-  assert.match(text, /callers 2 · 2 files/);
+  assert.match(text, /fanIn=1 fanOut=0 testCall=1 fragilityCallers=1/);
+  assert.match(text, /callers=2 files=2/);
 });
 
 it("keeps a read passed as an argument beside a call on the same line", async () => {
@@ -105,7 +105,7 @@ it("keeps a read passed as an argument beside a call on the same line", async ()
     { queries: [{ file: "a.js", symbol: "foo" }] },
   );
 
-  assert.match(text, /callers 2 · 1 files/);
+  assert.match(text, /callers=2 files=1/);
   assert.match(text, /b.js:2 call/);
   assert.match(text, /b.js:2 read/);
 });
@@ -135,7 +135,7 @@ it("reports missing legacy positions instead of guessing a same-line reexport", 
         { queries: [{ file: "a.js", symbol: "foo" }] },
       );
 
-      assert.match(text, /callers 0/);
+      assert.match(text, /callers=0/);
 
       assert.match(
         text,
@@ -170,7 +170,7 @@ it("opens an export with only an indexed import and keeps the transition in its 
     { queries: [{ file: "a.js", repo: "app" }] },
   );
 
-  assert.match(text, /fanIn 0 testCall 0/);
+  assert.match(text, /fanIn=0 testCall=0/);
   assert.match(text, /open callers.*symbol: "foo".*repo: "app"/);
 });
 
@@ -230,7 +230,7 @@ it("reports unseen test and role categories when an explicit page limit applies"
     /categories covered · prod call 2\/4 · prod type 0\/1 · test call 0\/1/,
   );
 
-  assert.match(text, /remaining 4.*partial/);
+  assert.match(text, /^selection 0\+2\/6 partial/m);
   assert.doesNotMatch(text, /^test /m);
 });
 
@@ -301,8 +301,8 @@ it("returns more than 80 compact sites, including non-call and test roles", asyn
     },
   );
 
-  assert.match(text, /callers 124 · 4 files/);
-  assert.match(text, /total 124.*shown 124.*remaining 0.*complete/);
+  assert.match(text, /callers=124 files=4/);
+  assert.doesNotMatch(text, /^selection\b/m);
   assert.match(text, /c\.ts:1 type/);
   assert.match(text, /b\.test\.js/);
   assert.doesNotMatch(text, /^page /m);
@@ -339,8 +339,8 @@ for (const role of ["ref", "type"] as const) {
       },
     );
 
-    assert.match(text, /1 decls/);
-    assert.match(text, /fanIn 0 testCall 0/);
+    assert.match(text, /decls=1/);
+    assert.match(text, /fanIn=0 testCall=0/);
 
     const open = text
       .split("\n")
@@ -356,7 +356,7 @@ for (const role of ["ref", "type"] as const) {
       parsed.args,
     );
 
-    assert.match(consumers, /callers 1 · 1 files/);
+    assert.match(consumers, /callers=1 files=1/);
     assert.match(consumers, /b\.js:2/);
   });
 }

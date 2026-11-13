@@ -39,7 +39,7 @@ it("delivers every large-set candidate through prepared delivery without inflati
         full,
       );
 
-      assert.match(full, /^calls 2$/m);
+      assert.match(full, /^calls=2$/m);
       assert.match(full, /candidates 60 · intersection · complete/);
       assert.match(full, /OWNER_59/);
 
@@ -116,9 +116,9 @@ it("keeps selected library candidate, scope and possible count on an address con
         first,
       );
 
-      assert.match(first, /callers 3 · 1 files/);
+      assert.match(first, /callers=3 files=1/);
       assert.match(first, /possible callers 1/);
-      assert.match(first, /total 3.*shown 1.*remaining 2/);
+      assert.match(first, /selection "candidate:[^"]+" 0\+1\/3 partial/m);
       const page = first.match(/^page (.+)$/m);
       assert.ok(page, first);
       const next = parseMcpCall(page[1]!);
@@ -140,9 +140,9 @@ it("keeps selected library candidate, scope and possible count on an address con
       );
 
       assert.match(tail, /source parser@1/);
-      assert.match(tail, /callers 3 · 1 files/);
+      assert.match(tail, /callers=3 files=1/);
       assert.match(tail, /possible callers 1/);
-      assert.match(tail, /start 1.*remaining 0.*complete/);
+      assert.doesNotMatch(tail, /^selection\b/m);
       assert.doesNotMatch(tail, /possible entry\.ts/);
       assert.match(tail, /relation remains possible/);
     },

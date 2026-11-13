@@ -31,6 +31,7 @@ export function readFacts(
   repoName: string,
   skipFiles?: readonly string[],
   declarationsOnly = false,
+  files?: readonly string[],
 ): { factsMap: FactsMap; libs: LibCard[] } {
   const factsMap: FactsMap = {};
   const libs: LibCard[] = [];
@@ -48,6 +49,7 @@ export function readFacts(
     repoName,
     skipFiles,
     declarationsOnly,
+    files,
   )) {
     const decode = createFactDecoder(
       db,

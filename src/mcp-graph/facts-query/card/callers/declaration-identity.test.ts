@@ -90,8 +90,8 @@ for (const extension of ["js", "ts"]) {
             parsed.args,
           );
 
-          assert.match(text, /local.*fanIn 1 testCall 0/);
-          assert.match(consumers, /fanIn 1 · fanOut 0 · testCall 0/);
+          assert.match(text, /local.*fanIn=1 testCall=0/);
+          assert.match(consumers, /fanIn=1 fanOut=0 testCall=0/);
           assert.match(consumers, new RegExp(`use\\.${extension}`));
         }
       },
@@ -131,7 +131,7 @@ for (const extension of ["js", "ts"]) {
           );
 
           assert.equal(
-            text.match(/fanIn 1 testCall 0/g)?.length,
+            text.match(/fanIn=1 testCall=0/g)?.length,
             1,
             text,
           );
@@ -152,9 +152,9 @@ for (const extension of ["js", "ts"]) {
             parsed.args,
           );
 
-          assert.match(consumers, /callers 2 · 1 files/);
+          assert.match(consumers, /callers=2 files=1/);
           assert.match(consumers, new RegExp(`use\\.${extension}`));
-          assert.doesNotMatch(consumers, /source a\.[jt]s/);
+          assert.doesNotMatch(consumers, /\[SOURCE\] a\.[jt]s/);
         }
       },
     ));
@@ -179,7 +179,7 @@ for (const extension of ["js", "ts"]) {
             { queries: [{ file: `a.${extension}` }] },
           );
 
-          assert.match(text, /fanIn 1 testCall 0/);
+          assert.match(text, /fanIn=1 testCall=0/);
           assert.match(text, /open callers.*symbol: "foo"/);
         }
       },

@@ -40,7 +40,7 @@ describe("mcp console call", () => {
       call.args,
     );
 
-    assert.ok(text.includes("foo  a.js:1"), text);
+    assert.ok(text.includes("foo a.js:1"), text);
     assert.ok(text.includes("b.js"), text);
     assert.ok(!text.includes("c.js"), text);
   });

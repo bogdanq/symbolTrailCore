@@ -3,12 +3,20 @@ import * as fs from "fs";
 import { createHash } from "node:crypto";
 import { emptyDraft, parseModule, type ModuleParse } from "../../lang/index.ts";
 import { capturedSource } from "../input/captured-sources.ts";
+import {
+  sourceReferences,
+  type SourceReferences,
+} from "../../ts-runtime/source-references.ts";
 
 export type ParseSource = { bytes: Uint8Array; hash: string };
 
 export type ParseInput = { id: string; absPath: string };
 
-export type ParsedFile = ModuleParse & { id: string; contentHash?: string };
+export type ParsedFile = ModuleParse & {
+  id: string;
+  contentHash?: string;
+  references?: SourceReferences;
+};
 
 export function emptyParsed(id: string): ParsedFile {
   return { id, imports: [], facts: [], draft: emptyDraft() };
@@ -28,11 +36,14 @@ export function parseFileSync(
         )
       : fs.readFileSync(absPath);
 
+    const code = bytes.toString("utf-8");
+
     return {
       id: fileId,
       contentHash:
         source?.hash ?? createHash("sha256").update(bytes).digest("hex"),
-      ...parseModule(bytes.toString("utf-8"), fileId),
+      ...parseModule(code, fileId),
+      references: sourceReferences(absPath, code),
     };
   }
 

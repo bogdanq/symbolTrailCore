@@ -119,7 +119,7 @@ function assertLibrarySources(
     assert.doesNotMatch(text, /undefined|node_modules/);
   }
 
-  assert.match(callees, /definitions 1/);
+  assert.match(callees, /definitions=1/);
   assert.match(callees, /local function host\.ts:7/);
   assert.doesNotMatch(callees, /work function|work .*\.d\.ts/);
   assert.match(read, /source first · value · export const value: number/);

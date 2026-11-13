@@ -29,7 +29,7 @@ function ambiguousFile(input: string, hits: FileHit[]): string {
 
   return [
     `invalid-input: files: ${input}: multiple indexed files; specify repo or an absolute path`,
-    ...candidates.map((candidate) => `  ${candidate}`),
+    ...candidates.map((candidate) => ` ${candidate}`),
   ].join("\n");
 }
 

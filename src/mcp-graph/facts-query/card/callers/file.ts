@@ -67,7 +67,7 @@ function declarationLines(
 
     const extra =
       d.symbol && model.fanIn.has(d.symbol)
-        ? ` fanIn ${model.fanIn.get(d.symbol) ?? 0} testCall ${model.testCall.get(d.symbol) ?? 0}`
+        ? ` fanIn=${model.fanIn.get(d.symbol) ?? 0} testCall=${model.testCall.get(d.symbol) ?? 0}`
         : "";
 
     const loc = formatLine(
@@ -81,11 +81,11 @@ function declarationLines(
       declarationEnd(src, row),
     );
 
-    lines.push(`  ${loc} ${d.name} ${sig}${extra}`);
+    lines.push(` ${loc} ${d.name} ${sig}${extra}`);
 
     if (d.symbol && (model.consumers.get(d.symbol) ?? 0) > 0) {
       lines.push(
-        `    ${nextCallers(
+        `  ${nextCallers(
           model.fileId,
           (names.get(d.name) ?? 0) > 1 ? d.symbol : d.name,
           d.line,

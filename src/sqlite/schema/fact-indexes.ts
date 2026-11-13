@@ -1,5 +1,26 @@
 /** Имена сохраняются: планы чтения используют те же семейства адресных индексов. */
+export const FACT_LIBRARY_INDEX = {
+  name: "fact_lib",
+  sql: `CREATE INDEX fact_lib ON fact_data(repo, lib_id)
+    WHERE lib_id IS NOT NULL`,
+} as const;
+
+export const FACT_CONTEXT_INDEXES = [
+  {
+    name: "fact_decl_repo",
+    sql: `CREATE INDEX fact_decl_repo ON fact_data(repo, id)
+      WHERE role = 'decl'`,
+  },
+  {
+    name: "fact_write_repo",
+    sql: `CREATE INDEX fact_write_repo ON fact_data(repo, file_id)
+      WHERE role = 'ref' AND access = 'write'`,
+  },
+] as const;
+
 export const FACT_INDEXES = [
+  FACT_LIBRARY_INDEX,
+  ...FACT_CONTEXT_INDEXES,
   {
     name: "fact_origin",
     sql: `CREATE INDEX fact_origin ON fact_data(origin_symbol_id, origin_home)

@@ -48,7 +48,7 @@ describe("cycles", () => {
     );
 
     const text = cyclesCard(g, {});
-    assert.ok(text.includes("  a.js\n    1 → b.js\n    2 → c.js"), text);
+    assert.ok(text.includes(" a.js\n  1 → b.js\n\n  2 → c.js"), text);
     assert.ok(!text.includes("a.js:1"), text);
     assert.ok(!text.includes("a.js:2"), text);
     assert.ok(text.includes("b.js:1 → a.js"), text);
@@ -122,13 +122,13 @@ describe("cycles", () => {
     const text = cyclesCard(indexFromMaps([web, ui], meta), {});
 
     assert.ok(
-      text.includes("web\n  a.js\n    repo ui\n      1 → b.js\n      2 → c.js"),
+      text.includes("repo web\n a.js\n  repo ui\n   1 → b.js\n\n   2 → c.js"),
       text,
     );
 
     assert.equal(
       text.split("repo ui").length,
-      2,
+      3,
       text,
     );
   });
@@ -191,8 +191,8 @@ describe("cycles", () => {
     );
 
     const text = cyclesCard(indexFromMaps([ui, web], { root: "/proj" }), {});
-    assert.ok(text.includes("ui\n  b.js:1 → a.js repo web"), text);
-    assert.ok(text.includes("web\n  a.js:1 → b.js repo ui"), text);
+    assert.ok(text.includes("ui\n b.js:1 → a.js repo web"), text);
+    assert.ok(text.includes("web\n a.js:1 → b.js repo ui"), text);
     assert.ok(!text.includes("repo ui →"), text);
     assert.ok(!text.includes("repo web →"), text);
   });
@@ -223,8 +223,8 @@ describe("cycles", () => {
 
     const text = cyclesCard(indexFromMaps([], meta), { scope: "repo" });
     assert.ok(text.includes("cycles repo 2"), text);
-    assert.ok(text.includes("  cpa-front → mobile"), text);
-    assert.ok(text.includes("  mobile → cpa-front"), text);
+    assert.ok(text.includes(" cpa-front → mobile"), text);
+    assert.ok(text.includes(" mobile → cpa-front"), text);
     assert.ok(!text.includes("nodejs"), text);
   });
 

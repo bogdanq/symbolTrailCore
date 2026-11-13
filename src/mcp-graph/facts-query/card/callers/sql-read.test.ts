@@ -66,8 +66,8 @@ it("reads hundreds of bindings in bounded batches with identical maps/SQL pages"
         );
 
         assert.equal(actual, expected);
-        assert.match(actual, /fanIn 260/);
-        assert.match(actual, /total 520.*shown 520.*remaining 0/);
+        assert.match(actual, /fanIn=260/);
+        assert.doesNotMatch(actual, /^selection\b/m);
         assert.doesNotMatch(actual, /^page /m);
       }
 
@@ -103,7 +103,7 @@ it("reads hundreds of bindings in bounded batches with identical maps/SQL pages"
       );
 
       assert.equal(actual, expected);
-      assert.match(actual, /selection .*start 80/);
+      assert.doesNotMatch(actual, /^selection\b/m);
 
       const plans = [...reads.plans.values()].flat();
 
@@ -205,7 +205,7 @@ it("invalidates cached models after resolution-only commits and preserves a conc
           "callers",
           args,
         ),
-        /callers 0/,
+        /callers=0/,
       );
 
       const otherArgs = { queries: [{ file: "a.js", symbol: "other" }] };
@@ -230,7 +230,7 @@ it("invalidates cached models after resolution-only commits and preserves a conc
       );
 
       assert.equal(actual, expected);
-      assert.match(actual, /fanIn 4/);
+      assert.match(actual, /fanIn=4/);
 
       delete updated.fileMap["b.js"];
       delete updated.factsMap["b.js"];
@@ -251,7 +251,7 @@ it("invalidates cached models after resolution-only commits and preserves a conc
           "callers",
           otherArgs,
         ),
-        /callers 0/,
+        /callers=0/,
       );
     }
 

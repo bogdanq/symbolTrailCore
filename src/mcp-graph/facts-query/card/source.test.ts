@@ -74,12 +74,9 @@ for (const extension of ["js", "ts"]) {
 
       assert.ok(callers.includes(`${a}:1:17-3`), callers);
 
-      assert.deepEqual(sourceRanges(callers, b), [
-        `source ${b}:1-1`,
-        `source ${b}:2-5`,
-      ]);
+      assert.deepEqual(sourceRanges(callers, b), [`source ${b}:1-5`]);
 
-      assert.equal(callers.split(`source ${b}\n`).length - 1, 1);
+      assert.equal(callers.split(`[SOURCE] ${b}\n`).length - 1, 1);
       assert.equal((callers.match(/return foo\(value\);/g) ?? []).length, 1);
 
       assert.deepEqual(
@@ -100,7 +97,7 @@ for (const extension of ["js", "ts"]) {
 
       assert.ok(callees.includes(`function bar(value${type} = 9)`), callees);
       assert.ok(callees.includes(`foo function ${a}:1-3`), callees);
-      assert.ok(callees.includes(`source ${a}:1-3`), callees);
+      assert.deepEqual(sourceRanges(callees, a), [`source ${a}:1-3`]);
       assert.equal(sourceLines(callees).length, 8);
       assert.equal((callees.match(/return foo\(value\);/g) ?? []).length, 1);
     });
@@ -131,9 +128,9 @@ it("delivers the complete source of a large consumer at its full indexed range",
     );
 
     assert.match(text, /large:1:17-304/);
-    assert.match(text, /^1  export function large\(value = 9\) \{$/m);
+    assert.match(text, /^1 export function large\(value = 9\) \{$/m);
     assert.match(text, /b\.js:303:10 call foo/);
-    assert.match(text, /^source b\.js:1-304$/m);
+    assert.deepEqual(sourceRanges(text, "b.js"), ["source b.js:1-304"]);
     assert.equal(sourceLines(text).length, 304);
 
     for (let index = 0; index < 300; index++) {
@@ -161,7 +158,7 @@ it("delivers an oversized short body and refuses missing or shifted source", () 
     );
 
     assert.match(text, /bar:1:10-4/);
-    assert.match(text, /^source b\.js:1-4$/m);
+    assert.deepEqual(sourceRanges(text, "b.js"), ["source b.js:1-4"]);
     assert.equal(sourceLines(text).length, 4);
     assert.equal((text.match(/x{2500}/g) ?? []).length, 1);
 
@@ -272,7 +269,9 @@ it("bounds batch delivery while preserving the full source of every independent 
     assert.equal(blocks.length, 8);
 
     for (const [index, block] of blocks.entries()) {
-      assert.match(block, new RegExp(`^source f${index}\\.js:1-3$`, "m"));
+      assert.deepEqual(sourceRanges(block, `f${index}.js`), [
+        `source f${index}.js:1-3`,
+      ]);
 
       assert.deepEqual(
         sourceLines(block),
@@ -289,7 +288,7 @@ it("bounds batch delivery while preserving the full source of every independent 
       { queries: [queries[7]] },
     );
 
-    assert.match(next, /^source f7\.js:1-3$/m);
+    assert.deepEqual(sourceRanges(next, "f7.js"), ["source f7.js:1-3"]);
     assert.doesNotMatch(next, /source-omitted|context limited|^page /m);
 
     const repeated = await runCardTool(
@@ -298,7 +297,7 @@ it("bounds batch delivery while preserving the full source of every independent 
       { queries: [...queries.slice(0, 7), queries[6]] },
     );
 
-    assert.equal((repeated.match(/^source f6\.js:1-3$/gm) ?? []).length, 2);
+    assert.equal((repeated.match(/^\[SOURCE\] f6\.js$/gm) ?? []).length, 2);
   });
 });
 
@@ -373,10 +372,10 @@ it("includes arrow functions, methods and classes at their declaration boundarie
       },
     );
 
-    assert.match(callers, /^source b\.js:2-4$/m);
-    assert.match(callers, /^source c\.js:1-3$/m);
-    assert.match(callers, /1  const arrow = \(value = '🙂'\) => \{/);
-    assert.match(selectedClass, /^source b\.js:1-5$/m);
+    assert.deepEqual(sourceRanges(callers, "b.js"), ["source b.js:2-4"]);
+    assert.deepEqual(sourceRanges(callers, "c.js"), ["source c.js:1-3"]);
+    assert.match(callers, /1 const arrow = \(value = '🙂'\) => \{/);
+    assert.deepEqual(sourceRanges(selectedClass, "b.js"), ["source b.js:1-5"]);
     assert.equal(sourceLines(selectedClass).length, 5);
   });
 });
@@ -416,8 +415,8 @@ it("keeps bodies from identical file ids separate across repositories", () =>
       const other = repo === "one" ? "two" : "one";
 
       assert.match(block, new RegExp(`^foo\\s+a\\.js:1:10-3 repo ${repo} `));
-      assert.match(block, /^source a\.js:1-3$/m);
-      assert.ok(block.includes(`2    return "${repo}";`), block);
+      assert.deepEqual(sourceRanges(block, "a.js"), ["source a.js:1-3"]);
+      assert.ok(block.includes(`2   return "${repo}";`), block);
       assert.ok(!block.includes(`return "${other}"`), block);
       assert.equal(sourceLines(block).length, 3);
     }
@@ -533,9 +532,9 @@ it("adds external consumer source to review without repeating reviewed files", (
     );
 
     assert.match(text, /^diff --git a\/a\.js b\/a\.js$/m);
-    assert.match(text, /^source b\.js:1-3$/m);
+    assert.deepEqual(sourceRanges(text, "b.js"), ["source b.js:1-3"]);
     assert.match(text, /bar:1:17-3/);
-    assert.doesNotMatch(text, /^source a\.js/m);
+    assert.doesNotMatch(text, /^\[SOURCE\] a\.js/m);
     assert.equal((text.match(/return foo\(\);/g) ?? []).length, 1);
   });
 });

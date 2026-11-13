@@ -10,15 +10,12 @@ export function assertUniqueRepositories(text: string, names: string[]): void {
     .filter(
       (line) =>
         !/^(?:page|open|restart) /.test(line) &&
-        !line.trimStart().startsWith("via "),
+        !line.trimStart().startsWith("via ") &&
+        line.startsWith("repo "),
     );
 
   for (const repo of names) {
-    const mentions = lines.filter(
-      (line) =>
-        line.trim() === repo ||
-        new RegExp(`\\brepo ${repo}(?:\\s|$)`).test(line),
-    );
+    const mentions = lines.filter((line) => line === `repo ${repo}`);
 
     assert.ok(
       mentions.length <= 1,

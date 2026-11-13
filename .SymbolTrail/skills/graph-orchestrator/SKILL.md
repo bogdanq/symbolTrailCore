@@ -25,7 +25,7 @@ Reuse directories, instruction paths and search results. Batch independent missi
 - Before any source read, subtract text already delivered by MCP, user input or filesystem tools from the needed repo/file ranges. Reuse supplied bodies and bindings; do not reread covered text for confirmation, citations, line numbers or presentation.
 - Count only delivered text: headers/pointers establish no source coverage, snippets cover their displayed text, and split lines remain incomplete. Invalidate affected coverage only after relevant source changes or loss of needed content from the available context.
 - Fetch only missing necessary ranges, bounded and numbered on the first read. Follow a supplied content continuation containing needed source or commands before retrieving that content elsewhere.
-- For exhaustive enumeration, finish content and address pages in every required scope, including grouped-hit and overview coverage. Selection `complete` does not excuse undelivered required content. For behavior questions, unrelated remaining content can be skipped once the answer is supported. Selection/delivery completeness does not establish full dependencies or runtime behavior.
+- For exhaustive enumeration, finish content and address pages in every required scope, including grouped-hit and overview coverage. A completed address selection, whose summary is omitted, does not excuse undelivered required content. For behavior questions, unrelated remaining content can be skipped once the answer is supported. Selection/delivery completeness does not establish full dependencies or runtime behavior.
 - Copy supplied queries-wrapped `page`/`open`/`restart` calls unchanged. Track unfinished scopes independently and keep publications separate.
 
 ## Select a tool

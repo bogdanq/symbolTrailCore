@@ -76,7 +76,7 @@ async function replayCase(
     assert.deepEqual(
       actual,
       updated,
-      `${label}, grouped-file-ranges-v2 raw transcript`,
+      `${label}, explicit format override raw transcript`,
     );
 
     return;

@@ -96,10 +96,9 @@ export function contextForWorker(
         snapshot.name,
         scoped
           ? Object.fromEntries(
-              Object.keys(snapshot.fileMap).map((id) => [
-                id,
-                context.declarations[snapshot.name]![id]!,
-              ]),
+              Object.entries(context.declarations[snapshot.name]!).filter(
+                ([id]) => snapshot.fileMap[id] !== undefined,
+              ),
             )
           : context.declarations[snapshot.name],
       ]),

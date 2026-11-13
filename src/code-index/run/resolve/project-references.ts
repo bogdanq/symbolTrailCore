@@ -1,15 +1,13 @@
 /** Директивы TS дополняют import-граф, не исключая ambient и global зависимости. */
-import path from "node:path";
 import ts from "typescript";
 import type { Node } from "../../file-graph/types.ts";
 import { parsedFilesOf } from "../parse/cache.ts";
+import {
+  sourceReferences,
+  type SourceReferences,
+} from "../../ts-runtime/source-references.ts";
 
-export type References = {
-  paths: string[];
-  types: string[];
-  imports: string[];
-  relativeImports: string[];
-};
+export type References = SourceReferences;
 
 const MAX_REFERENCE_ENTRIES = 10_000;
 const references = new Map<string, References>();
@@ -26,39 +24,19 @@ export function projectReferences(
   const relativeImports: string[] = [];
 
   for (const file of Object.values(fileMap)) {
-    const hash = parsed?.get(file.id)?.contentHash;
+    const syntax = parsed?.get(file.id);
+    const hash = syntax?.contentHash;
     const key = hash ? `${file.absPath}\0${hash}` : undefined;
-    let selected = key ? references.get(key) : undefined;
+
+    let selected =
+      syntax?.references ?? (key ? references.get(key) : undefined);
 
     if (!selected) {
       const source = system.readFile(file.absPath);
 
       if (source === undefined) continue;
 
-      const metadata = ts.preProcessFile(
-        source,
-        true,
-        true,
-      );
-
-      selected = {
-        paths: metadata.referencedFiles.map((reference) =>
-          path.resolve(path.dirname(file.absPath), reference.fileName),
-        ),
-        types: metadata.typeReferenceDirectives.map(
-          (reference) => reference.fileName,
-        ),
-        imports: metadata.importedFiles.map((reference) => reference.fileName),
-        relativeImports: metadata.importedFiles
-          .filter(
-            (reference) =>
-              reference.fileName.startsWith(".") ||
-              path.isAbsolute(reference.fileName),
-          )
-          .map((reference) =>
-            path.resolve(path.dirname(file.absPath), reference.fileName),
-          ),
-      };
+      selected = sourceReferences(file.absPath, source);
 
       if (key) {
         references.set(key, selected);

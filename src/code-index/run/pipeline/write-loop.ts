@@ -1,13 +1,13 @@
 /** Один координатор записи готовых результатов всех стадий, отчёта и векторов. */
 import { checkpoint } from "../../../cli/shutdown.ts";
 import { logEvent } from "../../../cli/log.ts";
-import type { FactsMap } from "../../fact-graph/model/types.ts";
 import {
   IndexProgress,
   type PhaseDurations,
 } from "../storage/index-progress.ts";
 import {
   countRepoRows,
+  readFactsMap,
   readRepo,
   withRepoWriteBatch,
   type IndexDb,
@@ -21,14 +21,15 @@ export type { WriteItem } from "./write-types.ts";
 function countRepo(
   db: IndexDb,
   item: WriteItem,
-  factsMap: FactsMap,
+  saved: PersistRootResult,
 ): { files: number; facts: number; edges: number } {
-  if (item.quiet) return countRepoRows(db, item.name);
+  if (item.quiet || saved.plan != null) return countRepoRows(db, item.name);
 
   let facts = 0;
   let edges = 0;
 
-  for (const group of Object.values(factsMap)) facts += group.facts.length;
+  for (const group of Object.values(saved.factsMap))
+    facts += group.facts.length;
 
   for (const node of Object.values(item.fileMap)) edges += node.out.length;
 
@@ -42,7 +43,12 @@ function vectorRepo(
   saved: PersistRootResult,
 ): VectorRepo | null {
   if (!item.quiet) {
-    return { name: item.name, fileMap: item.fileMap, factsMap: saved.factsMap };
+    return {
+      name: item.name,
+      fileMap: item.fileMap,
+      factsMap:
+        saved.plan == null ? saved.factsMap : readFactsMap(db, item.name),
+    };
   }
 
   const stored = readRepo(db, item.name);
@@ -144,7 +150,7 @@ class WriteLoop {
     const counts = countRepo(
       this.db,
       item,
-      saved.factsMap,
+      saved,
     );
 
     this.state.files += counts.files;

@@ -29,7 +29,7 @@ async function assertCallerColumns(
       line,
     });
 
-    assert.match(text, /callers 2 · 1 files/);
+    assert.match(text, /callers=2 files=1/);
     assert.match(text, new RegExp(`^${label} 2$`, "m"));
 
     for (const fact of keys) {

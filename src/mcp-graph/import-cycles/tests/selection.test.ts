@@ -60,12 +60,15 @@ it("cycles selects every matching file component without merging equal names acr
     (await completeCycles(source, { file: "shared.js" })).text,
     [
       "cycles 4",
-      "a",
-      "  b.js:1 → shared.js repo b",
-      "  shared.js:1 → a.js repo b",
-      "b",
-      "  a.js:1 → shared.js repo a",
-      "  shared.js:1 → b.js repo a",
+      "repo a",
+      " b.js:1 → shared.js repo b",
+      "",
+      " shared.js:1 → a.js repo b",
+      "",
+      "repo b",
+      " a.js:1 → shared.js repo a",
+      "",
+      " shared.js:1 → b.js repo a",
     ].join("\n"),
   );
 
@@ -73,10 +76,11 @@ it("cycles selects every matching file component without merging equal names acr
     (await completeCycles(source, { file: "a.js" })).text,
     [
       "cycles 2",
-      "a",
-      "  shared.js:1 → a.js repo b",
-      "b",
-      "  a.js:1 → shared.js repo a",
+      "repo a",
+      " shared.js:1 → a.js repo b",
+      "",
+      "repo b",
+      " a.js:1 → shared.js repo a",
     ].join("\n"),
   );
 
@@ -122,6 +126,6 @@ it("cycles keeps repository self-loops and components separate from outgoing sin
 
   assert.equal(
     (await completeCycles(source, { scope: "repo" })).text,
-    ["cycles repo 3", "  a → a", "  b → c", "  c → b"].join("\n"),
+    ["cycles repo 3", " a → a", " b → c", " c → b"].join("\n"),
   );
 });

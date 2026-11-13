@@ -1,6 +1,7 @@
 /** Запись связей и экспортируемых адресов файлов. */
 import type { RepoMaps } from "../types";
 import type { Writers } from "./writers";
+import { sameOutEdges, sameExports, specifierLine } from "./file-layer-state";
 
 export function writeOutEdges(
   writers: Writers,
@@ -26,19 +27,13 @@ export function writeOutEdges(
       );
 
       const edgeId = info.lastInsertRowid;
-      const { nameLine } = edge;
 
       edge.specifiers.forEach((name, ord) => {
-        const line =
-          nameLine && Object.prototype.hasOwnProperty.call(nameLine, name)
-            ? (nameLine[name] ?? null)
-            : null;
-
         writers.insertSpec.run(
           edgeId,
           ord,
           name,
-          line,
+          specifierLine(edge, name),
         );
       });
     }
@@ -96,13 +91,21 @@ export function rewriteEdgesOnly(
   maps: RepoMaps,
   fileIds: string[],
 ): void {
-  for (const id of fileIds) writers.deleteEdgesFrom.run(repoName, id);
+  const changed = fileIds.filter((id) => {
+    const node = maps.fileMap[id];
+
+    return (
+      !node || !sameOutEdges(writers.storedEdges.all(repoName, id), node.out)
+    );
+  });
+
+  for (const id of changed) writers.deleteEdgesFrom.run(repoName, id);
 
   writeOutEdges(
     writers,
     repoName,
     maps,
-    fileIds,
+    changed,
   );
 }
 
@@ -112,12 +115,21 @@ export function rewriteExportsOnly(
   maps: RepoMaps,
   fileIds: string[],
 ): void {
-  for (const id of fileIds) writers.deleteExports.run(repoName, id);
+  const changed = fileIds.filter((id) => {
+    const node = maps.fileMap[id];
+
+    return (
+      !node ||
+      !sameExports(writers.storedExports.all(repoName, id), node.exports)
+    );
+  });
+
+  for (const id of changed) writers.deleteExports.run(repoName, id);
 
   writeExportsOf(
     writers,
     repoName,
     maps,
-    fileIds,
+    changed,
   );
 }

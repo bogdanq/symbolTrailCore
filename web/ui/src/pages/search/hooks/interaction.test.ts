@@ -106,6 +106,7 @@ async function createHarness() {
       React.Fragment,
       null,
       React.createElement(field.QueryField, {
+        loading: search.fetching,
         editor: search.editor,
         suggestions: search.suggestions,
         inputRef,
@@ -142,6 +143,10 @@ async function createHarness() {
     },
     durations: () => durations.splice(0),
     frames: () => frames.splice(0),
+    progress: () =>
+      window.document.querySelector(
+        '[role="status"][aria-label="Выполняется поиск"]',
+      ),
     async mount() {
       await React.act(async () => root.render(null));
       client.clear();
@@ -402,6 +407,18 @@ describe("search field interaction", () => {
       );
 
       assert.equal(harness.current().fetching, true);
+      assert.ok(harness.progress());
+
+      assert.equal(
+        harness.window.document
+          .querySelector("input")
+          ?.getAttribute("aria-busy"),
+        "true",
+      );
+
+      assert.ok(
+        harness.window.document.querySelector('button[aria-label="очистить"]'),
+      );
 
       assert.equal(
         requests.filter((url) => url.startsWith("/api/search?")).length,
@@ -424,8 +441,59 @@ describe("search field interaction", () => {
       );
 
       assert.ok(harness.frames().every((frame) => frame.tags.includes(tag)));
+      assert.equal(harness.progress(), null);
+
+      assert.equal(
+        harness.window.document
+          .querySelector("input")
+          ?.getAttribute("aria-busy"),
+        "false",
+      );
     });
   }
+
+  it("shows progress on initial load and refetch, and clears it after an error", async () => {
+    let finish: ((response: Response) => void) | undefined;
+
+    searchHandler = () =>
+      new Promise<Response>((resolve) => {
+        finish = resolve;
+      });
+
+    await harness.remount();
+    assert.ok(harness.progress());
+    assert.equal(harness.current().pending, true);
+    const initial = finish;
+    assert.ok(initial);
+
+    await harness.respond(() =>
+      initial(
+        Response.json({
+          groups: [],
+          total: 0,
+          page: 0,
+          pageSize: 50,
+          unit: "hits",
+        }),
+      ),
+    );
+
+    assert.equal(harness.progress(), null);
+    await harness.enter();
+    assert.ok(harness.progress());
+    assert.equal(harness.current().pending, false);
+    const repeat = finish;
+    assert.ok(repeat);
+    assert.notEqual(repeat, initial);
+
+    await harness.respond(() =>
+      repeat(Response.json({ message: "Поиск недоступен" }, { status: 500 })),
+    );
+
+    assert.equal(harness.progress(), null);
+    assert.equal(harness.current().fetching, false);
+    assert.equal(harness.current().error?.message, "Поиск недоступен");
+  });
 
   it("restores tags on back and forward after Enter", async () => {
     await harness.type("next-term");

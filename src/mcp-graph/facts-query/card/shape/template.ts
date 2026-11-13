@@ -18,11 +18,11 @@ export const shapeTemplate: CardTemplate<ShapeTemplateInput> = {
     const filters = filterLine(input.args);
 
     return [
-      `${input.args.name}  ${input.total} calls · ${input.files} files`,
+      `${input.args.name} calls=${input.total} files=${input.files}`,
       filters || undefined,
-      input.selection,
+      input.selection || undefined,
       input.coverage || undefined,
-      input.formSummaries,
+      input.formSummaries.filter(Boolean),
       input.forms,
       input.continuation || undefined,
     ];

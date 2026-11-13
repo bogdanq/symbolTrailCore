@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { promisify } from "node:util";
+import { constants, gzip } from "node:zlib";
 import {
   indexDbRelative,
   missingDbError,
@@ -61,6 +63,8 @@ import type { SymbolCommit } from "../src/api/symbols/types.ts";
 /** Dev-срезы index.sqlite. Браузер этот модуль не импортирует. */
 
 const JSON_TYPE = "application/json; charset=utf-8";
+const GRAPH_GZIP_MIN = 64 * 1024;
+const compressGraph = promisify(gzip);
 
 type SliceKind =
   | "graph"
@@ -244,6 +248,16 @@ async function serve(req: IncomingMessage, res: ServerResponse): Promise<void> {
       res,
       statusFor(result.error),
       result.error,
+    );
+
+    return;
+  }
+
+  if (route.kind === "graph") {
+    await sendGraph(
+      req,
+      res,
+      result.data,
     );
 
     return;
@@ -645,4 +659,44 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.statusCode = status;
   res.setHeader("Content-Type", JSON_TYPE);
   res.end(JSON.stringify(body));
+}
+
+function acceptsGzip(header = ""): boolean {
+  let wildcard = false;
+
+  for (const part of header.toLowerCase().split(",")) {
+    const [encoding, ...params] = part.trim().split(";");
+
+    const quality = params.find((param) => param.trim().startsWith("q="));
+
+    const accepted =
+      quality === undefined || Number(quality.trim().slice(2)) > 0;
+
+    if (encoding.trim() === "gzip") return accepted;
+
+    if (encoding.trim() === "*") wildcard = accepted;
+  }
+
+  return wildcard;
+}
+
+async function sendGraph(
+  req: IncomingMessage,
+  res: ServerResponse,
+  graph: unknown,
+): Promise<void> {
+  let body: string | Buffer = JSON.stringify(graph);
+  res.setHeader("Vary", "Accept-Encoding");
+
+  if (
+    body.length >= GRAPH_GZIP_MIN &&
+    acceptsGzip(req.headers["accept-encoding"])
+  ) {
+    body = await compressGraph(body, { level: constants.Z_BEST_SPEED });
+    res.setHeader("Content-Encoding", "gzip");
+  }
+
+  res.statusCode = 200;
+  res.setHeader("Content-Type", JSON_TYPE);
+  res.end(body);
 }

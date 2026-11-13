@@ -13,18 +13,17 @@ Review supplies raw diff and structural pointers, not an agent review verdict.
 External-pointer/source excerpt (the preceding raw diff is omitted):
 
 ```text
-foo  a.js:10:10-12
-  b.js
-    bar:4:10-7
-      5:3@51-56 6:3@60-65 call
-source b.js
-  1
-    1  import { foo } from "./a.js";
-  4-7
-    4  function bar() {
-    5    foo();
-    6    foo();
-    7  }
+foo a.js:10:10-12
+ b.js
+  bar:4:10-7
+   5:3@51-56 6:3@60-65 call
+
+[SOURCE] b.js
+1 import { foo } from "./a.js";
+4 function bar() {
+5   foo();
+6   foo();
+7 }
 ```
 
 The first location is the affected declaration; children are consumers outside that element's reviewed files, grouped by file and parent. A single consumer is `b.js:2:1 call foo`. Equal external-use tails can share coordinates without snippets. Each keeps its indexed range, e.g. `5:3@40-45 6:3@50-55 call`; distinct indexed parents stay separate even with equal labels. Review retains `@start-end` call ranges alongside available name coordinates. Source blocks supply external parents and used bindings.

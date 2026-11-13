@@ -3,7 +3,11 @@ import { groupByKey } from "./grouping.ts";
 type RepoGroup<T> = { repo?: string; items: T[] };
 
 /** Производитель секции сохраняет снимок; его заголовок печатает только сборщик карточки. */
-export type RepoSection = { repo?: string; lines: readonly string[] };
+export type RepoSection = {
+  repo?: string;
+  lines: readonly string[];
+  flat?: boolean;
+};
 
 /** Путь файла уникален только внутри снимка. */
 export function repoFileKey(place: { repo?: string; file: string }): string {
@@ -22,10 +26,10 @@ export function groupsByRepo<T extends { repo?: string }>(
   );
 }
 
-/** Секции снимка под одной шапкой; снимок заголовка идёт первым без повтора имени. */
+/** Секции снимка под явной репо-шапкой; снимок выбранного объявления идёт первым. */
 export function repoSectionLines(
   sections: readonly RepoSection[],
-  separate = false,
+  separate = true,
   inheritedRepo?: string,
 ): string[] {
   const lines: string[] = [];
@@ -38,7 +42,9 @@ export function repoSectionLines(
   if (own > 0) groups.unshift(...groups.splice(own, 1));
 
   for (const bucket of groups) {
-    const heading = bucket.repo !== inheritedRepo ? bucket.repo : undefined;
+    const heading = bucket.repo ? `repo ${bucket.repo}` : undefined;
+
+    if (lines.length) lines.push("");
 
     if (heading) lines.push(heading);
 
@@ -46,7 +52,7 @@ export function repoSectionLines(
       if (separate && index > 0) lines.push("");
 
       for (const line of section.lines) {
-        lines.push(heading && line ? `  ${line}` : line);
+        lines.push(heading && line && !section.flat ? ` ${line}` : line);
       }
     }
   }

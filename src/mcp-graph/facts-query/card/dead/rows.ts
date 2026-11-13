@@ -43,7 +43,7 @@ export function printDeadCatalog(
 
   return printSiteList(rows, {
     hoist: ["role"],
-    pad: 2,
+    pad: 1,
     mergeSnippet: true,
     collapseSame: true,
     fileLine: (file) => file,
@@ -51,7 +51,7 @@ export function printDeadCatalog(
     leaf: (site, up: ReadonlySet<HoistKey>) => {
       const role = up.has("role") ? "" : `${site.role} `;
       const mark = site.mark ? ` ${site.mark}` : "";
-      const snippet = site.snippet ? `  ${site.snippet}` : "";
+      const snippet = site.snippet ? ` ${site.snippet}` : "";
 
       return `${role}${site.name}${mark}${snippet}`.trim();
     },
@@ -110,6 +110,6 @@ function catalogPlace(
     name: hit.name,
     mark,
     snippet,
-    single: `${hit.role} ${hit.name}${mark ? ` ${mark}` : ""}${snippet ? `  ${snippet}` : ""}`,
+    single: `${hit.role} ${hit.name}${mark ? ` ${mark}` : ""}${snippet ? ` ${snippet}` : ""}`,
   };
 }

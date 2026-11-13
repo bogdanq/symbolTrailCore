@@ -1,3 +1,4 @@
+import { sourceRanges } from "../source-assertion-fixture.ts";
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { extractFacts } from "../../code-index/lang/index.ts";
@@ -50,7 +51,10 @@ it("invalidates a prepared tail when a direct card read rebuilds its expired mod
 
     ageCardCache(graph, 0);
 
-    assert.match(calleesCard(graph, query), /^source a\.js:1$/m);
+    assert.deepEqual(sourceRanges(calleesCard(graph, query), "a.js"), [
+      "source a.js:1-1",
+    ]);
+
     assert.equal(cardBuildCount(graph) - modelBuilds, 1);
 
     const before = preparedCardCache.stats();

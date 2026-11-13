@@ -72,7 +72,7 @@ describe("card review markers", () => {
       const text = reviewCard(g, { files: ["a.js"] });
 
       assert.ok(
-        text.includes("foo  a.js:1:17\n  b.js\n    2:1 3:1 call foo"),
+        text.includes("foo a.js:1:17\n b.js\n  2:1 3:1 call foo"),
         text,
       );
 
@@ -155,7 +155,7 @@ describe("card review markers", () => {
       const text = reviewCard(g, { files: ["a.js"] });
 
       assert.ok(
-        text.includes("    bar:1:10\n      2:3  foo();\n      3:3  foo();"),
+        text.includes("  bar:1:10\n   2:3 foo();\n   3:3 foo();"),
         text,
       );
 
@@ -237,7 +237,7 @@ describe("card review markers", () => {
     try {
       const text = reviewCard(g, { files: ["a.js"] });
       assert.ok(text.includes("2:3 slice.doors"), text);
-      assert.ok(!text.includes("doors slice"), text);
+      assert.doesNotMatch(text, /^\s*\d+:\d+ doors slice(?:\s|$)/m);
     }
 
     finally {
@@ -327,12 +327,13 @@ describe("card review markers", () => {
       assert.ok(
         text.includes(
           [
-            "foo  a.js:1:17",
-            "  b.js",
-            "    bar:1:10",
-            "      2:3 call foo  foo();",
-            "    baz:4:10",
-            "      5:10 read foo  return foo;",
+            "foo a.js:1:17",
+            " b.js",
+            "  bar:1:10",
+            "   2:3 call foo foo();",
+            "",
+            "  baz:4:10",
+            "   5:10 read foo return foo;",
           ].join("\n"),
         ),
         text,

@@ -25,7 +25,7 @@ export const cyclesFileTemplate: CardTemplate<CyclesFileInput> = {
 export const cyclesRepoTemplate: CardTemplate<CyclesRepoInput> = {
   render: ({ total, sites }) => [
     `cycles repo ${total}`,
-    sites.map((site) => `  ${site.file} → ${site.name}`),
+    sites.map((site) => ` ${site.file} → ${site.name}`),
   ],
 };
 
@@ -42,7 +42,7 @@ function cycleLeaf(site: SitePrint, up: ReadonlySet<HoistKey>): string {
 function printCycleEdges(sites: SitePrint[]): string[] {
   return printSiteList(sites, {
     hoist: ["parent", "form"],
-    pad: 2,
+    pad: 1,
     collapseSame: true,
     fileLine: (file) => file,
     one: (site) => {

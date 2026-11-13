@@ -30,6 +30,11 @@ export type SemanticProject = {
   visibleFiles?: string[];
 };
 
+export type SemanticReadContext = {
+  declarations: Record<string, FactsMap>;
+  writeSites: WriteSites;
+};
+
 export type SemanticContext = {
   snapshots: RootSnapshot[];
   declarations: Record<string, FactsMap>;

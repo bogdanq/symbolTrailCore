@@ -89,7 +89,11 @@ export function usageSections(
 
     const roles = otherRolesLine(group.others);
 
-    if (roles) lines.push(roles);
+    if (roles) {
+      if (lines.length) lines.push("");
+
+      lines.push(roles);
+    }
 
     lines.push(
       ...printOtherPlaces(
@@ -104,7 +108,9 @@ export function usageSections(
     if (group.tests.length > 0) {
       const count = group.repo ? group.testCalls : testCall;
 
-      lines.push(count > 0 ? `test  ${count} call` : "test");
+      if (lines.length) lines.push("");
+
+      lines.push(count > 0 ? `test ${count} call` : "test");
 
       lines.push(
         ...printOtherPlaces(

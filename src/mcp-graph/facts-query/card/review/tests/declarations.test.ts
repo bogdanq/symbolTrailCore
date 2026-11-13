@@ -121,11 +121,11 @@ describe("card review declarations", () => {
 
     try {
       const text = reviewCard(g, { files: ["a.js"] });
-      const blocks = text.split("\n\n");
+      const blocks = text.split(/\n\n(?=\S|repo )/);
 
-      const typeBlock = blocks.find((b) => b.startsWith("T  a.js:"));
+      const typeBlock = blocks.find((b) => b.startsWith("T a.js:"));
 
-      const fooBlock = blocks.find((b) => b.startsWith("foo  a.js:"));
+      const fooBlock = blocks.find((b) => b.startsWith("foo a.js:"));
 
       assert.ok(typeBlock?.includes("c.js:1:19 type T"), text);
       assert.ok(!typeBlock?.includes("call foo"), typeBlock!);
@@ -212,7 +212,7 @@ describe("card review declarations", () => {
       );
 
       assert.deepEqual(symbols, ["foo"]);
-      assert.ok(text.includes("foo  a.js:1"), text);
+      assert.ok(text.includes("foo a.js:1"), text);
       assert.ok(text.includes("b.test.js:2:1 read foo"), text);
 
       assert.equal(

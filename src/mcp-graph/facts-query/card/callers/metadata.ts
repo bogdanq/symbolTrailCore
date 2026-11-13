@@ -43,7 +43,7 @@ export function callerMetadata(
     lines: [
       "similar hints (bounded; not consumers)",
       ...group.items.map(
-        (hit) => `similar  ${short(hit.file)} ${short(hit.symbol ?? hit.name)}`,
+        (hit) => `similar ${short(hit.file)} ${short(hit.symbol ?? hit.name)}`,
       ),
     ],
   }));

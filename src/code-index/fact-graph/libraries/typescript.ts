@@ -6,6 +6,7 @@ import type { Node } from "../../file-graph/types.ts";
 import {
   callAtPosition,
   resolvedSignatureOf,
+  standardLibraryCalls,
 } from "../typescript/session/queries.ts";
 import { exportName, headerLine, takeLib } from "./cards.ts";
 import { libraryIdentity, type PackageIdentities } from "./identity.ts";
@@ -15,7 +16,42 @@ import { createSessionMemo } from "../semantic/memo.ts";
 const metadataFor = createSessionMemo(() => ({
   packages: new Map() as PackageIdentities,
   headers: new WeakMap<TsNode, string | undefined>(),
+  standardCalls: new WeakMap<Symbol, boolean>(),
 }));
+
+/** Callable-поля могут получать внешние сигнатуры через слияние их типа. */
+const STANDARD_CALL_DECLARATIONS = new Set([
+  SyntaxKind.FunctionDeclaration,
+  SyntaxKind.MethodDeclaration,
+  SyntaxKind.MethodSignature,
+]);
+
+function isStandardCall(session: TscSession, symbol: Symbol): boolean {
+  const { standardCalls } = metadataFor(session);
+  const cached = standardCalls.get(symbol);
+
+  if (cached !== undefined) return cached;
+
+  const declarations = symbol.declarations;
+
+  const standard =
+    declarations.length > 0 &&
+    declarations.every(
+      (handle) =>
+        STANDARD_CALL_DECLARATIONS.has(handle.kind) &&
+        session.project.program.getSourceFileMetadata(handle.path)
+          ?.isDefaultLibrary === true &&
+        !originFileOfAbs(
+          session,
+          {},
+          handle.path,
+        ),
+    );
+
+  standardCalls.set(symbol, standard);
+
+  return standard;
+}
 
 /** Чистые карточки объявления и его сигнатур; реестр заполняется при штампе. */
 export function libCardsForHandle(
@@ -160,6 +196,23 @@ export function stampLibTarget(
   pos: number,
   symbol: Symbol,
 ) {
+  if (fact.role === "call" && isStandardCall(session, symbol)) {
+    const call = callAtPosition(
+      session,
+      file.absPath,
+      pos,
+    );
+
+    if (
+      call &&
+      fact.call_start === call.getStart() &&
+      fact.call_end === call.end
+    )
+      standardLibraryCalls(session).add(call);
+
+    return;
+  }
+
   const node =
     fact.role === "call"
       ? signatureNode(

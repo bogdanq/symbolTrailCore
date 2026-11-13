@@ -33,15 +33,40 @@ export function assertAddressCursors(
   updated: Transcript,
   backend: string,
 ): void {
-  const requests = new Set(updated.exchanges.map(requestKey));
+  const positions = (transcript: Transcript) =>
+    new Set(
+      transcript.exchanges.flatMap((exchange) =>
+        queriesSchema.parse(exchange.args.queries).flatMap((query) => {
+          if (typeof query.more !== "string") return [];
+
+          const parts = query.more.split(".");
+
+          return parts[0] === "page:2"
+            ? [
+                JSON.stringify([
+                  exchange.tool,
+                  Object.fromEntries(
+                    Object.entries(query).filter(([key]) => key !== "more"),
+                  ),
+                  ...parts.slice(2, 4),
+                ]),
+              ]
+            : [];
+        }),
+      ),
+    );
+
+  const requests = positions(updated);
 
   for (const exchange of previous.exchanges) {
     if (!hasCursor(exchange, CURSOR_PREFIX.address)) continue;
 
-    assert.ok(
-      requests.has(requestKey(exchange)),
-      `${backend}/${previous.name}: frozen address cursor must remain valid`,
-    );
+    for (const position of positions({ ...previous, exchanges: [exchange] })) {
+      assert.ok(
+        requests.has(position),
+        `${backend}/${previous.name}: address selection must retain its selectors, scope and offset`,
+      );
+    }
   }
 }
 
@@ -73,9 +98,10 @@ export function assertFrozenBranches(transcript: Transcript): void {
 export async function assertContentRestart(
   index: LoadedIndex,
   transcript: Transcript,
+  prefix: string = CURSOR_PREFIX.content,
 ): Promise<void> {
   const previous = transcript.exchanges.find((exchange) =>
-    hasCursor(exchange, CURSOR_PREFIX.content),
+    hasCursor(exchange, prefix),
   );
 
   if (!previous) return;

@@ -81,9 +81,9 @@ const DECL_TOTAL_SQL = `
 SELECT COUNT(*) AS n
 FROM (
   SELECT 1
-  FROM fact
+  FROM fact_data
   WHERE role = 'decl'
-  GROUP BY repo, symbol
+  GROUP BY symbol_id, repo
 ) winners
 `;
 
@@ -211,52 +211,105 @@ function declTotal(db: IndexDb): number {
 }
 
 function declPageSql(query: PageQuery): string {
+  // MATERIALIZED фиксирует страницу до загрузки сниппетов и метаданных.
   return `
+WITH page AS MATERIALIZED (
+${columnOf(query.sort) === SYMBOL_ORDER ? symbolPageSql(query) : sortedDeclPageSql(query)}
+)
 SELECT
-  repo,
-  file,
-  line,
-  role,
-  name,
-  symbol,
-  decl_kind,
-  parent,
-  origin_file,
-  origin_symbol,
-  origin_repo,
-  access,
-  signature,
-  span_start,
-  span_end,
-  line_start,
-  line_end,
-  snippet
-FROM (
-  SELECT
-    f.id AS id,
-${CHAIN_COLUMNS},
-    ROW_NUMBER() OVER (
-      PARTITION BY f.repo, f.symbol
-      ORDER BY f.file ASC, f.line ASC, f.id ASC
-    ) AS rn
+${CHAIN_COLUMNS}
 ${CHAIN_FROM}
-  WHERE f.role = 'decl'
-) ranked
-WHERE ranked.rn = 1
+JOIN page p ON p.id = f.id
+ORDER BY ${orderBy(query, "p.")}
+`;
+}
+
+function symbolPageSql(query: PageQuery): string {
+  // CROSS JOIN сохраняет обход строкового индекса и раннюю остановку LIMIT.
+  return `
+SELECT f.id AS id, s.value AS symbol
+FROM fact_string s CROSS JOIN fact_data f
+WHERE f.symbol_id = s.id AND f.role = 'decl'
+  AND f.id = (
+    SELECT candidate.id
+    FROM fact_data candidate
+    JOIN fact_file ff ON ff.repo = candidate.repo AND ff.id = candidate.file_id
+    WHERE candidate.symbol_id = f.symbol_id AND candidate.repo = f.repo
+      AND candidate.role = 'decl'
+    ORDER BY ff.file, candidate.line, candidate.id
+    LIMIT 1
+  )
 ORDER BY ${orderBy(query)}
 LIMIT ? OFFSET ?
 `;
 }
 
-function orderBy(query: PageQuery): string {
+function sortedDeclPageSql(query: PageQuery): string {
+  const source = sortSource(columnOf(query.sort));
+
+  return `
+SELECT id, symbol, sort_value
+FROM (
+  SELECT
+    f.id AS id, f.symbol AS symbol, ${source.value} AS sort_value
+  FROM (
+    SELECT candidate.id,
+      ROW_NUMBER() OVER (
+        PARTITION BY candidate.symbol_id, candidate.repo
+        ORDER BY ff.file, candidate.line, candidate.id
+      ) AS rn
+    FROM fact_data candidate
+    JOIN fact_file ff ON ff.repo = candidate.repo AND ff.id = candidate.file_id
+    WHERE candidate.role = 'decl'
+  ) ranked
+  JOIN fact f ON f.id = ranked.id
+  ${source.join}
+  WHERE ranked.rn = 1
+) winners
+ORDER BY ${orderBy(query)}
+LIMIT ? OFFSET ?
+`;
+}
+
+function sortSource(column: string): { value: string; join: string } {
+  if (
+    column === "signature" ||
+    column === "span_start" ||
+    column === "span_end"
+  ) {
+    return {
+      value: `d.${column}`,
+      join: "LEFT JOIN decl d ON d.fact_id = f.id",
+    };
+  }
+
+  if (column === "line_start" || column === "line_end") {
+    return {
+      value: `dl.${column}`,
+      join: "LEFT JOIN decl_line dl ON dl.repo = f.repo AND dl.symbol = f.symbol",
+    };
+  }
+
+  if (column === "snippet") {
+    return {
+      value: "c.text",
+      join: `LEFT JOIN chunk c
+        ON c.repo = f.repo AND c.file = f.file AND c.symbol = f.symbol`,
+    };
+  }
+
+  return { value: `f.${column}`, join: "" };
+}
+
+function orderBy(query: PageQuery, prefix = ""): string {
   const column = columnOf(query.sort);
   const dir = query.dir === "desc" ? "DESC" : "ASC";
 
   if (column === SYMBOL_ORDER) {
-    return `symbol ${dir}, id ASC`;
+    return `${prefix}symbol ${dir}, ${prefix}id ASC`;
   }
 
-  return `${column} ${dir}, symbol ASC, id ASC`;
+  return `${prefix}sort_value ${dir}, ${prefix}symbol ASC, ${prefix}id ASC`;
 }
 
 function columnOf(sort: string | null): string {

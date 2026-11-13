@@ -1,39 +1,19 @@
 /** Подготовка логической карточки, проверка продолжения и доставка полного текста. */
-import { createHash } from "node:crypto";
-import { answerView } from "../../../../answer-context.ts";
 import { formatCardCall } from "../../../../card-call.ts";
 import { withSourceDependencies } from "../../../../source-dependencies.ts";
 import type { QuerySource } from "../../../../types.ts";
 import { ContinuationError } from "../continuation.ts";
-import { deliveryContent, deliverFragment } from "./content.ts";
+import { deliverFragment } from "./content.ts";
 import { writeDeliveryCursor, type DeliveryCursor } from "./cursor.ts";
-import { preparedCardCache, type PreparedCard } from "./prepared-cache.ts";
+import { preparedCardCache } from "./prepared-cache.ts";
+import { prepareCard, type PreparedCard } from "./prepared-card.ts";
+import { sourceDeliveryCard } from "./source-view.ts";
+import { captureSourceOutput } from "../../../../source-delivery/output.ts";
+import type { SourceHistory } from "../../../../source-delivery/session.ts";
 
 export { readDeliveryCursor } from "./cursor.ts";
 
 type CardText = { text: string; tailLines: ReadonlySet<number> };
-
-function prepareCard(
-  src: QuerySource,
-  method: string,
-  args: Record<string, unknown>,
-  text: string,
-  tailLines: ReadonlySet<number>,
-): PreparedCard {
-  return {
-    text,
-    query: answerView(
-      src,
-      method,
-      args,
-    ),
-    hash: createHash("sha256")
-      .update(text)
-      .update(JSON.stringify([...tailLines]))
-      .digest("hex"),
-    content: deliveryContent(text, tailLines),
-  };
-}
 
 function deliverPreparedCard(
   card: PreparedCard,
@@ -41,11 +21,16 @@ function deliverPreparedCard(
   args: Record<string, unknown>,
   maxChars: number,
   cursor?: DeliveryCursor,
+  history?: SourceHistory,
 ): string {
   if (cursor && (cursor.query !== card.query || cursor.hash !== card.hash))
     throw new ContinuationError("changed");
 
-  if (!cursor && card.text.length <= maxChars) return card.text;
+  if (!cursor && card.text.length <= maxChars) {
+    history?.receiveAll(card.sources);
+
+    return card.text;
+  }
 
   const start = cursor?.offset ?? 0;
 
@@ -67,6 +52,13 @@ function deliverPreparedCard(
           more,
         }),
       })}`,
+    (start, end) =>
+      history?.receive(
+        `${card.query}:${card.hash}:${card.sourceRevision}`,
+        card.content.sources,
+        start,
+        end,
+      ),
   );
 }
 
@@ -86,8 +78,7 @@ export function deliverCard(
       src,
       method,
       args,
-      text,
-      tailLines,
+      { text, tailLines, sources: [] },
     ),
     method,
     args,
@@ -103,32 +94,44 @@ export async function deliverCachedCard(
   maxChars: number,
   cursor: DeliveryCursor | undefined,
   build: () => Promise<CardText>,
+  history?: SourceHistory,
 ): Promise<string> {
   const card = await preparedCardCache.load(
     src,
     method,
     args,
     async () => {
-      const { value, dependencies } = await withSourceDependencies(build);
+      const { value, dependencies } = await withSourceDependencies(() =>
+        captureSourceOutput(build),
+      );
 
       return {
         card: prepareCard(
           src,
           method,
           args,
-          value.text,
-          value.tailLines,
+          value,
         ),
         dependencies,
       };
     },
   );
 
-  return deliverPreparedCard(
+  const delivered = sourceDeliveryCard(
+    src,
+    method,
+    args,
     card,
+    cursor,
+    history,
+  );
+
+  return deliverPreparedCard(
+    delivered,
     method,
     args,
     maxChars,
     cursor,
+    history,
   );
 }

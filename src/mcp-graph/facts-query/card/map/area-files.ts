@@ -59,11 +59,11 @@ export function areaFileRows(stats: AreaFileStats): {
   return {
     neighbors: sortedCounts(stats.neighbors).map((row) => ({
       repo: row.repo,
-      text: `${row.label}   ${row.count}`,
+      text: `${row.label} ${row.count}`,
     })),
     hotspot: sortedCounts(stats.hotspot).map((row) => ({
       repo: row.repo,
-      text: `${row.label}   ${row.count} sha`,
+      text: `${row.label} ${row.count} sha`,
     })),
   };
 }

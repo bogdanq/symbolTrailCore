@@ -3,6 +3,10 @@ import { sourceLinesAt } from "../../../snippet.ts";
 import { absOf } from "../../../point.ts";
 import { asIndex } from "../../../load.ts";
 import { attachSnippetsIndex, graphForRow } from "../../shared.ts";
+import {
+  rememberSourceSnippet,
+  type SnippetLine,
+} from "../../../source-delivery/snippets.ts";
 import type { FactSite, QuerySource } from "../../../types.ts";
 import {
   callSiteView,
@@ -111,7 +115,22 @@ export function expandSnippet(
 
   const balanced = balanceReader();
 
-  if (balanced(first)) return first;
+  const physical: SnippetLine[] =
+    site.line != null ? [{ line: site.line, text: first }] : [];
+
+  const finish = () => {
+    rememberSourceSnippet(
+      src,
+      site,
+      physical,
+    );
+
+    return physical.length
+      ? physical.map((line) => line.text).join(" ")
+      : first;
+  };
+
+  if (balanced(first)) return finish();
 
   const lines =
     site.line != null
@@ -122,19 +141,17 @@ export function expandSnippet(
         )
       : undefined;
 
-  if (!lines) return first;
+  if (!lines) return finish();
 
-  const out = [first];
-
-  for (let i = site.line!; i < lines.length; i++) {
+  for (let i = site.line ?? lines.length; i < lines.length; i++) {
     const next = lines[i]?.trim();
 
-    if (next) out.push(next);
+    if (next) physical.push({ line: i + 1, text: next });
 
-    if (balanced(next ?? "")) return out.join(" ");
+    if (balanced(next ?? "")) return finish();
   }
 
-  return out.join(" ");
+  return finish();
 }
 
 function symbolName(symbol: string): string {

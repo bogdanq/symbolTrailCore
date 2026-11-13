@@ -47,7 +47,7 @@ function definitionLines(
 
   return [
     `${heading}${qualifier}`,
-    ...(context ? [`  via ${[...target.via].join(", ")}`] : []),
+    ...(context ? [` via ${[...target.via].join(", ")}`] : []),
   ];
 }
 
@@ -61,7 +61,7 @@ export function printDefinitions(
     lines: [
       "definitions",
       ...printFileGroups(bucket.items, {
-        pad: 2,
+        pad: 1,
         one: (target) =>
           definitionLines(
             src,

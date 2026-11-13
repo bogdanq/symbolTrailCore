@@ -34,14 +34,14 @@ export const mapTemplate: CardTemplate<MapTemplateInput> = {
 
     const also =
       input.also && overview
-        ? `also ${input.also.folder || "/"}  ${input.also.count}`
+        ? `also ${input.also.folder || "/"} ${input.also.count}`
         : undefined;
 
     const heading = cardLines(
-      header.join("  "),
-      input.coverage,
+      header.join(" "),
+      input.coverage || undefined,
       also,
-      input.summaries,
+      input.summaries.filter(Boolean),
     );
 
     return separatedBlocks(
@@ -60,17 +60,17 @@ export function mapDeclarationLines(rows: AreaRow[]): string[] {
   );
 
   if (declarations.length !== rows.length)
-    return rows.map((row) => `  ${row.text}`);
+    return rows.map((row) => ` ${row.text}`);
 
   return printFileGroups(declarations, {
-    pad: 2,
+    pad: 1,
     one: (declaration) => [
-      `${declaration.name}   ${formatLoc(
+      `${declaration.name} ${formatLoc(
         declaration.file,
         declaration.line,
         undefined,
         declaration.endLine,
-      )}   fanIn ${declaration.fanIn}`,
+      )} fanIn=${declaration.fanIn}`,
     ],
     lines: (items) =>
       items.map(
@@ -79,7 +79,7 @@ export function mapDeclarationLines(rows: AreaRow[]): string[] {
             declaration.line,
             undefined,
             declaration.endLine,
-          )} ${declaration.name}   fanIn ${declaration.fanIn}`,
+          )} ${declaration.name} fanIn=${declaration.fanIn}`,
       ),
   });
 }

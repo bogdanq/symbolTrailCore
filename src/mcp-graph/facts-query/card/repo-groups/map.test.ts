@@ -27,7 +27,7 @@ it("map: retains identical paths from different repositories and scoped transiti
   }
 
   assert.equal(
-    text.match(/target\s+src\/area\/a.js:1\s+fanIn 1/g)?.length,
+    text.match(/target\s+src\/area\/a.js:1\s+fanIn=1/g)?.length,
     4,
     text,
   );
@@ -44,7 +44,7 @@ it("map: retains identical paths from different repositories and scoped transiti
     text,
   );
 
-  assert.doesNotMatch(text, /fanIn 2/);
+  assert.doesNotMatch(text, /fanIn=2/);
   assert.match(text, /open callers.*repo: "one"/);
 
   const scoped = await runCardTool(
@@ -85,5 +85,5 @@ it("map: retains identical paths from different repositories and scoped transiti
     first,
   );
 
-  assert.match(second, /\ntwo\n  doors 1 of 1/);
+  assert.match(second, /\nrepo two\n doors 1 of 1/);
 });

@@ -115,12 +115,15 @@ for (const explicitOrigin of [false, true]) {
               { queries: [{ files: ["types.ts"], repo: "app" }] },
             );
 
-            assert.match(text, /\nbeta\n/);
-            const section = text.slice(text.indexOf("\nbeta\n") + 6);
+            assert.match(text, /\nrepo beta\n/);
 
-            assert.match(section, /^  deliver  service\.ts:3:/m);
+            const section = text.slice(
+              text.indexOf("\nrepo beta\n") + "\nrepo beta\n".length,
+            );
+
+            assert.match(section, /^ deliver service\.ts:3:/m);
             assert.match(text, /consumer\.ts:2:/);
-            assert.doesNotMatch(text, /deliver  service\.ts:1:|\nalpha\n/);
+            assert.doesNotMatch(text, /deliver service\.ts:1:|\nrepo alpha\n/);
           }
         }
       }

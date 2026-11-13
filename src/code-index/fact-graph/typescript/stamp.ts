@@ -19,6 +19,10 @@ type QueriedSymbols = ReadonlyMap<OriginQuery, Symbol | undefined>;
 
 const indexesForSession = createSessionMemo(() => new LocalFactIndexes());
 
+const resolversForSession = createSessionMemo(
+  () => new WeakMap<FactsMap, TscOriginResolver>(),
+);
+
 function symbolsForQueries(
   session: TscSession,
   file: Node,
@@ -106,12 +110,18 @@ export function stampOriginTsc(
   importedByFile?: ImportOriginsByFile,
 ) {
   const indexes = indexesForSession(session);
+  const resolvers = resolversForSession(session);
+  let resolver = resolvers.get(factsMap);
 
-  const resolver = new TscOriginResolver(
-    session,
-    factsMap,
-    indexes,
-  );
+  if (!resolver) {
+    resolver = new TscOriginResolver(
+      session,
+      factsMap,
+      indexes,
+    );
+
+    resolvers.set(factsMap, resolver);
+  }
 
   for (const file of originFiles(fileMap, ids)) {
     const facts = factsMap[file.id]?.facts ?? [];

@@ -66,9 +66,9 @@ it("keeps repeated call occurrences and their AST columns on one line", () =>
       { queries: [{ file: "b.js", symbol: "bar" }] },
     );
 
-    assert.match(callers, /callers 2/);
+    assert.match(callers, /callers=2/);
     assert.match(callers, /1:1 1:8/);
-    assert.match(callees, /calls 2/);
+    assert.match(callees, /calls=2/);
     assert.match(callees, /1:1 1:8/);
   }));
 

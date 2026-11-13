@@ -93,7 +93,7 @@ describe("card review paths", () => {
         relative,
       );
 
-      assert.ok(relative.includes("foo  a.js:1"), relative);
+      assert.ok(relative.includes("foo a.js:1"), relative);
       assert.ok(relative.includes("b.js:2:1 call foo"), relative);
 
       const indexed = indexFromMaps([{ ...graph, repo: "src" }], {
@@ -194,7 +194,7 @@ describe("card review paths", () => {
 
       assert.equal(text, reviewCard(graph, { files: ["a.js"] }));
       assert.ok(text.includes("deleted file mode"), text);
-      assert.ok(text.includes("  b.js\n    2:1 call foo"), text);
+      assert.ok(text.includes(" b.js\n  2:1 call foo"), text);
 
       assert.ok(
         reviewCard(graph, { files: [path.join(tmp, "outside.js")] }).includes(

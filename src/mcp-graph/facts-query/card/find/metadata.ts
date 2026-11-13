@@ -16,7 +16,7 @@ function commitLine(graph: GraphData, sha: string): string | undefined {
 
   const message = commit.message.replace(/\s+/g, " ").trim();
 
-  return `${commit.author}  ${date}  ${message}`;
+  return `${commit.author} ${date} ${message}`;
 }
 
 function issueBanner(graph: GraphData, args: FindArgs): string | undefined {

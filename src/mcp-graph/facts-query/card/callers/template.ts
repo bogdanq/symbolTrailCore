@@ -1,5 +1,6 @@
 /** Варианты callers: объявление с потребителями и каталог объявлений файла. */
 import type { FactsEnvelope } from "../../../types.ts";
+import { metadataFields } from "../shared/layout.ts";
 import { oneLine } from "../shared/lines.ts";
 import { repoSectionLines, type RepoSection } from "../shared/repo.ts";
 import type { CardTemplate } from "../shared/template.ts";
@@ -36,16 +37,21 @@ export const callersSymbolTemplate: CardTemplate<CallerSymbolInput> = {
     const { declaration } = input;
 
     return [
-      `${declaration.name}  ${declaration.location}${declaration.repo ? ` repo ${declaration.repo}` : ""}  ${declaration.signature}`,
+      metadataFields(
+        declaration.name,
+        declaration.location,
+        declaration.repo ? `repo ${declaration.repo}` : undefined,
+        declaration.signature,
+      ),
       declaration.librarySource || undefined,
       declaration.imported
         ? `source ${oneLine(declaration.imported.source)} · ${declaration.imported.name}`
         : undefined,
       input.metric
-        ? `fanIn ${input.metric.fanIn} · fanOut ${input.metric.fanOut} · testCall ${input.metric.testCall} · fragilityCallers ${input.metric.fragilityCallers}`
+        ? `fanIn=${input.metric.fanIn} fanOut=${input.metric.fanOut} testCall=${input.metric.testCall} fragilityCallers=${input.metric.fragilityCallers}`
         : undefined,
-      `callers ${input.total} · ${input.files} files`,
-      input.summary,
+      `callers=${input.total} files=${input.files}`,
+      input.summary || undefined,
       input.notes,
       input.metadataLines,
       repoSectionLines(
@@ -56,7 +62,7 @@ export const callersSymbolTemplate: CardTemplate<CallerSymbolInput> = {
           ...input.sources,
           ...input.metadataSections,
         ],
-        false,
+        true,
         input.repo,
       ),
       input.tail || undefined,
@@ -75,8 +81,8 @@ type CallerFileInput = {
 
 export const callersFileTemplate: CardTemplate<CallerFileInput> = {
   render: (input) => [
-    `${input.file}${input.repo ? ` repo ${input.repo}` : ""}  ${input.total} decls`,
-    input.summary,
+    `${input.file}${input.repo ? ` repo ${input.repo}` : ""} decls=${input.total}`,
+    input.summary || undefined,
     input.declarations,
     input.tail || undefined,
   ],

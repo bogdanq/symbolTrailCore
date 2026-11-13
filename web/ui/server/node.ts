@@ -220,19 +220,25 @@ function readNodeRows(db: IndexDb, repo: string, symbol: string): ChainRow[] {
   return db
     .prepare<{ repo: string; symbol: string }, ChainRow>(
       `
+    WITH selected AS MATERIALIZED (
+      SELECT c.id FROM fact_string s CROSS JOIN fact_data c
+      WHERE s.value = :symbol AND c.origin_symbol_id = s.id
+        AND c.repo = :repo AND c.role = 'call'
+      UNION
+      SELECT f.id FROM fact_string s CROSS JOIN fact_data d
+      CROSS JOIN fact_data f
+      WHERE s.value = :symbol AND d.symbol_id = s.id
+        AND d.repo = :repo AND d.role = 'decl'
+        AND f.repo = d.repo AND f.file_id = d.file_id
+        AND f.role IN ('decl', 'call')
+    )
     SELECT f.repo, f.file, f.line, f.role, f.name, f.symbol,
       f.origin_file AS originFile, f.origin_symbol AS originSymbol,
       f.origin_repo AS originRepo,
       dl.line_start AS lineStart, dl.line_end AS lineEnd
-    FROM fact f
+    FROM selected choice CROSS JOIN fact f
     LEFT JOIN decl_line dl ON dl.repo = f.repo AND dl.symbol = f.symbol
-    WHERE f.repo = :repo AND f.role IN ('decl', 'call') AND (
-      (f.role = 'call' AND f.origin_symbol = :symbol)
-      OR f.file IN (
-        SELECT file FROM fact
-        WHERE repo = :repo AND symbol = :symbol AND role = 'decl'
-      )
-    )
+    WHERE f.id = choice.id
     ORDER BY f.file, f.line, f.id
   `,
     )

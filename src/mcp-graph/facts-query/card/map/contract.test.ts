@@ -1,3 +1,4 @@
+import { assertSelection } from "../../../selection-assertion-fixture.ts";
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { runCardTool } from "../../../dispatch.ts";
@@ -28,12 +29,12 @@ function pages(text: string) {
 }
 
 function rows(text: string) {
-  let repo = text.split("\n")[0]?.match(/  repo (\S+)$/)?.[1] ?? "";
+  let repo = text.split("\n")[0]?.match(/ repo (\S+)$/)?.[1] ?? "";
   let section = "";
   const result: string[] = [];
 
   for (const line of text.split("\n")) {
-    if (/^\S+$/.test(line)) repo = line;
+    if (line.startsWith("repo ")) repo = line.slice(5);
 
     const header = line
       .trim()
@@ -41,7 +42,7 @@ function rows(text: string) {
 
     if (header) section = header[1]!;
 
-    if (/fanIn \d+$|^\s*← |^\s*→ |\d+ sha$/.test(line))
+    if (/fanIn=\d+$|^\s*← |^\s*→ |\d+ sha$/.test(line))
       result.push(`${repo}\0${section}\0${line.trim()}`);
   }
 
@@ -111,12 +112,7 @@ it("keeps all four map sections independent and delivers every row once", async 
       tail.args,
     );
 
-    assert.match(
-      rest,
-      new RegExp(
-        `selection "${name}".*start 2.*shown 3.*remaining 0.*complete`,
-      ),
-    );
+    assert.doesNotMatch(rest, new RegExp(`^selection "${name}"`, "m"));
 
     assert.doesNotMatch(rest, /open callers|selection ·/);
 
@@ -351,12 +347,11 @@ it("preserves all map limits at empty, exact and adjacent boundaries", async () 
       ["hotspot", 10],
     ] as const) {
       if (count)
-        assert.match(
-          first,
-          new RegExp(
-            `selection "${name}".*total ${count}.*shown ${Math.min(cap, count)}.*remaining ${Math.max(0, count - cap)}`,
-          ),
-        );
+        assertSelection(first, {
+          total: count,
+          shown: Math.min(cap, count),
+          scope: `${name}`,
+        });
     }
 
     const pending = pages(first);
@@ -401,12 +396,12 @@ it("shows up to 150 inside rows at the default overview boundary", async () => {
       { queries: [{ prefix: "src/area" }] },
     );
 
-    assert.match(
-      first,
-      new RegExp(
-        `selection "inside".*total ${count}.*start 0.*shown ${Math.min(150, count)}.*remaining ${Math.max(0, count - 150)}`,
-      ),
-    );
+    assertSelection(first, {
+      total: count,
+      shown: Math.min(150, count),
+      start: 0,
+      scope: `inside`,
+    });
 
     assert.equal(rows(first).length, Math.min(150, count));
     assert.equal(pages(first).length, count > 150 ? 1 : 0);
@@ -422,10 +417,7 @@ it("finishes an inside remainder larger than 150 through bounded content deliver
     { queries: [{ prefix: "src/area" }] },
   );
 
-  assert.match(
-    first,
-    /selection "inside".*total 401.*shown 150.*remaining 251/,
-  );
+  assert.match(first, /selection "inside" 0\+150\/401 partial/m);
 
   const [tail] = pages(first);
 
@@ -446,10 +438,7 @@ it("finishes an inside remainder larger than 150 through bounded content deliver
     tail.args,
   );
 
-  assert.match(
-    rest,
-    /selection "inside".*total 401.*start 150.*shown 251.*remaining 0.*complete/,
-  );
+  assert.doesNotMatch(rest, /^selection "inside"/m);
 
   assert.equal(pages(rest).length, 0);
 
@@ -513,17 +502,9 @@ it("finishes each other section's remainder after its default overview cap", asy
       tail.args,
     );
 
-    assert.match(
-      first,
-      new RegExp(`selection "${name}".*total 61.*shown ${cap}`),
-    );
+    assertSelection(first, { total: 61, shown: cap, scope: `${name}` });
 
-    assert.match(
-      rest,
-      new RegExp(
-        `selection "${name}".*total 61.*start ${cap}.*shown ${61 - cap}.*remaining 0.*complete`,
-      ),
-    );
+    assert.doesNotMatch(rest, new RegExp(`^selection "${name}"`, "m"));
 
     assert.equal(pages(rest).length, 0);
     received.push(...rows(rest));
@@ -663,7 +644,7 @@ it("keeps SQLite map pages equal to maps and rejects changed scopes and malforme
       { queries: [{ prefix: "src/area", more: "doors 3" }] },
     );
 
-    assert.match(exhausted, /start 3.*shown 0.*remaining 0.*complete/);
+    assert.doesNotMatch(exhausted, /^selection\b/m);
     assert.equal(pages(exhausted).length, 0);
 
     assert.match(

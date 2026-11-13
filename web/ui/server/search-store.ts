@@ -1,4 +1,5 @@
 import { createReadStream } from "node:fs";
+import { readFile, stat } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import type { IndexDb } from "../../../src/sqlite/open.ts";
 import type { SearchHit, SearchPage } from "../src/api/search/types.ts";
@@ -6,6 +7,8 @@ import { activeTerms, valuesOf } from "../src/shared/search/model.ts";
 import type { EditorState } from "../src/shared/types/search.ts";
 
 const PREVIEW_LINES = 6;
+const SOURCE_READ_CONCURRENCY = 16;
+const MAX_BUFFERED_SOURCE_BYTES = 1024 * 1024;
 
 type FileRow = { repo: string; path: string; absPath: string };
 
@@ -104,7 +107,7 @@ function fileSelection(db: IndexDb, state: EditorState) {
     .iterate(...bindings);
 }
 
-/** Literal substring matching preserves the UI contract, including punctuation. */
+/** Буквальный поиск подстрок сохраняет пунктуацию и регистр исходных строк. */
 export async function collectSourceHits(
   db: IndexDb,
   world: string,
@@ -114,69 +117,168 @@ export async function collectSourceHits(
 ): Promise<void> {
   const terms = activeTerms(state).map((term) => term.toLowerCase());
 
+  let batch: FileRow[] = [];
+
   for (const file of fileSelection(db, state)) {
     signal.throwIfAborted();
-    const filePosition = collector.total;
 
     if (terms.length === 0) {
-      collector.total += 1;
+      const position = collector.total++;
 
-      if (filePosition < collector.start || filePosition >= collector.end) {
+      if (position < collector.start || position >= collector.end) {
         continue;
       }
+
+      await collectSourceFile(
+        file,
+        world,
+        terms,
+        collector,
+        signal,
+      );
+
+      continue;
     }
 
-    const stream = createReadStream(file.absPath, { encoding: "utf8", signal });
-    const lines = createInterface({ input: stream, crlfDelay: Infinity });
-    let line = 0;
+    batch.push(file);
 
-    try {
-      for await (const text of lines) {
-        signal.throwIfAborted();
-        line += 1;
+    if (batch.length === SOURCE_READ_CONCURRENCY) {
+      await collectSourceBatch(
+        batch,
+        world,
+        terms,
+        collector,
+        signal,
+      );
 
-        if (terms.length > 0) {
-          const lower = text.toLowerCase();
+      batch = [];
+    }
+  }
 
-          if (!terms.some((term) => lower.includes(term))) {
-            continue;
-          }
+  if (batch.length > 0) {
+    await collectSourceBatch(
+      batch,
+      world,
+      terms,
+      collector,
+      signal,
+    );
+  }
+}
 
-          const position = collector.total++;
+async function collectSourceBatch(
+  files: readonly FileRow[],
+  world: string,
+  terms: readonly string[],
+  collector: SearchCollector,
+  signal: AbortSignal,
+): Promise<void> {
+  // Читаем параллельно, но собираем страницу в исходном порядке файлов.
+  const sources = await Promise.allSettled(
+    files.map(async (file) => {
+      const info = await stat(file.absPath);
+      signal.throwIfAborted();
 
-          if (position < collector.start || position >= collector.end) {
-            continue;
-          }
-        }
-
-        appendHit(collector, {
-          world,
-          repo: file.repo,
-          path: file.path,
-          line,
-          text,
-        });
-
-        if (terms.length === 0 && line >= PREVIEW_LINES) {
-          break;
-        }
+      if (info.size > MAX_BUFFERED_SOURCE_BYTES) {
+        return undefined;
       }
 
-      if (line === 0 && terms.length === 0) {
-        appendHit(collector, {
-          world,
-          repo: file.repo,
-          path: file.path,
-          line: 1,
-          text: "",
-        });
+      return readFile(file.absPath, { encoding: "utf8", signal });
+    }),
+  );
+
+  for (const [index, source] of sources.entries()) {
+    signal.throwIfAborted();
+
+    if (source.status === "rejected") {
+      throw source.reason;
+    }
+
+    await collectSourceFile(
+      files[index],
+      world,
+      terms,
+      collector,
+      signal,
+      source.value,
+    );
+  }
+}
+
+async function collectSourceFile(
+  file: FileRow,
+  world: string,
+  terms: readonly string[],
+  collector: SearchCollector,
+  signal: AbortSignal,
+  source?: string,
+): Promise<void> {
+  let line = 0;
+
+  function collectLine(text: string): void {
+    line += 1;
+
+    if (terms.length > 0) {
+      const lower = text.toLowerCase();
+
+      if (!terms.some((term) => lower.includes(term))) {
+        return;
+      }
+
+      const position = collector.total++;
+
+      if (position < collector.start || position >= collector.end) {
+        return;
       }
     }
 
-    finally {
-      lines.close();
-      stream.destroy();
+    appendHit(collector, {
+      world,
+      repo: file.repo,
+      path: file.path,
+      line,
+      text,
+    });
+  }
+
+  if (source !== undefined) {
+    const texts = source.split(/\r\n|\r|\n/);
+    const count = texts.length - (texts[texts.length - 1] === "" ? 1 : 0);
+
+    for (let index = 0; index < count; index += 1) {
+      collectLine(texts[index]);
     }
+
+    return;
+  }
+
+  const stream = createReadStream(file.absPath, { encoding: "utf8", signal });
+  const lines = createInterface({ input: stream, crlfDelay: Infinity });
+
+  try {
+    for await (const text of lines) {
+      signal.throwIfAborted();
+      collectLine(text);
+
+      if (terms.length === 0 && line >= PREVIEW_LINES) {
+        break;
+      }
+    }
+
+    if (line === 0 && terms.length === 0) {
+      appendHit(collector, {
+        world,
+        repo: file.repo,
+        path: file.path,
+        line: 1,
+        text: "",
+      });
+    }
+  }
+
+  finally {
+    lines.close();
+    stream.destroy();
   }
 }
 

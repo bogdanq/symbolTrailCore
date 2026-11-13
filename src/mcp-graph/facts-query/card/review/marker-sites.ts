@@ -3,6 +3,7 @@ import type { Fact } from "../../../../code-index/fact-graph";
 import type { FactSite, QuerySource } from "../../../types.ts";
 import { positionOf, formatLoc, roleWord } from "../shared/index.ts";
 import { groupByKey } from "../shared/grouping.ts";
+import { markFileSection } from "../../../source-delivery/output.ts";
 import {
   siteTail,
   mergeSameSnippet,
@@ -28,8 +29,12 @@ export function pushFiles(
   const byFile = groupByKey(sites, (site) => site.file);
 
   for (const { key: file, items: fileSites } of byFile) {
+    if (lines.length > 1) lines.push("");
+
+    const body: string[] = [];
+
     if (fileSites.length === 1) {
-      lines.push(
+      body.push(
         singleSiteLine(
           src,
           fileSites[0]!,
@@ -38,35 +43,39 @@ export function pushFiles(
           context,
         ),
       );
-
-      continue;
     }
 
-    lines.push(`${base}  ${file}`);
+    else {
+      body.push(`${base} ${file}`);
 
-    const labelled = fileSites.map((site) => {
-      const label = context.parent(site);
+      const labelled = fileSites.map((site) => {
+        const label = context.parent(site);
 
-      return {
-        key: JSON.stringify([site.parent, site.inFunction]),
-        label,
-        site,
-      };
-    });
+        return {
+          key: JSON.stringify([site.parent, site.inFunction]),
+          label,
+          site,
+        };
+      });
 
-    const parents = groupByKey(labelled, (entry) => entry.key);
+      const parents = groupByKey(labelled, (entry) => entry.key);
 
-    for (const { items } of parents) {
-      pushParentGroup(
-        lines,
-        src,
-        fact.name,
-        items,
-        base,
-        dropRepo,
-        context,
-      );
+      for (const { items } of parents) {
+        if (body.length > 1) body.push("");
+
+        pushParentGroup(
+          body,
+          src,
+          fact.name,
+          items,
+          base,
+          dropRepo,
+          context,
+        );
+      }
     }
+
+    for (const line of markFileSection(body)) lines.push(line);
   }
 }
 
@@ -90,7 +99,7 @@ function singleSiteLine(
 
   const label = context.parent(site);
 
-  return `${base}  ${loc} ${siteTail(
+  return `${base} ${loc} ${siteTail(
     site,
     false,
     dropRepo,
@@ -119,9 +128,9 @@ function pushParentGroup(
     snippet: label ? context.snippet(site) : undefined,
   }));
 
-  if (label) lines.push(`${base}    ${label}`);
+  if (label) lines.push(`${base}  ${label}`);
 
-  const indent = label ? `${base}      ` : `${base}    `;
+  const indent = label ? `${base}   ` : `${base}  `;
   const collapse = Boolean(label && sorted.length >= 2);
 
   const rows: { site: FactSite; column?: number }[] = collapse

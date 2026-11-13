@@ -3,7 +3,11 @@ import type { IndexDb } from "./open";
 import { withImmediate } from "./tx";
 import { REPOSITORY_SCHEMA_SQL } from "./schema/repository.ts";
 import { FACT_TABLES_SQL } from "./schema/fact-tables.ts";
-import { FACT_INDEXES } from "./schema/fact-indexes.ts";
+import {
+  FACT_INDEXES,
+  FACT_LIBRARY_INDEX,
+  FACT_CONTEXT_INDEXES,
+} from "./schema/fact-indexes.ts";
 import { FACT_REFCOUNTS_SQL } from "./schema/fact-refcounts.ts";
 import { FACT_VIEW_SQL } from "./schema/fact-view.ts";
 import { HISTORY_SCHEMA_SQL } from "./schema/history.ts";
@@ -58,15 +62,35 @@ function hasLegacyChunkSearch(db: IndexDb): boolean {
   );
 }
 
-/** Создаёт пустую базу; из текущей схемы удаляет только устаревший FTS-индекс. */
+function missingMaintenanceIndexes(db: IndexDb) {
+  const indexes = [FACT_LIBRARY_INDEX, ...FACT_CONTEXT_INDEXES];
+
+  const names = db
+    .prepare<[], { name: string }>(
+      "SELECT name FROM sqlite_schema WHERE type = 'index'",
+    )
+    .all();
+
+  const existing = new Set(names.map((row) => row.name));
+
+  return indexes.filter((index) => !existing.has(index.name));
+}
+
+/** Создаёт базу и совместимо обслуживает вспомогательные индексы текущей схемы. */
 export function applySchema(db: IndexDb): void {
-  if (readSchemaVersion(db) === SCHEMA_VERSION && !hasLegacyChunkSearch(db))
+  if (
+    readSchemaVersion(db) === SCHEMA_VERSION &&
+    !hasLegacyChunkSearch(db) &&
+    missingMaintenanceIndexes(db).length === 0
+  )
     return;
 
   withImmediate(db, () => {
     const version = readSchemaVersion(db);
 
     if (version === SCHEMA_VERSION) {
+      for (const index of missingMaintenanceIndexes(db)) db.exec(index.sql);
+
       db.exec(`
         DROP TRIGGER IF EXISTS chunk_ai;
         DROP TRIGGER IF EXISTS chunk_ad;

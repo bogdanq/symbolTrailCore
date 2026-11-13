@@ -19,7 +19,7 @@ function callText(
 ): string {
   const context = site.snippet ?? site.mark;
 
-  return `call ${site.name}${site.source ? `  ${site.source}` : ""}${context ? `  ${context}` : ""}`;
+  return `call ${site.name}${site.source ? ` ${site.source}` : ""}${context ? ` ${context}` : ""}`;
 }
 
 function calleePlace(
@@ -103,7 +103,7 @@ export function printCallees(
     {
       hoist: ["form"],
       repoHeader: false,
-      pad: inRepo ? 0 : 2,
+      pad: inRepo ? 0 : 1,
       collapseSame: true,
       fileLine: (file) => file,
       one: (site) => [`${siteLoc(site)} ${callText(site)}`],
@@ -111,7 +111,7 @@ export function printCallees(
         if (up.has("form"))
           return [site.mark, site.source, site.snippet]
             .filter(Boolean)
-            .join("  ");
+            .join(" ");
 
         return callText(site);
       },

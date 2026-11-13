@@ -192,6 +192,75 @@ describe("search HTTP → SQLite → source → JSON", () => {
     assert.equal(second.groups[4]?.path, "file54.js");
   });
 
+  it("keeps ordered pages across read batches, mixed line endings and a large source", async () => {
+    const hits: [string, number, string][] = [];
+
+    for (let page = 0; page < 7; page += 1) {
+      const result = await search(
+        "world:alpha repo:web file:bulk- batchNeedle",
+        {
+          page: String(page),
+          pageSize: "17",
+        },
+      );
+
+      assert.equal(result.total, 107);
+
+      hits.push(
+        ...result.groups.flatMap((group) =>
+          group.hits.map((hit): [string, number, string] => [
+            group.path,
+            hit.line,
+            hit.text,
+          ]),
+        ),
+      );
+    }
+
+    const expected: [string, number, string][] = [];
+
+    for (let index = 0; index < 35; index += 1) {
+      const file = `bulk-${String(index).padStart(2, "0")}.ts`;
+
+      expected.push(
+        [file, 1, `batchNeedle ${index} first`],
+        [file, 3, `BATCHNEEDLE ${index} middle`],
+        [file, 4, `batchNeedle ${index} last`],
+      );
+    }
+
+    expected.push(
+      ["bulk-large.ts", 2, "BATCHNEEDLE large"],
+      ["bulk-large.ts", 4, "batchNeedle tail"],
+    );
+
+    assert.deepEqual(hits, expected);
+  });
+
+  it("reads current source content again after a file changes", async () => {
+    const file = path.join(root, "alpha-web-bulk-00.ts");
+    const query = "world:alpha repo:web file:bulk-00.ts updatedNeedle";
+    assert.equal((await search(query)).total, 0);
+    await writeFile(file, "updatedNeedle\r\nUPDATEDNEEDLE");
+
+    try {
+      const result = await search(query);
+      assert.equal(result.total, 2);
+
+      assert.deepEqual(
+        result.groups[0]?.hits.map((hit) => hit.line),
+        [1, 2],
+      );
+    }
+
+    finally {
+      await writeFile(
+        file,
+        "batchNeedle 0 first\n\nBATCHNEEDLE 0 middle\nbatchNeedle 0 last\n",
+      );
+    }
+  });
+
   it("keeps empty files discoverable", async () => {
     const page = await search("world:alpha repo:web file:empty.js");
 
@@ -465,6 +534,28 @@ async function seed(root: string): Promise<void> {
               ["web", "Файл.ts", "const значение = 1;", null],
               ["ui", "b.js", "foo();", null],
               ["web", "a.test.js", "testOnly();", "test"],
+              ...Array.from({ length: 35 }, (_, index) => {
+                const newline = ["\n", "\r\n", "\r"][index % 3];
+
+                return [
+                  "web",
+                  `bulk-${String(index).padStart(2, "0")}.ts`,
+                  [
+                    `batchNeedle ${index} first`,
+                    "",
+                    `BATCHNEEDLE ${index} middle`,
+                    `batchNeedle ${index} last`,
+                    "",
+                  ].join(newline),
+                  null,
+                ];
+              }),
+              [
+                "web",
+                "bulk-large.ts",
+                `${"x".repeat(65535)}\r\nBATCHNEEDLE large\r${"x".repeat(1024 * 1024)}\nbatchNeedle tail`,
+                null,
+              ],
               ...Array.from({ length: 55 }, (_, index) => [
                 "pages",
                 `file${String(index).padStart(2, "0")}.js`,
@@ -502,12 +593,26 @@ async function seed(root: string): Promise<void> {
         continue;
       }
 
+      db.exec(`
+        INSERT INTO fact_file(repo, file)
+          SELECT repo, id FROM file WHERE repo = 'web';
+        INSERT INTO fact_string(value)
+          VALUES ('dead'), ('testOnly'), ('live'), ('testCall'), ('prodCall');
+      `);
+
       for (const [index, name] of ["dead", "testOnly", "live"].entries()) {
         const fact = db
           .prepare(
-            "INSERT INTO fact(repo, file, line, role, name, symbol) VALUES ('web', 'a.js', ?, 'decl', ?, ?)",
+            `INSERT INTO fact_data(repo, file_id, line, role, name, symbol_id)
+              SELECT 'web', ff.id, ?, 'decl', ?, s.id
+              FROM fact_file ff, fact_string s
+              WHERE ff.repo = 'web' AND ff.file = 'a.js' AND s.value = ?`,
           )
-          .run(index + 1, name, name);
+          .run(
+            index + 1,
+            name,
+            name,
+          );
 
         db.prepare("INSERT INTO decl(fact_id, signature) VALUES (?, ?)").run(
           fact.lastInsertRowid,
@@ -515,9 +620,22 @@ async function seed(root: string): Promise<void> {
         );
       }
 
-      db.exec(`INSERT INTO fact(repo, file, line, role, name, symbol, origin_symbol) VALUES
-        ('web', 'a.test.js', 1, 'call', 'testOnly', 'testCall', 'testOnly'),
-        ('web', 'a.js', 8, 'call', 'live', 'prodCall', 'live')`);
+      db.exec(`
+        INSERT INTO fact_data(
+          repo, file_id, line, role, name, symbol_id, origin_symbol_id
+        )
+        SELECT 'web', ff.id, 1, 'call', 'testOnly', s.id, target.id
+        FROM fact_file ff, fact_string s, fact_string target
+        WHERE ff.repo = 'web' AND ff.file = 'a.test.js'
+          AND s.value = 'testCall' AND target.value = 'testOnly';
+        INSERT INTO fact_data(
+          repo, file_id, line, role, name, symbol_id, origin_symbol_id
+        )
+        SELECT 'web', ff.id, 8, 'call', 'live', s.id, target.id
+        FROM fact_file ff, fact_string s, fact_string target
+        WHERE ff.repo = 'web' AND ff.file = 'a.js'
+          AND s.value = 'prodCall' AND target.value = 'live';
+      `);
     }
 
     finally {

@@ -29,12 +29,12 @@ export function findPointSections(
       ? printNamedHits(
           src,
           group.items,
-          group.repo ? 0 : 2,
+          group.repo ? 0 : 1,
         )
       : printFindHits(
           src,
           group.items,
-          group.repo ? 0 : 2,
+          group.repo ? 0 : 1,
         ),
   }));
 }

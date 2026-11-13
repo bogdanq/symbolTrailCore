@@ -32,7 +32,7 @@ it("merges many distinct names with linear name reads through the public list re
 
   const lines = printSiteList(sites, listSpec({ mergeSnippet: true }));
 
-  assert.deepEqual(lines, ["a.js", `  1:1 ${names.join(" ")}`]);
+  assert.deepEqual(lines, ["a.js", ` 1:1 ${names.join(" ")}`]);
   assert.ok(reads <= names.length * 4, `${reads} name reads`);
 });
 
@@ -51,7 +51,7 @@ it("keeps the first occurrence column of duplicate names before sorting merged n
 
   assert.deepEqual(printSiteList(sites, listSpec({ mergeSnippet: true })), [
     "a.js",
-    "  1:10 early late",
+    " 1:10 early late",
   ]);
 
   assert.deepEqual(
@@ -84,7 +84,7 @@ it("renders an unmarked leaf once while preserving the shorter packed output", (
     }),
   );
 
-  assert.deepEqual(lines, ["a.js", `  1 2 3 ${text}`]);
+  assert.deepEqual(lines, ["a.js", ` 1 2 3 ${text}`]);
   assert.equal(renders, sites.length);
 });
 
@@ -114,6 +114,6 @@ it("preserves separate marked leaf text when packing its unmarked form is longer
     }),
   );
 
-  assert.deepEqual(lines, ["a.js", "  2 original", "  2 original"]);
+  assert.deepEqual(lines, ["a.js", " 2 original", " 2 original"]);
   assert.deepEqual(rendered, [undefined, ranges[0], undefined, ranges[1]]);
 });

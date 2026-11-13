@@ -53,12 +53,12 @@ for (const exported of [true, false]) {
         assert.match(card, /inside 1 of 1/);
 
         assert.equal(
-          card.match(/fanIn 2/g)?.length,
+          card.match(/fanIn=2/g)?.length,
           2,
           card,
         );
 
-        assert.doesNotMatch(card, /fanIn 3/);
+        assert.doesNotMatch(card, /fanIn=3/);
       }
     });
   });

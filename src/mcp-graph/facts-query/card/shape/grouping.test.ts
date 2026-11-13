@@ -1,3 +1,4 @@
+import { assertSelection } from "../../../selection-assertion-fixture.ts";
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { parseMcpCall } from "../../../cli/parse-call.ts";
@@ -37,13 +38,13 @@ function shapeFixture() {
   return indexFromMaps(graphs, { root: "/fixture" });
 }
 
-function assertRootSummaries(text: string): void {
-  const firstRepo = text.indexOf("\none\n");
+function assertRootSummaries(text: string, complete: boolean): void {
+  const firstRepo = text.indexOf("\nrepo one\n");
   const summaries = [...text.matchAll(/^selection "foo\([^\n]+/gm)];
 
   assert.equal(
     summaries.length,
-    2,
+    complete ? 0 : 2,
     text,
   );
 
@@ -69,15 +70,15 @@ it("shape keeps form-wide coverage above repository groups on overview and all p
       { queries: [{ name: "foo", ...(more ? { more } : {}) }] },
     );
 
-    assertRootSummaries(text);
-    assert.match(text, /^foo  8 calls · 4 files/);
+    assertRootSummaries(text, Boolean(more));
+    assert.match(text, /^foo calls=8 files=4/);
 
-    assert.match(
-      text,
-      new RegExp(
-        `selection "foo\\(\\)" · total 4 · start 0 · shown ${more ? 4 : 3}`,
-      ),
-    );
+    assertSelection(text, {
+      total: 4,
+      shown: more ? 4 : 3,
+      start: 0,
+      scope: `foo()`,
+    });
   }
 });
 
@@ -110,18 +111,12 @@ it("shape retains both repository identities and form totals across its address 
     rest,
   );
 
-  assert.doesNotMatch(rest, /^one$/m);
-  assert.match(rest, /^foo  8 calls · 4 files/);
+  assert.doesNotMatch(rest, /^repo one$/m);
+  assert.match(rest, /^foo calls=8 files=4/);
 
-  assert.match(
-    rest,
-    /^selection "foo\(\)" · total 4 · start 3 · shown 1 · remaining 0 · complete$/m,
-  );
+  assert.doesNotMatch(rest, /^selection "foo\(\)"/m);
 
-  assert.match(
-    rest,
-    /^selection "foo\(arg\)" · total 4 · start 3 · shown 1 · remaining 0 · complete$/m,
-  );
+  assert.doesNotMatch(rest, /^selection "foo\(arg\)"/m);
 
   assert.doesNotMatch(rest, /^page /m);
 });

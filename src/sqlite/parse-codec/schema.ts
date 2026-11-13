@@ -15,6 +15,7 @@ export function isParsedFile(value: unknown): value is ParsedFile {
       typeof value.contentHash === "string") &&
     (value.affectsGlobalScope === undefined ||
       typeof value.affectsGlobalScope === "boolean") &&
+    (value.references === undefined || isReferences(value.references)) &&
     Array.isArray(value.imports) &&
     Array.isArray(value.facts) &&
     record(value.draft.local) &&
@@ -24,11 +25,23 @@ export function isParsedFile(value: unknown): value is ParsedFile {
   );
 }
 
+function isReferences(value: unknown): boolean {
+  return (
+    record(value) &&
+    ["paths", "types", "imports", "relativeImports"].every(
+      (key) =>
+        Array.isArray(value[key]) &&
+        value[key].every((item: unknown) => typeof item === "string"),
+    )
+  );
+}
+
 export function parsedMetadata(parsed: ParsedFile): ParsedMetadata {
   return {
     id: parsed.id,
     imports: parsed.imports,
     draft: parsed.draft,
+    ...(parsed.references ? { references: parsed.references } : {}),
     ...(parsed.contentHash ? { contentHash: parsed.contentHash } : {}),
     ...(parsed.affectsGlobalScope !== undefined
       ? { affectsGlobalScope: parsed.affectsGlobalScope }

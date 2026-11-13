@@ -58,7 +58,7 @@ it("callers packs repeated reads without dropping their addresses", async () => 
   );
 
   assert.match(text, /\n\s+2 3 4 read/);
-  assert.match(text, /selection · total 4 · start 0 · shown 4 · remaining 0/);
+  assert.doesNotMatch(text, /^selection\b/m);
   assert.equal((text.match(/\bread\b/g) ?? []).length, 2);
 });
 
@@ -86,7 +86,7 @@ it("dead retains each candidate name and address in the selected file", async ()
     { queries: [{ src: "a.js" }] },
   );
 
-  assert.match(text, /selection · total 3 · start 0 · shown 3 · remaining 0/);
+  assert.doesNotMatch(text, /^selection\b/m);
   assert.doesNotMatch(text, /outside/);
 
   for (const line of [2, 3, 4]) {
@@ -102,7 +102,7 @@ it("find packs points without changing the raw selection", async () => {
   );
 
   assert.match(text, /\n\s+2 3 4(?:\s|$)/);
-  assert.match(text, /selection · total 5 · start 0 · shown 5 · remaining 0/);
+  assert.doesNotMatch(text, /^selection\b/m);
 });
 
 it("callees keeps arguments separate when packing locations", async () => {
@@ -138,7 +138,7 @@ it("callees keeps arguments separate when packing locations", async () => {
 
   assert.match(text, /\n\s+2 3 \(value\)/);
   assert.match(text, /\n\s+4 \(other\)/);
-  assert.match(text, /selection · total 3/);
+  assert.doesNotMatch(text, /^selection\b/m);
 });
 
 it("shape keeps hidden indexed parents separate", async () => {
@@ -194,7 +194,7 @@ it("packed callers pages retain the exact remaining occurrences", async () => {
   );
 
   assert.match(first, /\n\s+2 3 read/);
-  assert.match(rest, /selection · total 4 · start 3 · shown 1 · remaining 0/);
+  assert.doesNotMatch(rest, /^selection\b/m);
   assert.match(rest, /b.js:4 read/);
   assert.doesNotMatch(rest, /^page /m);
 });
@@ -243,7 +243,7 @@ it("keeps two indexed ranges on one line when current source is unavailable", as
   );
 
   assert.match(text, /2@10-15 2@10-21/);
-  assert.match(text, /selection · total 3/);
+  assert.doesNotMatch(text, /^selection\b/m);
 });
 
 it("wraps packed callers locations without truncation", async () => {
@@ -365,7 +365,7 @@ it("callees retains short standalone rows when packing spans would grow them", a
 
   assert.match(text, /\n\s+2\n\s+3(?:\n|$)/);
   assert.doesNotMatch(text, /@20-25|@30-35/);
-  assert.match(text, /selection · total 2 · start 0 · shown 2 · remaining 0/);
+  assert.doesNotMatch(text, /^selection\b/m);
 });
 
 it("retains shared full snippets for different calls on the same line", async () => {
@@ -404,7 +404,7 @@ it("retains shared full snippets for different calls on the same line", async ()
       { queries: [{ file: "a.js", symbol: "foo" }] },
     );
 
-    assert.match(text, /callers 2/);
+    assert.match(text, /callers=2/);
     assert.match(text, /one two/);
     assert.equal(text.split("one(a); two(b);").length - 1, 1);
   });
@@ -450,7 +450,7 @@ it("callees supplies identical inline code once across different called names", 
       { queries: [{ file: "b.js", symbol: "host" }] },
     );
 
-    assert.match(text, /selection · total 2 · start 0 · shown 2 · remaining 0/);
+    assert.doesNotMatch(text, /^selection\b/m);
     assert.match(text, /call one/);
     assert.match(text, /call two/);
     assert.equal(text.split("one(a); two(b);").length - 1, 1);

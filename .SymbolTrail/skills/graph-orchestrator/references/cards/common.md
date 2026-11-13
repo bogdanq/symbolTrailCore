@@ -15,19 +15,21 @@ One call shares a SQLite read snapshot and source-read cache without freezing fi
 ## Locations and grouping
 
 - `[1]`, `[2]` label batch elements, each owning its continuations; single elements have no extra heading.
-- Two-space indentation belongs to the preceding heading. Repo headings scope sections/files; equal paths in different repos stay distinct.
+- One-space indentation per metadata level belongs to the preceding heading. Numbered source has no outer indentation. Repo headings scope sections/files; equal paths in different repos stay distinct.
 - `a.js:4:10-18`: declaration at column 10, inclusive lines 4–18; `a.js:4-18` omits column. Single-line declarations omit end lines. Bare numbers under files are locations, not source.
 - Parent `bar:4:1-18` is an enclosing declaration, not another use. Signatures may retain defaults without a body. Omitted roles/names inherit from their group; mixed roles remain explicit.
-- Counts are indexed sites, including separate occurrences on one line. Coordinate packing (`12:3 18:7 read value`) can reduce rows without snippets, but drops no locations and preserves element/section/page, repo/file and format-specific parent boundaries. Shared rows do not prove equivalent arguments or behavior. Inline snippets follow two spaces.
+- Counts are indexed sites, including separate occurrences on one line. Coordinate packing (`12:3 18:7 read value`) can reduce rows without snippets, but drops no locations and preserves element/section/page, repo/file and format-specific parent boundaries. Shared rows do not prove equivalent arguments or behavior. Inline snippets follow one service space; their text stays unchanged.
 - `@start-end`: indexed UTF-16 call/declaration offsets, retained by some formats when current coordinates are unavailable. In `12:3@100-110 12:18@115-125` each coordinate owns its range. Multiline receivers use the name's location; invalid current ranges omit column.
 - `binding name file:line[:column]` is a variable/parameter, not another call or implementation proof. Repeated/already represented addresses are suppressed per card; cross-snapshot targets can add `repo NAME`.
 - Public transitions are `page`, `open`, `restart`; internal examples may use `next`. Their protocol is in [pages](pages.md).
+
+Service fields are separated by one space, without trailing service whitespace. Files, parent groups and sections are separated by one blank line. Compacting separators does not rewrite signatures, snippets, source or raw diff.
 
 ## Counts and coverage
 
 `candidates N · union|intersection|scip · complete|partial` lists possible targets; `partial` means unresolved declarations remain. This completeness is independent of selection/delivery. Opening a candidate does not confirm the originating relation or runtime path.
 
-`selection` / `selection "scope"` counts `total/start/shown/remaining` before visual grouping; units and semantic folding follow each card. It describes a logical selection page even across delivery fragments. `complete` covers that scope/element, not source, runtime coverage or executed tests. Initial map/shape also count complete scopes; scoped replies give no overall progress. `remaining 0` ends address paging but can leave content tails.
+`selection 0+40/123 partial` means start=0, shown=40, total=123, remaining=83 before visual grouping. Named scopes use `selection "scope" 0+40/123 partial`. Completed summaries are omitted independently for each section and batch element. Initial map/shape keep aggregate partial coverage while scopes remain unfinished. Address completeness is independent of content delivery and target-candidate completeness; content tails can remain after address paging ends.
 
 `delivery` reports `total/start/shown/remaining` in UTF-16 characters of the logical card, independently of selected sites. Its `line`/`column` locate the fragment; an optional `source` pointer identifies a continued block. `delivery.shown` is the exact fragment length after the summary, excluding the following command. Address commands follow the body. Follow [pages](pages.md) for required tails.
 
@@ -45,11 +47,11 @@ All text, including addresses, code, summaries and continuations, shares 16000 U
 
 Tool-specific body selection stays in each card.
 
-`source b.js:4-7` introduces numbered current lines, optionally with `repo NAME`. Callers/callees/review can supply full function/method/class bodies. Blocks require matching current declaration identity/spans; addresses can remain indexed when current source cannot be verified.
+`[SOURCE] b.js` introduces numbered current lines under the current repository scope. Each row is a number, one service space and the original source line, with no outer indentation. Original code indentation and trailing whitespace stay unchanged. Fully numbered ranges omit redundant range headings; content-tail pointers retain file/range and fragment positions. Callers/callees/review can supply full function/method/class bodies. Blocks require matching current declaration identity/spans; addresses can remain indexed when current source cannot be verified.
 
-Only delivered text establishes coverage. Headers name full logical blocks, not necessarily the current fragment. Split lines remain incomplete until continued.
+Only delivered text establishes coverage. Source headers identify files; numbered rows carry delivered coverage and can contain sparse ranges. Split lines remain incomplete until continued.
 
-Lines are emitted once per logical query by repo/file/line; overlapping later blocks contain only missing portions. Covered snippets are suppressed. Batch elements, including duplicates, retain independent source context and can be replayed separately.
+Shown source is remembered until the MCP session ends; `context already delivered` means reuse prior text. `more: "all"` does not reset coverage; file edits invalidate that file's coverage.
 
 Bodies, binding statements and snippets have no per-item or per-card code cap; large text uses content tails. Fragments can split blocks or long lines; delivery positions and source pointers locate them. Follow needed tails before reading those ranges from disk.
 

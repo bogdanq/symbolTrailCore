@@ -57,12 +57,12 @@ it("keeps source pointers and exact offsets in repository-grouped callers tails"
       reply = await replay(graph, fragment.next);
     }
 
-    assert.equal((complete.match(/^source uses\.js:1-4$/gm) ?? []).length, 1);
-    assert.equal((complete.match(/^  source uses\.js:1-4$/gm) ?? []).length, 1);
+    assert.equal((complete.match(/^\[SOURCE\] uses\.js$/gm) ?? []).length, 2);
+    assert.equal((complete.match(/^repo (?:left|right)$/gm) ?? []).length, 2);
 
     let sourceTails = 0;
     let splitLines = 0;
-    let indentedTails = 0;
+    const repositories = new Set<string>();
 
     for (const fragment of fragments) {
       const prefix = complete.slice(0, fragment.start);
@@ -82,19 +82,24 @@ it("keeps source pointers and exact offsets in repository-grouped callers tails"
         fragment.heading,
       );
 
-      if (!/^(?:  )?\d+  /.test(current)) continue;
+      if (!/^\d+ /.test(current)) continue;
 
       sourceTails++;
 
       if (column > 0) splitLines++;
 
-      if (/^  \d+  /.test(current)) indentedTails++;
+      const repo = fragment.heading.match(/ repo (left|right)$/)?.[1];
 
-      assert.match(fragment.heading, / · source uses\.js:1-4$/);
+      if (repo) repositories.add(repo);
+
+      assert.match(
+        fragment.heading,
+        / · source uses\.js:1-4 repo (?:left|right)$/,
+      );
     }
 
     assert.ok(sourceTails >= 2, String(sourceTails));
     assert.ok(splitLines >= 2, String(splitLines));
-    assert.ok(indentedTails >= 1, String(indentedTails));
+    assert.deepEqual([...repositories].sort(), ["left", "right"]);
   });
 });

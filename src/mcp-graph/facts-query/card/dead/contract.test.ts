@@ -1,3 +1,4 @@
+import { assertSelection } from "../../../selection-assertion-fixture.ts";
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import * as fs from "node:fs";
@@ -123,12 +124,7 @@ it("keeps the 80-item catalog overview and delivers every remaining declaration 
           { queries: [query] },
         );
 
-        assert.match(
-          first,
-          new RegExp(
-            `total ${count}.*shown ${Math.min(count, 80)}.*remaining ${Math.max(0, count - 80)}`,
-          ),
-        );
+        assertSelection(first, { total: count, shown: Math.min(count, 80) });
 
         if (count <= 80) {
           assert.doesNotMatch(first, /^page /m);
@@ -149,7 +145,7 @@ it("keeps the 80-item catalog overview and delivers every remaining declaration 
           next.args,
         );
 
-        assert.match(rest, /start 80.*shown 1.*remaining 0.*complete/);
+        assert.doesNotMatch(rest, /^selection\b/m);
         assert.doesNotMatch(rest, /^page /m);
 
         assert.equal(
@@ -199,7 +195,7 @@ it("preserves src and repo through pages and rejects changing their scope", asyn
         next.args,
       );
 
-      assert.match(rest, /start 80.*shown 1.*remaining 0.*complete/);
+      assert.doesNotMatch(rest, /^selection\b/m);
       assert.doesNotMatch(rest, /^left$/m);
 
       for (const changed of [{ src: "a.js" }, { repo: "left" }]) {
@@ -245,8 +241,8 @@ it("keeps manual file subsets inside the required src scope", async () => {
         },
       );
 
-      assert.match(subset, /selection "area\/candidates.js"/);
-      assert.match(subset, /total 3.*shown 3.*complete/);
+      assert.doesNotMatch(subset, /^selection\b/m);
+      assert.doesNotMatch(subset, /^selection\b/m);
       assert.doesNotMatch(subset, /outside|\btarget\b/);
 
       const outside = await runCardTool(
@@ -257,7 +253,7 @@ it("keeps manual file subsets inside the required src scope", async () => {
         },
       );
 
-      assert.match(outside, /total 0.*complete/);
+      assert.doesNotMatch(outside, /^selection\b/m);
       assert.doesNotMatch(outside, /decl outside/);
     }
   });
@@ -297,7 +293,7 @@ it("bounds independent dead batch replies and delivers every catalog item throug
       Array.from({ length: 2000 }, (_, index) => `candidate${index}`),
     );
 
-    assert.match(block, /total 2000.*shown 2000.*complete/);
+    assert.doesNotMatch(block, /^selection\b/m);
 
     assert.doesNotMatch(
       block,
@@ -373,7 +369,7 @@ it("keeps test-only production candidates and excludes service declarations", as
         { queries: [{ src: "." }] },
       );
 
-      assert.match(catalog, /dead prod 3 · test 1/);
+      assert.match(catalog, /dead prod=3 test=1/);
       assert.match(catalog, /target/);
       assert.match(catalog, /parameter/);
       assert.doesNotMatch(catalog, /anonymous|constructor|field|testCandidate/);
@@ -423,7 +419,7 @@ for (const extension of ["js", "ts"]) {
             text,
           );
 
-          assert.match(text, /total 4.*shown 4.*complete/);
+          assert.doesNotMatch(text, /^selection\b/m);
 
           const addresses = [...text.matchAll(/\b1:(\d+)/g)].map((match) =>
             Number(match[1]),

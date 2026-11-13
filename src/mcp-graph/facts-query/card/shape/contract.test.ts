@@ -1,3 +1,4 @@
+import { assertSelection } from "../../../selection-assertion-fixture.ts";
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { writeFileSync } from "node:fs";
@@ -150,7 +151,7 @@ it("counts equal shape file paths in different repositories separately", async (
       { queries: [query] },
     );
 
-    assert.match(reply, /^foo  2 calls · 2 files/);
+    assert.match(reply, /^foo calls=2 files=2/);
   }
 });
 
@@ -198,7 +199,7 @@ it("delivers full long shape snippets before continuing the remaining indexed pl
       args,
     );
 
-    assert.match(first, /total 20.*shown 16.*remaining 4/);
+    assert.match(first, /^selection 0\+16\/20 partial/m);
     assert.equal((first.match(/x{5000}/g) ?? []).length, 16);
 
     const next = nextPage(first);
@@ -209,7 +210,7 @@ it("delivers full long shape snippets before continuing the remaining indexed pl
       next.args,
     );
 
-    assert.match(rest, /start 16.*shown 4.*remaining 0.*complete/);
+    assert.doesNotMatch(rest, /^selection\b/m);
     assert.equal((rest.match(/x{5000}/g) ?? []).length, 4);
     assert.doesNotMatch(rest, /^\s*page |context limited|truncated/m);
   });
@@ -284,7 +285,7 @@ it("preserves zero/false and every shape selector across pages and rejects chang
       { queries: [query] },
     );
 
-    assert.match(first, /total 20.*shown 16.*remaining 4/);
+    assert.match(first, /selection "api.foo\(\)" 0\+16\/20 partial/m);
 
     assert.equal(
       await runCardTool(
@@ -312,7 +313,7 @@ it("preserves zero/false and every shape selector across pages and rejects chang
       rest,
     );
 
-    assert.match(rest, /start 16.*shown 4.*complete/);
+    assert.doesNotMatch(rest, /^selection\b/m);
     const raw: unknown = next.args.queries;
     assert.ok(Array.isArray(raw));
     const selectors = raw[0] as Record<string, unknown>;
@@ -347,7 +348,7 @@ it("preserves zero/false and every shape selector across pages and rejects chang
       { queries: [fileQuery] },
     );
 
-    assert.match(selectedFile, /^foo  1 calls · 1 files/);
+    assert.match(selectedFile, /^foo calls=1 files=1/);
 
     assert.equal(
       await runCardTool(
@@ -448,7 +449,7 @@ for (const extension of ["js", "ts"]) {
               );
             }
 
-            assert.match(rest, /start 1.*shown 2.*complete/);
+            assert.doesNotMatch(rest, /^selection\b/m);
           });
         }
       });
@@ -528,9 +529,9 @@ it("refreshes shape source context without changing recorded forms or cached sit
       next.args,
     );
 
-    assert.match(rest, /start 16.*shown 4.*complete/);
+    assert.doesNotMatch(rest, /^selection\b/m);
     assert.match(rest, /foo\(y\)/);
-    assert.match(rest, /selection "foo\(x\)"/);
+    assert.doesNotMatch(rest, /^selection\b/m);
     assert.doesNotMatch(rest, /view-changed/);
   });
 });
@@ -568,7 +569,7 @@ it("bounds the shape batch response and delivers every selection's complete cont
     assert.ok((reply.match(/x/g) ?? []).length < 16_000);
 
     for (const block of blocks) {
-      assert.match(block, /total 16.*shown 16.*remaining 0.*complete/);
+      assert.doesNotMatch(block, /^selection\b/m);
       assert.match(block, /^delivery .*partial/m);
       assert.match(block, /^page shape/m);
 
@@ -609,12 +610,7 @@ it("preserves empty shapes, exact boundaries, manual form/all and input errors",
       { queries: [{ name: "foo" }] },
     );
 
-    assert.match(
-      first,
-      new RegExp(
-        `total ${count}.*shown ${Math.min(16, count)}.*remaining ${Math.max(0, count - 16)}`,
-      ),
-    );
+    assertSelection(first, { total: count, shown: Math.min(16, count) });
 
     assert.equal(/^\s*page /m.test(first), count > 16);
 
@@ -634,7 +630,7 @@ it("preserves empty shapes, exact boundaries, manual form/all and input errors",
       { queries: [{ name: "foo", form: "foo(missing)" }] },
     );
 
-    assert.match(absent, /^foo  0 calls · 0 files/);
+    assert.match(absent, /^foo calls=0 files=0/);
     assert.doesNotMatch(absent, /^\s*page /m);
   }
 

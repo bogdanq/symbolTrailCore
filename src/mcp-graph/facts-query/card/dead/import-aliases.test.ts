@@ -74,7 +74,7 @@ for (const extension of ["js", "ts"]) {
             );
 
             assert.equal(stored, memory);
-            assert.match(stored, /^dead .*  2$/m);
+            assert.match(stored, /^dead .* 2$/m);
             assert.match(stored, /unused/);
             assert.match(stored, /renamed/);
             assert.doesNotMatch(stored, /\btarget\b/);

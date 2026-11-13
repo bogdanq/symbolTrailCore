@@ -87,7 +87,7 @@ function assertSeparateCallers(source: QuerySource): string {
   assert.ok(contractCallers.sites.every((site) => site.role === "ref"));
 
   const card = callersCard(source, query);
-  assert.match(card, /^callers 4 · 1 files$/m);
+  assert.match(card, /^callers=4 files=1$/m);
 
   const valueCallers = queryCallers(source, {
     file: "original.ts",

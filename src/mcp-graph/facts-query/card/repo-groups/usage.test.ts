@@ -27,26 +27,26 @@ for (const tool of ["callers", "find"] as const) {
     for (const repo of ["one", "two"]) {
       assert.equal(
         repoHeaders(text, repo),
-        repo === "one" ? 0 : 1,
+        1,
         text,
       );
     }
 
     assert.equal(
       (text.match(/\bone\b/g) ?? []).length,
-      1,
+      2,
       text,
     );
 
     assert.match(text, /^foo\s+a\.js:1 repo one\s+/);
 
-    const two = text.slice(text.indexOf("\ntwo\n"));
+    const two = text.slice(text.indexOf("\nrepo two\n"));
 
     assert.match(two, /b\.js:2 call foo/);
     assert.match(two, /read 1/);
     assert.match(two, /b\.js:3 read/);
     assert.match(two, /b\.test\.js:2/);
-    assert.match(two, /test  1 call/);
+    assert.match(two, /test 1 call/);
   });
 }
 
@@ -104,9 +104,9 @@ it("callers: groups a foreign binding even when its repository has no consumers"
   );
 
   assert.match(text, /^target\s+target\.js:1 repo library\s+/);
-  assert.match(text, /callers 1 · 1 files/);
-  assert.match(text, /^app\n\s+use\.js:1 call handler/m);
-  assert.match(text, /^bindings\n  binding handler binding\.js:1$/m);
+  assert.match(text, /callers=1 files=1/);
+  assert.match(text, /^repo app\n\s+use\.js:1 call handler/m);
+  assert.match(text, /^repo bindings\n binding handler binding\.js:1$/m);
 
   assert.equal(
     (text.match(/\bbindings\b/g) ?? []).length,
@@ -155,12 +155,12 @@ it("callers: preserves repository counts and categories without prioritizing cal
   );
 
   assert.equal(
-    text.match(/b\.js  3 call/g)?.length,
+    text.match(/b\.js 3 call/g)?.length,
     1,
     text,
   );
 
-  assert.match(text, /fanIn 8/);
+  assert.match(text, /fanIn=8/);
   assert.match(text, /page callers/);
   assert.match(text, /repos covered "one" 5\/5, "two" 0\/5/);
 
@@ -181,6 +181,6 @@ it("callers: preserves repository counts and categories without prioritizing cal
     next.args,
   );
 
-  assert.match(rest, /two\n\s+b.js  3 call/);
-  assert.match(rest, /remaining 0.*complete/);
+  assert.match(rest, /two\n\s+b.js 3 call/);
+  assert.doesNotMatch(rest, /^selection\b/m);
 });

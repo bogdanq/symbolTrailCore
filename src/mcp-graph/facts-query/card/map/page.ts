@@ -38,7 +38,7 @@ export function areaPages(
       rows: slice.doors.map((door) => ({
         repo: door.repo,
         symbol: door.symbol,
-        text: `${door.name}   ${door.file}:${door.line}   fanIn ${door.fanIn}`,
+        text: `${door.name} ${door.file}:${door.line} fanIn=${door.fanIn}`,
         declaration: door,
       })),
       cap: limitOf(src, "MAP_DOORS"),

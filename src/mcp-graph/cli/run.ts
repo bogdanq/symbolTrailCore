@@ -1,6 +1,7 @@
 /** One-shot argv / stdin → тот же текст, что tool. Не сервер. */
 import { TOOL_NAMES, runCardToolLoaded } from "../dispatch";
 import { parseMcpCall } from "./parse-call";
+import { SourceDeliverySession } from "../source-delivery/session.ts";
 
 const USAGE = `SymbolTrail MCP CLI, один вызов (тот же текст, что tool):
 
@@ -56,7 +57,12 @@ export async function runCli(argv: string[]): Promise<number> {
     return 1;
   }
 
-  const text = await runCardToolLoaded(call.tool, call.args);
+  const text = await runCardToolLoaded(
+    call.tool,
+    call.args,
+    new SourceDeliverySession(),
+  );
+
   const body = typeof text === "string" ? text : text.error;
   process.stdout.write(`${body}\n`);
 

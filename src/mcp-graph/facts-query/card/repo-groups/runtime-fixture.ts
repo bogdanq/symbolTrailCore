@@ -14,6 +14,10 @@ export type RuntimeFixture = IntegrationFixture & {
   client: Client;
   root: string;
   env: Record<string, string>;
+  call: (
+    tool: string,
+    args: Record<string, unknown>,
+  ) => ReturnType<Client["callTool"]>;
   cli: (
     tool: string,
     args: Record<string, unknown>,
@@ -98,22 +102,51 @@ export function withRuntimeFixture(
           db.close();
         }
 
-        const transport = new StdioClientTransport({
-          command: process.execPath,
-          args: ["--import", loader, path.join(root, "src/mcp-graph/index.ts")],
-          cwd: root,
-          env,
-          stderr: "pipe",
-        });
+        function createTransport(): StdioClientTransport {
+          const transport = new StdioClientTransport({
+            command: process.execPath,
+            args: [
+              "--import",
+              loader,
+              path.join(root, "src/mcp-graph/index.ts"),
+            ],
+            cwd: root,
+            env,
+            stderr: "pipe",
+          });
 
-        transport.stderr?.on("data", () => {});
-        await client.connect(transport);
+          transport.stderr?.on("data", () => {});
+
+          return transport;
+        }
+
+        await client.connect(createTransport());
 
         await run({
           ...fixture,
           client,
           root,
           env,
+          call: async (tool, args) => {
+            const connection = new Client({
+              name: "card-repos-runtime",
+              version: "1",
+            });
+
+            const transport = createTransport();
+
+            try {
+              await connection.connect(transport);
+
+              return await connection.callTool({ name: tool, arguments: args });
+            }
+
+            finally {
+              if (transport.pid !== null) process.kill(transport.pid);
+
+              await connection.close();
+            }
+          },
           cli: (tool, args) =>
             spawnSync(
               process.execPath,
@@ -138,5 +171,6 @@ export function withRuntimeFixture(
         }
       }
     },
+    1000,
   );
 }

@@ -4,6 +4,7 @@ import { PoolLifecycle } from "./lifecycle.ts";
 import type { PoolExecution } from "./types.ts";
 import { materializeTask } from "../task.ts";
 import { semanticBytes } from "../payload-window.ts";
+import { copyInlineContext } from "../immutable-context.ts";
 import { contextForWorker } from "../worker-context.ts";
 import {
   PersistentTscSessions,
@@ -16,9 +17,9 @@ function createInlineResolver({
   profile,
   queue,
 }: PoolExecution) {
-  // IPC раньше изолировал объявления; одной копии контекста достаточно для всего запуска.
+  // Собственные неизменяемые объявления разделяются; изменяемые данные остаются изолированы.
   return createFileResolver(
-    structuredClone(contextForWorker(context, queue.jobsForWorker(0))),
+    copyInlineContext(contextForWorker(context, queue.jobsForWorker(0))),
     (name) => progress.observe({ type: "types", name }, process.pid),
     (name, phase) =>
       progress.observe({ type: "context", name, phase }, process.pid),

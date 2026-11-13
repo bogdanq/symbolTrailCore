@@ -53,7 +53,7 @@ describe("callees", () => {
       const text = calleesCard(src, { file: "a.js", symbol: "foo" });
 
       assert.equal(nextCount(text, "callees"), 0);
-      assert.ok(text.includes("calls 2"), text);
+      assert.ok(text.includes("calls=2"), text);
       assert.ok(text.includes("bar"), text);
       assert.ok(text.includes("baz"), text);
     });
@@ -66,7 +66,7 @@ describe("callees", () => {
 
       const text = calleesCard(src, { file: "a.js", symbol: "foo" });
 
-      assert.ok(text.includes("  a.js\n    bar\n      2\n      4 (a)"), text);
+      assert.ok(text.includes(" a.js\n  bar\n   2\n   4 (a)"), text);
       assert.equal(text.includes("a.js:2"), false);
     });
 
@@ -126,7 +126,7 @@ describe("callees", () => {
         text,
       );
 
-      assert.ok(hits[0]?.includes("call bar baz  bar(baz())"), text);
+      assert.ok(hits[0]?.includes("call bar baz bar(baz())"), text);
     });
 
     it("multiline call starts at the call line", () => {
@@ -287,7 +287,7 @@ describe("callees", () => {
         text,
       );
 
-      assert.ok(text.includes("calls 4"), text);
+      assert.ok(text.includes("calls=4"), text);
     });
 
     it("manual more all starts from the beginning without a second next", () => {
@@ -443,7 +443,7 @@ describe("find", () => {
       const text = await findCard(src, { name: "foo" });
 
       assert.equal(nextCount(text, "find"), 0);
-      assert.ok(text.includes("points 2"), text);
+      assert.ok(text.includes("points=2"), text);
     });
 
     it("one site keeps the role and the name", async () => {
@@ -519,7 +519,7 @@ describe("find", () => {
 
       const text = await findCard(src, { name: "foo" });
 
-      assert.ok(text.includes("    call\n      bar:1\n        10 12"), text);
+      assert.ok(text.includes("  call\n   bar:1\n    10 12"), text);
     });
 
     it("mixed roles keep the role on the line", async () => {
@@ -594,7 +594,7 @@ describe("find", () => {
       const text = await findCard(src, { name: "foo" });
 
       assert.equal(nextCount(text, "find"), 0);
-      assert.ok(text.includes("points 3"), text);
+      assert.ok(text.includes("points=3"), text);
     });
   });
 
@@ -608,7 +608,7 @@ describe("find", () => {
 
       assert.equal(nextCount(text, "find"), 1);
       assert.ok(text.includes('next find({ name: "foo", more: "page:'), text);
-      assert.ok(text.includes("points 4"), text);
+      assert.ok(text.includes("points=4"), text);
     });
 
     it("manual more all starts from the beginning without a second next", async () => {
@@ -802,7 +802,7 @@ describe("find", () => {
       const text = await findCard(src, { sha });
 
       assert.equal(nextCount(text, "find"), 1);
-      assert.ok(text.includes("t  2024-01-02  touch foo"), text);
+      assert.ok(text.includes("t 2024-01-02 touch foo"), text);
       assert.ok(text.includes(`next find({ sha: "${sha}", more: "page:`), text);
 
       const all = await findCard(src, { sha, more: "all" });
@@ -1145,10 +1145,7 @@ describe("find", () => {
     it("sha prints the commit line", async () => {
       const text = await findCard(sampleGit(), { sha: GIT_SHA });
 
-      assert.ok(
-        text.includes("t  2024-01-02  foo: reject empty GRAPH-12"),
-        text,
-      );
+      assert.ok(text.includes("t 2024-01-02 foo: reject empty GRAPH-12"), text);
 
       assert.equal(nextCount(text, "find"), 0);
     });

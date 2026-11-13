@@ -26,10 +26,10 @@ function siteTailText(
   const attr = site.jsxAttr ? ` @${site.jsxAttr}` : "";
   const likely = site.likely ? ` likely ${site.likely}` : "";
   const parentText = parent ? ` ${parent}` : "";
-  const body = snippet ? `  ${snippet}` : "";
+  const body = snippet ? ` ${snippet}` : "";
   const source = libSourceText(site);
 
-  return `${role} ${site.name}${range ? ` ${range}` : ""}${attr}${parentText}${likely}${source ? `  ${source}` : ""}${body}`;
+  return `${role} ${site.name}${range ? ` ${range}` : ""}${attr}${parentText}${likely}${source ? ` ${source}` : ""}${body}`;
 }
 
 export function otherRolesLine(sites: FactSite[]): string | undefined {
@@ -100,7 +100,7 @@ function placeOf(
     column == null && start != null && end != null ? `@${start}-${end}` : "";
 
   const mark = [attr, likely].filter(Boolean).join(" ");
-  const parent = label && mark ? `${label}  ${mark}` : label;
+  const parent = label && mark ? `${label} ${mark}` : label;
   const snippet = context ? context.snippet(site) : cardSnippet(src, site);
 
   return {
@@ -166,7 +166,7 @@ function callLeaf(
 
   return site.snippet
     ? head
-      ? `${head}  ${site.snippet}`
+      ? `${head} ${site.snippet}`
       : site.snippet
     : head;
 }
@@ -197,7 +197,7 @@ function otherLeaf(
 
   return site.snippet
     ? head
-      ? `${head}  ${site.snippet}`
+      ? `${head} ${site.snippet}`
       : site.snippet
     : head;
 }
@@ -224,8 +224,7 @@ function otherOneLine(
 
   if (!text) return loc;
 
-  const snippet = site.snippet?.trim();
-  const gap = snippet && text === snippet ? "  " : " ";
+  const gap = " ";
 
   return `${loc}${gap}${text}`;
 }
@@ -252,7 +251,7 @@ export function printCallPlaces(
     pad: 0,
     mergeSnippet: true,
     collapseSame: true,
-    fileLine: (file, group) => `${file}  ${fileCount(file, group.length)} call`,
+    fileLine: (file, group) => `${file} ${fileCount(file, group.length)} call`,
     one: (site) => [
       `${formatLoc(
         site.file,
@@ -290,7 +289,7 @@ export function printOtherPlaces(
   return printSiteList(rows, {
     repoHeader: false,
     hoist: ["parent", "form"],
-    pad: 2,
+    pad: 1,
     mergeSnippet: true,
     collapseSame: true,
     fileLine: (file) => file,

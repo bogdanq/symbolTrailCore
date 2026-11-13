@@ -95,7 +95,7 @@ for (const extension of ["js", "ts"]) {
           ),
         );
 
-        assert.match(text, /selection · total 4 .* shown 4 .* complete/);
+        assert.doesNotMatch(text, /^selection\b/m);
         assert.match(text, /run:4:7-8\n\s+6:9 7:9/);
         assert.match(text, /run:2:3-14\n\s+12:5 13:5/);
         assert.equal(text.includes("source "), false);

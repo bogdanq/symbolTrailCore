@@ -4,13 +4,14 @@ import { parseMcpCall } from "../../../cli/parse-call.ts";
 import { sourceRanges } from "../../../source-assertion-fixture.ts";
 import { assertUniqueRepositories } from "./integration-assertions.ts";
 import type { RuntimeFixture } from "./runtime-fixture.ts";
+import { SourceDeliverySession } from "../../../source-delivery/session.ts";
 
 function mapRows(text: string, pattern: RegExp): string[] {
-  let repo = text.split("\n")[0]?.match(/  repo (\S+)$/)?.[1] ?? "";
+  let repo = text.split("\n")[0]?.match(/ repo (\S+)$/)?.[1] ?? "";
   const rows: string[] = [];
 
   for (const line of text.split("\n")) {
-    if (/^(alpha|beta|gamma)$/.test(line)) repo = line;
+    if (/^repo (alpha|beta|gamma)$/.test(line)) repo = line.slice(5);
 
     const match = pattern.exec(line.trim());
 
@@ -27,7 +28,7 @@ export async function assertRuntimeCard(
   queries: Record<string, unknown>[],
 ): Promise<string> {
   const args = { queries };
-  const result = await fixture.client.callTool({ name: tool, arguments: args });
+  const result = await fixture.call(tool, args);
 
   assert.notEqual(
     result.isError,
@@ -53,6 +54,7 @@ export async function assertRuntimeCard(
         graph,
         tool,
         args,
+        new SourceDeliverySession(),
       ),
       `${tool}: транспорт, карты и SQLite должны давать одинаковый текст`,
     );
@@ -93,9 +95,8 @@ export async function assertRuntimeDelivery(
   query: Record<string, unknown>,
   expected: string,
 ): Promise<void> {
-  const response = await fixture.client.callTool({
-    name: "callers",
-    arguments: { queries: Array.from({ length: 8 }, () => query) },
+  const response = await fixture.call("callers", {
+    queries: Array.from({ length: 8 }, () => query),
   });
 
   assert.notEqual(response.isError, true);
@@ -110,10 +111,10 @@ export async function assertRuntimeDelivery(
 
   assert.equal(blocks.length, 8);
 
-  for (const value of blocks) {
-    assert.match(value, /^delivery · /);
-    assert.equal(value.trimEnd(), blocks[0]!.trimEnd());
-  }
+  assert.match(blocks[0] ?? "", /^delivery · /);
+
+  for (const value of blocks.slice(1))
+    assert.match(value, /context already delivered/);
 
   let text = blocks[0]!;
   let collected = "";
@@ -177,46 +178,45 @@ export function assertFixtureCounts(
   tool: ToolName,
   text: string,
   query: Record<string, unknown>,
+  includesSource = true,
 ): void {
   if (tool === "callers" || (tool === "find" && !query.raw)) {
-    assert.match(
-      text,
-      /^fanIn 9 · fanOut 0 · testCall 3 · fragilityCallers 6$/m,
-    );
+    assert.match(text, /^fanIn=9 fanOut=0 testCall=3 fragilityCallers=6$/m);
 
-    assert.match(text, /^callers 21 · 9 files$/m);
+    assert.match(text, /^callers=21 files=9$/m);
 
-    assert.match(
-      text,
-      /^selection · total 21 · start 0 · shown 21 · remaining 0 · complete$/m,
-    );
+    assert.doesNotMatch(text, /^selection\b/m);
   }
 
   if (tool === "find" && query.raw) {
-    assert.match(text, /^points 3 · 3 files$/m);
+    assert.match(text, /^points=3 files=3$/m);
     assert.equal((text.match(/decl host/g) ?? []).length, 3);
   }
 
   if (tool === "dead") {
-    assert.match(text, /^dead prod 11 · test 0$/m);
+    assert.match(text, /^dead prod=11 test=0$/m);
     assert.equal((text.match(/\bdecl host\b/g) ?? []).length, 3);
-    assert.equal((text.match(/\bunused\b/g) ?? []).length, 6);
+
+    assert.equal(
+      (text.match(/\bunused\b/g) ?? []).length,
+      includesSource ? 6 : 3,
+    );
   }
 
   if (tool === "shape") {
-    assert.match(text, /^target  9 calls · 6 files$/m);
-    assert.equal((text.match(/^  target\(\)  3$/gm) ?? []).length, 3);
-    assert.equal((text.match(/^    src\/host\.[jt]s  2$/gm) ?? []).length, 3);
+    assert.match(text, /^target calls=9 files=6$/m);
+    assert.equal((text.match(/^ target\(\) 3$/gm) ?? []).length, 3);
+    assert.equal((text.match(/^  src\/host\.[jt]s 2$/gm) ?? []).length, 3);
   }
 
   if (tool === "callees") {
-    assert.match(text, /^calls 3$/m);
-    assert.match(text, /^definitions 2 · new 2 · prior 0 \(page targets\)$/m);
+    assert.match(text, /^calls=3$/m);
+    assert.match(text, /^definitions=2 new=2 prior=0 \(page targets\)$/m);
     assert.match(text, /^  local function src\/local\.[jt]s:1$/m);
-    assert.match(text, /^    target function src\/target\.[jt]s:1$/m);
+    assert.match(text, /^  target function src\/target\.[jt]s:1$/m);
     assert.doesNotMatch(text, /^gamma$/m);
 
-    const foreign = text.split("\nalpha\n")[1];
+    const foreign = text.split("\nrepo alpha\n")[1];
 
     assert.ok(foreign, text);
 
@@ -242,13 +242,7 @@ export function assertFixtureCounts(
   if (tool === "map") {
     const repos = query.repo ? 1 : 3;
 
-    assert.match(
-      text,
-      new RegExp(
-        `^selection "hotspot" · total ${repos} · start 0 · shown ${repos} · remaining 0 · complete$`,
-        "m",
-      ),
-    );
+    assert.doesNotMatch(text, /^selection "hotspot"/m);
 
     assert.equal((text.match(/^\s*hotspot 1 of 1$/gm) ?? []).length, repos);
     assert.doesNotMatch(text, /^\s*source /m);
@@ -262,14 +256,11 @@ export function assertFixtureCounts(
       /^src\/target\.[jt]s$/.test(query.prefix)
     ) {
       assert.deepEqual(
-        mapRows(text, /^target\s+src\/target\.[jt]s:1\s+fanIn (\d+)$/),
+        mapRows(text, /^target\s+src\/target\.[jt]s:1\s+fanIn=(\d+)$/),
         ["alpha:6"],
       );
 
-      assert.match(
-        text,
-        /^selection "doors" · total 1 · start 0 · shown 1 · remaining 0 · complete$/m,
-      );
+      assert.doesNotMatch(text, /^selection "doors"/m);
 
       const open = text.split("\n").find((line) => line.startsWith("open "));
 
@@ -295,25 +286,32 @@ export function assertFixtureCounts(
   if (tool === "review") {
     assert.match(text, /^-export function target.*value \+ 1/m);
     assert.match(text, /^\+export function target.*value \+ 2/m);
-    assert.equal((text.match(/^  uses target 1$/gm) ?? []).length, 2);
+    assert.equal((text.match(/^ uses target 1$/gm) ?? []).length, 2);
 
-    const headers = text.match(/^  source src\/host\.[jt]s$/gm) ?? [];
+    const headers = text.match(/^\[SOURCE\] src\/host\.[jt]s$/gm) ?? [];
 
     assert.equal(headers.length, 3);
 
-    const file = headers[0]!.trim().slice("source ".length);
+    if (!includesSource) {
+      assert.doesNotMatch(text, /^\d+ /m);
+
+      assert.equal(
+        (text.match(/^ context already delivered 1-7$/gm) ?? []).length,
+        3,
+      );
+
+      return;
+    }
+
+    const file = headers[0]!.trim().slice("[SOURCE] ".length);
 
     assert.deepEqual(
       sourceRanges(
         text,
         file,
-        "  ",
+        " ",
       ),
-      Array.from({ length: 3 }, () => [
-        `source ${file}:1-1`,
-        `source ${file}:2-2`,
-        `source ${file}:3-7`,
-      ]).flat(),
+      Array.from({ length: 3 }, () => [`source ${file}:1-7`]).flat(),
     );
   }
 }

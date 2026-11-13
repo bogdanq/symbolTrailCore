@@ -66,7 +66,7 @@ const moreArg = z
   })
   .optional()
   .describe(
-    "Copy the opaque continuation from page; manual all starts at the beginning",
+    "Copy the opaque continuation from page; manual all starts the complete selection at the beginning; already delivered source remains omitted",
   );
 
 const deliveryArg = moreArg.describe(

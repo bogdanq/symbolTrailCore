@@ -1,3 +1,4 @@
+import { sourceRanges } from "../../../source-assertion-fixture.ts";
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { collectDelivery } from "../../../context-delivery-fixture.ts";
@@ -56,37 +57,52 @@ it("groups callees, definitions, bindings and source under one repository scope"
     );
 
     assert.match(text, /^host\s+host\.js:1:.* repo app\s+/);
-    assert.match(text, /calls 2/);
-    assert.match(text, /definitions 2 · new 2 · prior 0/);
+    assert.match(text, /calls=2/);
+    assert.match(text, /definitions=2 new=2 prior=0/);
 
     assert.equal(
       (text.match(/\brepo app\b/g) ?? []).length,
-      2,
+      3,
       text,
     );
 
-    assert.doesNotMatch(text, /^app$|\brepo dep\b/m);
+    assert.match(text, /^repo app$/m);
+    assert.doesNotMatch(text, /source .*\brepo dep\b/m);
 
     assert.equal(
-      (text.match(/^dep$/gm) ?? []).length,
+      (text.match(/^repo dep$/gm) ?? []).length,
       1,
       text,
     );
 
-    assert.match(text, /^source host\.js:1-4$/m);
-    assert.match(text, /^source local\.js:1$/m);
+    assert.deepEqual(sourceRanges(text, "host.js"), ["source host.js:1-4"]);
+    assert.deepEqual(sourceRanges(text, "local.js"), ["source local.js:1-1"]);
 
-    const section = text.slice(text.indexOf("\ndep\n") + 5);
+    const section = text.slice(
+      text.indexOf("\nrepo dep\n") + "\nrepo dep\n".length,
+    );
 
-    assert.match(section, /^  definitions$/m);
-    assert.match(section, /^      via remote host\.js:2 repo app$/m);
-    assert.match(text, /^    via local host\.js:3$/m);
-    assert.match(section, /^  binding remote binding\.js:1:/m);
-    assert.match(section, /^  source target\.js:1$/m);
-    assert.match(section, /^  1  function remoteTarget\(\)/m);
+    assert.match(section, /^ definitions$/m);
+    assert.match(section, /^   via remote host\.js:2 repo app$/m);
+    assert.match(text, /^   via local host\.js:3$/m);
+    assert.match(section, /^ binding remote binding\.js:1:/m);
+
+    assert.deepEqual(sourceRanges(section, "target.js"), [
+      "source target.js:1-1",
+    ]);
+
+    assert.match(section, /^1 function remoteTarget\(\)/m);
 
     assert.ok(
-      section.split("\n").every((line) => !line || line.startsWith("  ")),
+      section
+        .split("\n")
+        .every(
+          (line) =>
+            !line ||
+            line.startsWith(" ") ||
+            line.startsWith("[SOURCE] ") ||
+            /^\d+ /.test(line),
+        ),
     );
   });
 });

@@ -1,10 +1,7 @@
 import { Button } from "@base-ui/react/button";
 import { useLayoutEffect, useRef } from "react";
 import {
-  BufferAttribute,
-  BufferGeometry,
   Color,
-  DoubleSide,
   InstancedMesh,
   Mesh,
   MeshBasicMaterial,
@@ -27,18 +24,14 @@ import { cn } from "@/shared/utils/cn";
 import type { FlowNodeType, FlowRole } from "./flow-node";
 import { flowNode } from "./flow-node";
 import {
-  directedEnds,
   heatRgb,
   layoutFolders,
   layoutGraph,
   layoutHeat,
   maxCommits,
-  parallelShift,
-  routeRows,
-  type LinePart,
-  type RowEnd,
 } from "./graph-layout";
 import type { LayoutFrame, LayoutPoint } from "./graph-layout";
+import { GraphEdges, type GraphEdgeStyle } from "./graph-edges";
 
 export type CanvasNode = {
   id: string;
@@ -92,24 +85,21 @@ type SceneData = {
   heat: readonly HeatPoint[];
 };
 
+type NodePaint = { color: Color; scale: number };
+
 const GESTURE_MS = 150;
 const CLICK_PX = 3;
 const FRUSTUM = 18;
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 8;
 const ZOOM_STEP = 1.12;
-const REST_EDGE_ORDER = 0;
 const NODE_ORDER = 1;
 const FRAME_ORDER = 2;
-const RAISED_EDGE_ORDER = 3;
 const REST_NODE_Z = 0;
 const RAISED_NODE_Z = 0.4;
-const REST_SHAFT_Z = -0.16;
-const REST_ARROW_Z = -0.08;
+const NODE_BOUND_PADDING = 2;
 const FOLDER_FRAME_Z = 0.85;
 const FILE_FRAME_Z = 0.95;
-const RAISED_SHAFT_Z = 1.15;
-const RAISED_ARROW_Z = 1.3;
 const FRAME_STROKE_PX = 4;
 const FRAME_STROKE_MIN = 0.05;
 const FRAME_STROKE_SHARE = 0.06;
@@ -145,21 +135,6 @@ const GRID_FRAG = `
 const LABEL_CLASS =
   "pointer-events-none absolute left-0 top-0 whitespace-nowrap text-[13px]";
 
-type DrawnEdge = {
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-  tipX: number;
-  tipY: number;
-  angle: number;
-  head: number;
-  raised: boolean;
-  r: number;
-  g: number;
-  b: number;
-};
-
 function srgb(red: number, green: number, blue: number): Color {
   return new Color().setRGB(
     red / 255,
@@ -181,60 +156,6 @@ function pathInFolder(path: string, folder: string): boolean {
   return path.startsWith(`${folder}/`);
 }
 
-function pairKey(from: string, to: string): string {
-  if (from <= to) {
-    return `${from}\0${to}`;
-  }
-
-  return `${to}\0${from}`;
-}
-
-function traced(
-  part: LinePart,
-  arrow: number,
-  paint: { r: number; g: number; b: number },
-  raised: boolean,
-): DrawnEdge | null {
-  const dx = part.x2 - part.x1;
-  const dy = part.y2 - part.y1;
-  const len = Math.hypot(dx, dy);
-
-  if (len < 1e-4) {
-    return null;
-  }
-
-  const head = part.arrow ? Math.min(Math.max(arrow, 0), len * 0.72) : 0;
-  const ux = dx / len;
-  const uy = dy / len;
-
-  return {
-    x1: part.x1,
-    y1: part.y1,
-    x2: part.x2 - ux * head,
-    y2: part.y2 - uy * head,
-    tipX: part.x2,
-    tipY: part.y2,
-    angle: Math.atan2(dy, dx),
-    head,
-    raised,
-    r: paint.r,
-    g: paint.g,
-    b: paint.b,
-  };
-}
-
-function arrowGeometry(): BufferGeometry {
-  const geometry = new BufferGeometry();
-
-  const positions = new Float32Array([
-    0.5, 0, 0, -0.5, -0.32, 0, -0.5, 0.32, 0,
-  ]);
-
-  geometry.setAttribute("position", new BufferAttribute(positions, 3));
-
-  return geometry;
-}
-
 const EMPTY: SceneData = {
   layout: "graph",
   nodes: [],
@@ -248,6 +169,31 @@ function byName(left: string, right: string): number {
   }
 
   return left < right ? -1 : 1;
+}
+
+function* inRange<T extends { x: number }>(
+  sorted: readonly T[],
+  min: number,
+  max: number,
+): Generator<T> {
+  let left = 0;
+  let right = sorted.length;
+
+  while (left < right) {
+    const middle = Math.floor((left + right) / 2);
+
+    if (sorted[middle].x < min) left = middle + 1;
+
+    else right = middle;
+  }
+
+  for (let index = left; index < sorted.length; index += 1) {
+    const point = sorted[index];
+
+    if (point.x > max) break;
+
+    yield point;
+  }
 }
 
 function idSignature(data: SceneData): string {
@@ -325,12 +271,16 @@ class CanvasEngine {
   private data: SceneData = EMPTY;
   private catalog = new Map<string, CanvasNode>();
   private heat = new Map<string, HeatPoint>();
+  private readonly paints = new Map<string, NodePaint>();
   private placed: LayoutPoint[] = [];
   private frames: LayoutFrame[] = [];
+  private labelPoints: LayoutPoint[] = [];
+  private labelFrames: { x: number; y: number; frame: LayoutFrame }[] = [];
   private frameLines: InstancedMesh | null = null;
   private readonly grid: Mesh;
   private mesh: InstancedMesh | null = null;
-  private edgeLayers: InstancedMesh[] = [];
+  private readonly lines = new GraphEdges(this.scene);
+  private pointIndex = new Map<string, number>();
   private meshCapacity = 0;
   private incoming = new Set<string>();
   private outgoing = new Set<string>();
@@ -382,6 +332,7 @@ class CanvasEngine {
   private zoomTimer = 0;
   private resizeTimer = 0;
   private dead = false;
+  private needsRender = true;
   private dragging = false;
   private moved = false;
   private pendingX = 0;
@@ -399,6 +350,11 @@ class CanvasEngine {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.domElement.className = "absolute inset-0 h-full w-full";
     this.root.insertBefore(this.renderer.domElement, this.root.firstChild);
+
+    this.renderer.domElement.addEventListener(
+      "webglcontextrestored",
+      this.onContextRestored,
+    );
 
     this.camera = new OrthographicCamera(
       -FRUSTUM,
@@ -437,14 +393,35 @@ class CanvasEngine {
       return;
     }
 
+    const dimChanged = (this.selected === null) !== (id === null);
+    const changed = new Set([...this.incoming, ...this.outgoing]);
+
+    if (this.selected !== null) changed.add(this.selected);
+
     this.selected = id;
     this.indexNeighborhood();
-    this.recolor();
-    this.paintScale();
-    this.writeLines();
+
+    if (id !== null) changed.add(id);
+
+    for (const neighbor of this.incoming) changed.add(neighbor);
+
+    for (const neighbor of this.outgoing) changed.add(neighbor);
+
+    this.recolor(dimChanged ? undefined : changed);
+    this.paintScale(changed);
+    this.lines.refresh(this.edgeStyle(), changed);
   }
 
   setData(data: SceneData): void {
+    const same =
+      data.layout === this.data.layout &&
+      (data.layout === "heat"
+        ? data.heat === this.data.heat
+        : data.nodes === this.data.nodes && data.edges === this.data.edges);
+
+    if (same) return;
+
+    this.needsRender = true;
     const nextIds = idSignature(data);
     const nextEdges = edgeSignature(data.edges);
     const nextHeat = heatSignature(data.heat);
@@ -495,6 +472,7 @@ class CanvasEngine {
     const next = this.camera.zoom * factor;
     this.camera.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, next));
     this.camera.updateProjectionMatrix();
+    this.needsRender = true;
     this.scheduleLayout();
   }
 
@@ -542,10 +520,16 @@ class CanvasEngine {
     window.removeEventListener("pointerup", this.onPointerUp);
     window.removeEventListener("pointermove", this.onDragMove);
     this.destroyMesh();
-    this.clearEdges();
+    this.lines.dispose();
     this.destroyFrames();
     this.destroyGrid();
     this.labels.replaceChildren();
+
+    this.renderer.domElement.removeEventListener(
+      "webglcontextrestored",
+      this.onContextRestored,
+    );
+
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
@@ -607,6 +591,21 @@ class CanvasEngine {
 
   private writeLayout(resetView: boolean): void {
     this.placed = this.place();
+
+    this.pointIndex = new Map(
+      this.placed.map((point, index) => [point.id, index]),
+    );
+
+    this.labelPoints = [...this.placed].sort((a, b) => a.x - b.x);
+
+    this.labelFrames = this.frames
+      .map((frame) => ({
+        x: frame.x - frame.w / 2,
+        y: frame.y + frame.h / 2,
+        frame,
+      }))
+      .sort((a, b) => a.x - b.x);
+
     this.ensureMesh(this.placed.length);
     this.writeMatrices();
     this.writeLines();
@@ -624,11 +623,13 @@ class CanvasEngine {
     this.camera.position.y = 0;
     this.camera.zoom = 1;
     this.camera.updateProjectionMatrix();
+    this.needsRender = true;
   }
 
   private lookAt(x: number, y: number): void {
     this.camera.position.x = x;
     this.camera.position.y = y;
+    this.needsRender = true;
   }
 
   private homeMark(): HomeBox | null {
@@ -756,60 +757,74 @@ class CanvasEngine {
 
       this.dummy.updateMatrix();
       mesh.setMatrixAt(index, this.dummy.matrix);
-      const rgb = this.nodeColor(point.id);
-
-      this.color.setRGB(
-        rgb[0],
-        rgb[1],
-        rgb[2],
-        SRGBColorSpace,
-      );
-
-      mesh.setColorAt(index, this.color);
+      mesh.setColorAt(index, this.nodeColor(point.id));
     }
 
+    mesh.instanceMatrix.clearUpdateRanges();
+    mesh.instanceMatrix.addUpdateRange(0, this.placed.length * 16);
     mesh.instanceMatrix.needsUpdate = true;
 
     if (mesh.instanceColor) {
+      mesh.instanceColor.clearUpdateRanges();
+      mesh.instanceColor.addUpdateRange(0, this.placed.length * 3);
       mesh.instanceColor.needsUpdate = true;
     }
 
     mesh.count = this.placed.length;
     mesh.computeBoundingSphere();
+
+    if (mesh.boundingSphere) {
+      // Запас покрывает увеличение и подъём выбранного узла без нового обхода.
+      const span = this.placed.reduce(
+        (max, point) => Math.max(max, point.span),
+        0,
+      );
+
+      mesh.boundingSphere.radius += span * NODE_BOUND_PADDING;
+    }
   }
 
-  private recolor(): void {
+  private recolor(changed?: ReadonlySet<string>): void {
+    this.needsRender = true;
     const mesh = this.mesh;
 
     if (mesh === null) {
       return;
     }
 
-    for (let index = 0; index < this.placed.length; index += 1) {
+    const indexes =
+      changed === undefined
+        ? this.placed.keys()
+        : [...changed].flatMap((id) => {
+            const index = this.pointIndex.get(id);
+
+            return index === undefined ? [] : [index];
+          });
+
+    for (const index of indexes) {
       const point = this.placed[index];
 
       if (point === undefined) {
         continue;
       }
 
-      const rgb = this.nodeColor(point.id);
+      mesh.setColorAt(index, this.nodeColor(point.id));
 
-      this.color.setRGB(
-        rgb[0],
-        rgb[1],
-        rgb[2],
-        SRGBColorSpace,
-      );
-
-      mesh.setColorAt(index, this.color);
+      if (changed !== undefined)
+        mesh.instanceColor?.addUpdateRange(index * 3, 3);
     }
 
     if (mesh.instanceColor) {
+      if (changed === undefined) {
+        mesh.instanceColor.clearUpdateRanges();
+        mesh.instanceColor.addUpdateRange(0, mesh.count * 3);
+      }
+
       mesh.instanceColor.needsUpdate = true;
     }
   }
 
-  private paintScale(): void {
+  private paintScale(changed?: ReadonlySet<string>): void {
     const mesh = this.mesh;
     const array = mesh?.instanceMatrix.array;
 
@@ -817,7 +832,16 @@ class CanvasEngine {
       return;
     }
 
-    for (let index = 0; index < this.placed.length; index += 1) {
+    const indexes =
+      changed === undefined
+        ? this.placed.keys()
+        : [...changed].flatMap((id) => {
+            const index = this.pointIndex.get(id);
+
+            return index === undefined ? [] : [index];
+          });
+
+    for (const index of indexes) {
       const point = this.placed[index];
 
       if (point === undefined) {
@@ -830,10 +854,16 @@ class CanvasEngine {
       array[offset + 5] = scale;
       array[offset + 10] = 1;
       array[offset + 14] = this.nodeZ(point.id);
+
+      if (changed !== undefined) mesh.instanceMatrix.addUpdateRange(offset, 16);
+    }
+
+    if (changed === undefined) {
+      mesh.instanceMatrix.clearUpdateRanges();
+      mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16);
     }
 
     mesh.instanceMatrix.needsUpdate = true;
-    mesh.computeBoundingSphere();
   }
 
   private nodeZ(id: string): number {
@@ -847,32 +877,54 @@ class CanvasEngine {
   }
 
   private nodeScale(id: string): number {
-    const node = this.catalog.get(id);
-
-    return flowNode({
-      label: node?.label ?? id,
-      type: node?.type ?? "file",
-      role: this.visualRole(id),
-    }).scale;
+    return this.nodePaint(id).scale;
   }
 
-  private nodeColor(id: string): [number, number, number] {
-    const node = this.catalog.get(id);
+  private nodeColor(id: string): Color {
     const role = this.visualRole(id);
 
     if (this.data.layout === "heat" && role !== "selected") {
       const point = this.heat.get(id);
 
       if (point) {
-        return heatRgb(point, this.maxShas);
+        const rgb = heatRgb(point, this.maxShas);
+
+        return this.color.setRGB(
+          rgb[0],
+          rgb[1],
+          rgb[2],
+          SRGBColorSpace,
+        );
       }
     }
 
-    return flowNode({
-      label: node?.label ?? id,
-      type: node?.type ?? "file",
-      role,
-    }).color;
+    return this.nodePaint(id).color;
+  }
+
+  private nodePaint(id: string): NodePaint {
+    const type = this.catalog.get(id)?.type ?? "file";
+    const role = this.visualRole(id);
+    const key = `${type}:${role}`;
+    const cached = this.paints.get(key);
+
+    if (cached !== undefined) return cached;
+
+    const paint = flowNode({ label: "", type, role });
+    const [r, g, b] = paint.color;
+
+    const value: NodePaint = {
+      color: new Color().setRGB(
+        r,
+        g,
+        b,
+        SRGBColorSpace,
+      ),
+      scale: paint.scale,
+    };
+
+    this.paints.set(key, value);
+
+    return value;
   }
 
   private visualRole(id: string): FlowRole {
@@ -967,344 +1019,24 @@ class CanvasEngine {
     return worldH / height;
   }
 
+  private edgeStyle(): GraphEdgeStyle {
+    return {
+      unit: this.worldPerPixel(),
+      selected: this.selected,
+      scale: (id) => this.nodeScale(id),
+      paint: (edge) => this.edgePaint(edge),
+    };
+  }
+
   private writeLines(): void {
-    this.clearEdges();
+    this.needsRender = true;
 
-    if (this.data.layout === "heat") {
-      return;
-    }
-
-    const at = new Map<string, LayoutPoint>();
-
-    for (const point of this.placed) {
-      at.set(point.id, point);
-    }
-
-    const usable: CanvasEdge[] = [];
-
-    for (const edge of this.data.edges) {
-      if (!at.has(edge.from) || !at.has(edge.to)) {
-        continue;
-      }
-
-      usable.push(edge);
-    }
-
-    if (usable.length === 0) {
-      return;
-    }
-
-    const totals = new Map<string, number>();
-
-    for (const edge of usable) {
-      const key = pairKey(edge.from, edge.to);
-      totals.set(key, (totals.get(key) ?? 0) + 1);
-    }
-
-    const seen = new Map<string, number>();
-    const shafts: DrawnEdge[] = [];
-    const heads: DrawnEdge[] = [];
-    const unit = this.worldPerPixel();
-    const arrow = Math.min(0.62, Math.max(0.26, unit * 13));
-
-    const located: { edge: CanvasEdge; from: LayoutPoint; to: LayoutPoint }[] =
-      [];
-
-    const rowEnds: RowEnd[] = [];
-
-    for (const edge of usable) {
-      const from = at.get(edge.from);
-      const to = at.get(edge.to);
-
-      if (from === undefined || to === undefined) {
-        continue;
-      }
-
-      located.push({ edge, from, to });
-
-      rowEnds.push({
-        fromX: from.x,
-        fromY: from.y,
-        toX: to.x,
-        toY: to.y,
-        fromHalf: (from.span * this.nodeScale(edge.from)) / 2,
-        toHalf: (to.span * this.nodeScale(edge.to)) / 2,
-      });
-    }
-
-    const drop = Math.min(1.35, Math.max(arrow + unit * 4, 0.7));
-    const gap = Math.min(0.8, Math.max(unit * 10, 0.42));
-
-    const routed = routeRows(
-      rowEnds,
-      this.placed.map((point) => ({ x: point.x, y: point.y })),
-      drop,
-      gap,
+    this.lines.setData(
+      this.data.layout === "heat" ? [] : this.placed,
+      this.data.layout === "heat" ? [] : this.data.edges,
     );
 
-    for (let index = 0; index < located.length; index += 1) {
-      const item = located[index];
-
-      if (item === undefined) {
-        continue;
-      }
-
-      const paint = this.edgePaint(item.edge);
-
-      const raised =
-        this.selected !== null &&
-        (item.edge.from === this.selected || item.edge.to === this.selected);
-
-      const parts = routed[index];
-
-      if (parts !== null && parts !== undefined) {
-        for (const part of parts) {
-          const piece = traced(
-            part,
-            arrow,
-            paint,
-            raised,
-          );
-
-          if (piece === null) {
-            continue;
-          }
-
-          shafts.push(piece);
-
-          if (piece.head > 0) {
-            heads.push(piece);
-          }
-        }
-
-        continue;
-      }
-
-      const key = pairKey(item.edge.from, item.edge.to);
-      const slot = seen.get(key) ?? 0;
-      seen.set(key, slot + 1);
-      const shift = parallelShift(slot, totals.get(key) ?? 1);
-      const signed = item.edge.from <= item.edge.to ? shift : -shift;
-
-      const ends = directedEnds(
-        item.from.x,
-        item.from.y,
-        item.to.x,
-        item.to.y,
-        (item.from.span * this.nodeScale(item.edge.from)) / 2,
-        (item.to.span * this.nodeScale(item.edge.to)) / 2,
-        signed,
-        arrow,
-      );
-
-      if (ends === null || ends.head <= 0) {
-        continue;
-      }
-
-      const piece: DrawnEdge = {
-        x1: ends.x1,
-        y1: ends.y1,
-        x2: ends.x2,
-        y2: ends.y2,
-        tipX: ends.tipX,
-        tipY: ends.tipY,
-        angle: ends.angle,
-        head: ends.head,
-        raised,
-        r: paint.r,
-        g: paint.g,
-        b: paint.b,
-      };
-
-      shafts.push(piece);
-      heads.push(piece);
-    }
-
-    if (shafts.length === 0) {
-      return;
-    }
-
-    const width = Math.min(0.09, Math.max(0.025, unit * 2.25));
-
-    const restingShafts = shafts.filter((item) => !item.raised);
-
-    const liftedShafts = shafts.filter((item) => item.raised);
-
-    const restingHeads = heads.filter((item) => !item.raised);
-
-    const liftedHeads = heads.filter((item) => item.raised);
-
-    this.addEdges(
-      new PlaneGeometry(1, 1),
-      restingShafts,
-      REST_EDGE_ORDER,
-      (item) => {
-        const length = Math.hypot(item.x2 - item.x1, item.y2 - item.y1);
-
-        this.dummy.position.set(
-          (item.x1 + item.x2) / 2,
-          (item.y1 + item.y2) / 2,
-          REST_SHAFT_Z,
-        );
-
-        this.dummy.scale.set(
-          Math.max(length, 0.001),
-          width,
-          1,
-        );
-
-        this.dummy.rotation.set(
-          0,
-          0,
-          item.angle,
-        );
-      },
-    );
-
-    this.addEdges(
-      arrowGeometry(),
-      restingHeads,
-      REST_EDGE_ORDER,
-      (item) => {
-        this.dummy.position.set(
-          (item.x2 + item.tipX) / 2,
-          (item.y2 + item.tipY) / 2,
-          REST_ARROW_Z,
-        );
-
-        this.dummy.scale.set(
-          item.head,
-          item.head,
-          1,
-        );
-
-        this.dummy.rotation.set(
-          0,
-          0,
-          item.angle,
-        );
-      },
-    );
-
-    this.addEdges(
-      new PlaneGeometry(1, 1),
-      liftedShafts,
-      RAISED_EDGE_ORDER,
-      (item) => {
-        const length = Math.hypot(item.x2 - item.x1, item.y2 - item.y1);
-
-        this.dummy.position.set(
-          (item.x1 + item.x2) / 2,
-          (item.y1 + item.y2) / 2,
-          RAISED_SHAFT_Z,
-        );
-
-        this.dummy.scale.set(
-          Math.max(length, 0.001),
-          width,
-          1,
-        );
-
-        this.dummy.rotation.set(
-          0,
-          0,
-          item.angle,
-        );
-      },
-    );
-
-    this.addEdges(
-      arrowGeometry(),
-      liftedHeads,
-      RAISED_EDGE_ORDER,
-      (item) => {
-        this.dummy.position.set(
-          (item.x2 + item.tipX) / 2,
-          (item.y2 + item.tipY) / 2,
-          RAISED_ARROW_Z,
-        );
-
-        this.dummy.scale.set(
-          item.head,
-          item.head,
-          1,
-        );
-
-        this.dummy.rotation.set(
-          0,
-          0,
-          item.angle,
-        );
-      },
-    );
-  }
-
-  private addEdges(
-    geometry: BufferGeometry,
-    drawn: readonly DrawnEdge[],
-    order: number,
-    place: (edge: DrawnEdge) => void,
-  ): void {
-    if (drawn.length === 0) {
-      geometry.dispose();
-
-      return;
-    }
-
-    const mesh = this.paintInstances(
-      geometry,
-      drawn,
-      place,
-    );
-
-    mesh.renderOrder = order;
-    this.edgeLayers.push(mesh);
-  }
-
-  private paintInstances(
-    geometry: BufferGeometry,
-    drawn: readonly DrawnEdge[],
-    place: (edge: DrawnEdge) => void,
-  ): InstancedMesh {
-    const material = new MeshBasicMaterial({
-      color: 0xffffff,
-      side: DoubleSide,
-    });
-
-    const mesh = new InstancedMesh(
-      geometry,
-      material,
-      drawn.length,
-    );
-
-    mesh.count = drawn.length;
-
-    for (let index = 0; index < drawn.length; index += 1) {
-      const edge = drawn[index];
-
-      if (edge === undefined) {
-        continue;
-      }
-
-      place(edge);
-      this.dummy.updateMatrix();
-      mesh.setMatrixAt(index, this.dummy.matrix);
-      this.color.r = edge.r;
-      this.color.g = edge.g;
-      this.color.b = edge.b;
-      mesh.setColorAt(index, this.color);
-    }
-
-    mesh.instanceMatrix.needsUpdate = true;
-
-    if (mesh.instanceColor) {
-      mesh.instanceColor.needsUpdate = true;
-    }
-
-    mesh.computeBoundingSphere();
-    this.scene.add(mesh);
-
-    return mesh;
+    this.lines.refresh(this.edgeStyle());
   }
 
   private destroyMesh(): void {
@@ -1317,14 +1049,6 @@ class CanvasEngine {
     this.disposeInstance(mesh);
     this.mesh = null;
     this.meshCapacity = 0;
-  }
-
-  private clearEdges(): void {
-    for (const mesh of this.edgeLayers) {
-      this.disposeInstance(mesh);
-    }
-
-    this.edgeLayers = [];
   }
 
   private destroyFrames(): void {
@@ -1385,6 +1109,7 @@ class CanvasEngine {
   }
 
   private writeFrames(): void {
+    this.needsRender = true;
     this.destroyFrames();
     const mark = this.homeMark();
     const count = this.frames.length + (mark === null ? 0 : 1);
@@ -1536,6 +1261,7 @@ class CanvasEngine {
     const worldH = (this.camera.top - this.camera.bottom) / this.camera.zoom;
     this.camera.position.x -= (dx / width) * worldW;
     this.camera.position.y += (dy / height) * worldH;
+    this.needsRender = true;
   }
 
   private pick(event: PointerEvent): string | null {
@@ -1628,12 +1354,21 @@ class CanvasEngine {
     this.zoomBy(factor);
   };
 
+  private onContextRestored = (): void => {
+    this.needsRender = true;
+  };
+
   private loop = (): void => {
     if (this.dead) {
       return;
     }
 
     this.frame = requestAnimationFrame(this.loop);
+
+    if (!this.needsRender) return;
+
+    this.needsRender = false;
+    this.camera.updateMatrixWorld();
     this.syncGrid();
     this.syncLabels();
     this.renderer.render(this.scene, this.camera);
@@ -1713,8 +1448,19 @@ class CanvasEngine {
 
     if (width > 0 && height > 0) {
       const worldH = (this.camera.top - this.camera.bottom) / this.camera.zoom;
+      const worldW = (this.camera.right - this.camera.left) / this.camera.zoom;
+      const left = this.camera.position.x - worldW / 2;
+      const right = this.camera.position.x + worldW / 2;
+      const bottom = this.camera.position.y - worldH / 2;
+      const top = this.camera.position.y + worldH / 2;
 
-      for (const point of this.placed) {
+      for (const point of inRange(
+        this.labelPoints,
+        left,
+        right,
+      )) {
+        if (point.y < bottom || point.y > top) continue;
+
         this.vector.set(
           point.x,
           point.y,
@@ -1768,7 +1514,12 @@ class CanvasEngine {
         });
       }
 
-      for (const frame of this.frames) {
+      for (const anchor of inRange(
+        this.labelFrames,
+        left - worldW * 0.025,
+        right + worldW * 0.025,
+      )) {
+        const frame = anchor.frame;
         const pixelW = (frame.w / worldH) * height;
         const pixelH = (frame.h / worldH) * height;
 
@@ -1777,8 +1528,8 @@ class CanvasEngine {
         }
 
         this.vector.set(
-          frame.x - frame.w / 2,
-          frame.y + frame.h / 2,
+          anchor.x,
+          anchor.y,
           0,
         );
 
@@ -1822,7 +1573,8 @@ class CanvasEngine {
         continue;
       }
 
-      element.textContent = item.text;
+      if (element.textContent !== item.text) element.textContent = item.text;
+
       element.style.color = item.color;
       element.style.maxWidth = item.frame ? `${item.maxWidth}px` : "";
       element.style.overflow = item.frame ? "hidden" : "";

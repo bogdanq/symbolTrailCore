@@ -81,7 +81,7 @@ it("review packs no-snippet coordinates with every indexed call range and bounde
 
       if (available) {
         assert.equal(
-          (text.match(/^source outside\.js:1-20$/gm) ?? []).length,
+          (text.match(/^\[SOURCE\] outside\.js$/gm) ?? []).length,
           1,
         );
       }
@@ -131,7 +131,7 @@ it("review keeps distinct indexed parents when their visible labels are equal", 
     );
 
     assert.equal(
-      (text.match(/^    shared$/gm) ?? []).length,
+      (text.match(/^  shared$/gm) ?? []).length,
       2,
       text,
     );

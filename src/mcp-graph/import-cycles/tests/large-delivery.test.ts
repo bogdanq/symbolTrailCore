@@ -26,7 +26,7 @@ it("delivers every repository cycle edge above the JavaScript argument limit", a
   const expected = [`cycles repo ${names.length ** 2}`];
 
   for (const from of names) {
-    for (const to of names) expected.push(`  ${from} → ${to}`);
+    for (const to of names) expected.push(` ${from} → ${to}`);
   }
 
   cardCache.clear();

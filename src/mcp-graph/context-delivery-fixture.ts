@@ -84,9 +84,9 @@ export async function collectDelivery(
   const complete: string[] = [];
 
   for (const [index, block] of blocks.entries()) {
-    complete.push(
-      `[${index + 1}]\n${await collectBlock(graph, block.trimEnd())}`,
-    );
+    const body = index < blocks.length - 1 ? block.replace(/\n\n$/, "") : block;
+
+    complete.push(`[${index + 1}]\n${await collectBlock(graph, body)}`);
   }
 
   return complete.join("\n\n");

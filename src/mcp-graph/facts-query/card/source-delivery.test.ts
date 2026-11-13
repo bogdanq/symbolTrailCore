@@ -60,17 +60,11 @@ for (const tool of ["callers", "callees"] as const) {
         "source uses.js:3-3",
       ]);
 
-      assert.equal((text.match(/^source uses\.js$/gm) ?? []).length, 1);
+      assert.equal((text.match(/^\[SOURCE\] uses\.js$/gm) ?? []).length, 1);
 
-      assert.equal(
-        (text.match(/^    1  function first\(\)/gm) ?? []).length,
-        1,
-      );
+      assert.equal((text.match(/^1 function first\(\)/gm) ?? []).length, 1);
 
-      assert.equal(
-        (text.match(/^    3  function second\(\)/gm) ?? []).length,
-        1,
-      );
+      assert.equal((text.match(/^3 function second\(\)/gm) ?? []).length, 1);
 
       assert.doesNotMatch(text, /source-omitted|context limited/);
     });
@@ -99,15 +93,13 @@ it("delivers an outer source once when nested consumers share its lines", () => 
       { queries: [{ file: "target.js", symbol: "target" }] },
     );
 
-    assert.deepEqual(text.match(/^source uses\.js:\d+-\d+$/gm), [
-      "source uses.js:1-6",
-    ]);
+    assert.deepEqual(sourceRanges(text, "uses.js"), ["source uses.js:1-6"]);
 
     assert.deepEqual(
-      text.split("\n").filter((line) => /^\d+  /.test(line)),
+      text.split("\n").filter((line) => /^\d+ /.test(line)),
       sources["uses.js"]
         .split("\n")
-        .map((line, index) => `${index + 1}  ${line}`),
+        .map((line, index) => `${index + 1} ${line}`),
     );
 
     assert.doesNotMatch(text, /source-omitted|context limited/);
@@ -139,24 +131,29 @@ it("inherits the callers repository across usage and imported source blocks", ()
     );
 
     assert.match(text, /^target\s+target\.js:1:.* repo app\s+/);
-    assert.match(text, /callers 2 · 1 files/);
+    assert.match(text, /callers=2 files=1/);
 
     assert.equal(
       (text.match(/\bapp\b/g) ?? []).length,
-      1,
+      2,
       text,
     );
 
-    assert.deepEqual(sourceRanges(text, "uses.js"), [
-      "source uses.js:1-1",
-      "source uses.js:3-3",
-      "source uses.js:5-5",
-    ]);
+    assert.deepEqual(
+      sourceRanges(
+        text,
+        "uses.js",
+        " ",
+      ),
+      ["source uses.js:1-1", "source uses.js:3-3", "source uses.js:5-5"],
+    );
 
-    assert.equal((text.match(/^source uses\.js$/gm) ?? []).length, 1);
-    assert.match(text, /^    1  import \{ target \} from "\.\/target\.js";$/m);
-    assert.match(text, /^    3  function first\(\) \{ target\(\); \}$/m);
-    assert.match(text, /^    5  function second\(\) \{ target\(\); \}$/m);
+    assert.equal((text.match(/^\[SOURCE\] uses\.js$/gm) ?? []).length, 1);
+
+    assert.match(text, /^1 import \{ target \} from "\.\/target\.js";$/m);
+
+    assert.match(text, /^3 function first\(\) \{ target\(\); \}$/m);
+    assert.match(text, /^5 function second\(\) \{ target\(\); \}$/m);
   });
 });
 
@@ -201,19 +198,23 @@ it("keeps complete source scopes separate for identical paths and repeated queri
     assert.equal(blocks.length, 3);
 
     for (const [index, block] of blocks.entries()) {
-      assert.deepEqual(sourceRanges(block, "uses.js"), [
-        "source uses.js:1-1",
-        "source uses.js:3-3",
-      ]);
+      assert.deepEqual(
+        sourceRanges(
+          block,
+          "uses.js",
+          " ",
+        ),
+        ["source uses.js:1-1", "source uses.js:3-3"],
+      );
 
       assert.equal(
         (block.match(new RegExp(`\\brepo ${repos[index]}\\b`, "g")) ?? [])
           .length,
-        1,
+        2,
         block,
       );
 
-      assert.equal((block.match(/^source uses\.js$/gm) ?? []).length, 1);
+      assert.equal((block.match(/^\[SOURCE\] uses\.js$/gm) ?? []).length, 1);
       assert.equal(sourceRows(block).length, 2);
       assert.doesNotMatch(block, /source-omitted|context limited/);
     }
@@ -252,35 +253,39 @@ it("groups callers and their complete sources under one scope per repository", (
       { queries: [{ repo: "left", file: "target.js", symbol: "target" }] },
     );
 
-    assert.match(text, /callers 4 · 2 files/);
+    assert.match(text, /callers=4 files=2/);
 
-    const boundary = text.indexOf("\nright\n");
+    const boundary = text.indexOf("\nrepo right\n");
 
     assert.ok(boundary > 0, text);
 
     const own = text.slice(0, boundary);
     const foreign = text.slice(boundary);
 
-    assert.deepEqual(sourceRanges(own, "uses.js"), [
-      "source uses.js:1-1",
-      "source uses.js:3-3",
-    ]);
+    assert.deepEqual(
+      sourceRanges(
+        own,
+        "uses.js",
+        " ",
+      ),
+      ["source uses.js:1-1", "source uses.js:3-3"],
+    );
 
     assert.deepEqual(
       sourceRanges(
         foreign,
         "uses.js",
-        "  ",
+        " ",
       ),
       ["source uses.js:1-1", "source uses.js:3-3"],
     );
 
-    assert.equal((own.match(/^source uses\.js$/gm) ?? []).length, 1);
-    assert.equal((foreign.match(/^  source uses\.js$/gm) ?? []).length, 1);
+    assert.equal((own.match(/^\[SOURCE\] uses\.js$/gm) ?? []).length, 1);
+    assert.equal((foreign.match(/^\[SOURCE\] uses\.js$/gm) ?? []).length, 1);
 
     assert.equal(
       (text.match(/\bleft\b/g) ?? []).length,
-      1,
+      2,
       text,
     );
 
@@ -339,7 +344,7 @@ it("delivers every source range from a long consumer list through bounded tails"
       }),
     );
 
-    assert.equal(text.split(`source ${file}\n`).length - 1, 1);
+    assert.equal(text.split(`[SOURCE] ${file}\n`).length - 1, 1);
 
     const rows = sourceRows(text);
 

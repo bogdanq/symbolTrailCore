@@ -23,8 +23,8 @@ it("выбирает второе использование и находит �
       ]) {
         const expected = callersCard(maps, args);
         assert.equal(callersCard(sql, args), expected);
-        assert.match(expected, /callers 2 · 1 files/);
-        assert.match(expected, /fanIn 2 · fanOut 0 · testCall 0/);
+        assert.match(expected, /callers=2 files=1/);
+        assert.match(expected, /fanIn=2 fanOut=0 testCall=0/);
         assert.doesNotMatch(expected, /other-parser|index: number/);
         const header = expected.split("\n").slice(0, 3).join("\n");
         assert.ok(header.includes(`source tree-sitter · ${NAME}`), header);
@@ -33,7 +33,7 @@ it("выбирает второе использование и находит �
         assert.ok(header.includes(signature), header);
 
         if (args.line != null)
-          assert.match(expected, /^childForFieldName  a\.js:3:/);
+          assert.match(expected, /^childForFieldName a\.js:3:/);
       }
     },
   );
@@ -49,7 +49,7 @@ it("просит уточнить место при нескольких pkg и�
     const args = { file: "a.js", symbol: NAME };
     const ambiguous = callersCard(maps, args);
     assert.equal(callersCard(sql, args), ambiguous);
-    assert.doesNotMatch(ambiguous, /^callers \d/m);
+    assert.doesNotMatch(ambiguous, /^callers=\d/m);
 
     assert.match(ambiguous, /^\s+a\.js$/m);
 
@@ -74,10 +74,10 @@ it("просит уточнить место при нескольких pkg и�
 
       assert.match(
         text,
-        line === 3 ? /callers 2 · 1 files/ : /callers 1 · 1 files/,
+        line === 3 ? /callers=2 files=1/ : /callers=1 files=1/,
       );
 
-      assert.ok(text.startsWith(`${NAME}  a.js:${line}:`), text);
+      assert.ok(text.startsWith(`${NAME} a.js:${line}:`), text);
     }
   });
 });
@@ -92,8 +92,8 @@ other.childForFieldName(); numeric.childForFieldName(1);
     const args = { file: "a.js", symbol: NAME, line: 3 };
     const local = callersCard(maps, args);
     assert.equal(callersCard(sql, args), local);
-    assert.match(local, /callers 2 · 1 files/);
-    assert.match(local, /fanIn 2 · fanOut 0 · testCall 0/);
+    assert.match(local, /callers=2 files=1/);
+    assert.match(local, /fanIn=2 fanOut=0 testCall=0/);
     assert.doesNotMatch(local, /b\.js|^read \d/m);
     const allArgs = { ...args, more: "all" };
     const hint = local.match(/^open (callers\(.+\))$/m);
@@ -106,8 +106,8 @@ other.childForFieldName(); numeric.childForFieldName(1);
     assert.deepEqual(call.args, { queries: [allArgs] });
     const expected = callersCard(maps, allArgs);
     assert.equal(callersCard(sql, allArgs), expected);
-    assert.match(expected, /callers 5 · 2 files/);
-    assert.match(expected, /fanIn 4 · fanOut 0 · testCall 0/);
+    assert.match(expected, /callers=5 files=2/);
+    assert.match(expected, /fanIn=4 fanOut=0 testCall=0/);
     assert.match(expected, /read 1/);
     assert.doesNotMatch(expected, /other-parser|index: number/);
 
@@ -124,8 +124,8 @@ other.childForFieldName(); numeric.childForFieldName(1);
     const fileArgs = { ...args, more: "b.js" };
     const selected = callersCard(maps, fileArgs);
     assert.equal(callersCard(sql, fileArgs), selected);
-    assert.match(selected, /callers 3 · 1 files/);
-    assert.match(selected, /fanIn 2 · fanOut 0 · testCall 0/);
+    assert.match(selected, /callers=3 files=1/);
+    assert.match(selected, /fanIn=2 fanOut=0 testCall=0/);
     assert.match(selected, /read 1/);
 
     for (const match of firstLine.matchAll(/childForFieldName/g)) {

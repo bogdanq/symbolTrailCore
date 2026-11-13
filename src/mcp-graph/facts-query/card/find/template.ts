@@ -20,8 +20,8 @@ export const findPointProfiles = {
 
 export const findListTemplate: CardTemplate<FindListInput> = {
   render: (input) => [
-    `points ${input.total} · ${input.files} files`,
-    input.summary,
+    `points=${input.total} files=${input.files}`,
+    input.summary || undefined,
     input.notes,
     repoSectionLines([...input.metadata, ...input.points, ...input.candidates]),
     input.tail || undefined,

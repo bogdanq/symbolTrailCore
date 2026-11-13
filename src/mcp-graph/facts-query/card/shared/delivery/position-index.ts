@@ -1,4 +1,6 @@
 /** Позиции строк и исходников строятся один раз для переносимых страниц текста. */
+import type { SourceSpan } from "../../../../source-delivery/types.ts";
+
 type SourceHeading = { line: number; text: string };
 
 export type DeliveryPositions = {
@@ -12,7 +14,10 @@ const INDEX_BYTES = 128;
 const SOURCE_HEADING_BYTES = 32;
 const UTF16_CHAR_BYTES = 2;
 
-export function indexDeliveryPositions(text: string): DeliveryPositions {
+export function indexDeliveryPositions(
+  text: string,
+  spans: readonly SourceSpan[] = [],
+): DeliveryPositions {
   const starts = [0];
   const numbered: number[] = [];
   const sources: SourceHeading[] = [];
@@ -23,14 +28,23 @@ export function indexDeliveryPositions(text: string): DeliveryPositions {
     const end = text.indexOf("\n", start);
     const line = text.slice(start, end < 0 ? undefined : end);
 
-    numbered.push(/^\s*\d+  /.test(line) ? 1 : 0);
+    numbered.push(/^\s*\d+  /.test(line) || /^\d+ /.test(line) ? 1 : 0);
 
     if (end < 0) break;
 
     const heading = line.trimStart();
     const indent = line.length - heading.length;
 
-    if (heading.startsWith("source ")) {
+    if (heading.startsWith("[SOURCE] ")) {
+      sources.push({
+        line: starts.length,
+        text: `source ${heading.slice(9)}`,
+      });
+
+      groupedSource = undefined;
+    }
+
+    else if (heading.startsWith("source ")) {
       sources.push({ line: starts.length, text: heading });
 
       groupedSource = /:\d+(?:-\d+)?\r?$/.test(heading)
@@ -60,6 +74,33 @@ export function indexDeliveryPositions(text: string): DeliveryPositions {
 
   const offsets = Float64Array.from(starts);
   const flags = Uint8Array.from(numbered);
+
+  if (spans.length) {
+    flags.fill(0);
+    sources.length = 0;
+
+    let group:
+      | { key: string; start: number; end: number; heading: SourceHeading }
+      | undefined;
+
+    for (const span of spans) {
+      if (!span.wholeLine || !span.lines.length) continue;
+
+      const source = span.lines[0]!;
+      const key = JSON.stringify([source.repo, source.absolute]);
+      const line = lineAt(offsets, span.start);
+      flags[line] = 1;
+
+      if (!group || group.key !== key || source.line !== group.end + 1) {
+        const heading = { line, text: "" };
+        group = { key, start: source.line, end: source.line, heading };
+        sources.push(heading);
+      }
+
+      group.end = source.line;
+      group.heading.text = `source ${source.file}:${group.start}-${group.end}${source.repo ? ` repo ${source.repo}` : ""}`;
+    }
+  }
 
   const headingBytes = sources.reduce(
     (total, heading) =>

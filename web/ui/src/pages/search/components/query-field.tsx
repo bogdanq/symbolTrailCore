@@ -9,7 +9,10 @@ import { filterLabel } from "@/shared/search/query";
 import type { FilterKind, TokenKind } from "@/shared/types/search";
 import { cn } from "@/shared/utils/cn";
 
-type QueryFieldProps = QueryFieldBindings & { className?: string };
+type QueryFieldProps = QueryFieldBindings & {
+  className?: string;
+  loading: boolean;
+};
 
 const itemClass = cn(
   "flex w-full items-center justify-between gap-3 rounded-md px-3 py-1.5",
@@ -19,6 +22,7 @@ const itemClass = cn(
 
 export function QueryField({
   className,
+  loading,
   editor,
   suggestions,
   inputRef,
@@ -107,6 +111,7 @@ export function QueryField({
           <Combobox.Input
             ref={inputRef}
             aria-label="Поиск"
+            aria-busy={loading}
             placeholder={placeholder(editor.pending)}
             spellCheck={false}
             autoCapitalize="none"
@@ -121,6 +126,20 @@ export function QueryField({
             onMouseDown={field.deselect}
           />
         </div>
+        {loading ? (
+          <span
+            role="status"
+            aria-label="Выполняется поиск"
+            className="flex shrink-0 items-center"
+          >
+            <span
+              aria-hidden="true"
+              className="size-4 animate-spin rounded-full border-2 border-gray-200 border-t-blue-600 motion-reduce:animate-none"
+            />
+            <span className="sr-only">Выполняется поиск…</span>
+          </span>
+        ) : null}
+
         {field.canClear ? (
           <ClearButton className="shrink-0" onClear={field.clear} />
         ) : null}

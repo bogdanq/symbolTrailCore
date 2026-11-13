@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { layoutFolders, layoutGraph, layoutHeat, routeRows } from "./graph-layout.ts";
+import {
+  layoutFolders,
+  layoutGraph,
+  layoutHeat,
+  routeRows,
+} from "./graph-layout.ts";
 import type { LinePart, RowEnd } from "./graph-layout.ts";
 
 const HALF = 0.36;
@@ -25,13 +30,75 @@ function laneY(parts: LinePart[] | null): number {
   let y = Number.POSITIVE_INFINITY;
 
   for (const part of parts ?? []) {
-    y = Math.min(y, part.y1, part.y2);
+    y = Math.min(
+      y,
+      part.y1,
+      part.y2,
+    );
   }
 
   return y;
 }
 
 describe("routeRows", () => {
+  it("routes independent rows without scanning centers from the whole graph", () => {
+    const count = 800;
+    let reads = 0;
+
+    const edges = Array.from({ length: count }, (_, index) =>
+      end(
+        0,
+        8,
+        index * 2,
+        index * 2,
+      ),
+    );
+
+    const centers = edges.map((edge) => ({
+      x: 4,
+      get y() {
+        reads += 1;
+
+        return edge.fromY;
+      },
+    }));
+
+    const routed = routeRows(
+      edges,
+      centers,
+      0.5,
+      0.4,
+    );
+
+    assert.equal(routed.length, count);
+
+    for (let index = 0; index < count; index += 1) {
+      assert.equal(laneY(routed[index]), index * 2 - HALF - 0.5 - 0.04);
+    }
+
+    assert.ok(reads < count * 16, `прочитано координат: ${reads}`);
+  });
+
+  it("checks adjacent row buckets at positive and negative boundaries", () => {
+    for (const y of [-0.25, 0, 0.25]) {
+      const routed = routeRows(
+        [
+          end(
+            0,
+            8,
+            y,
+            y,
+          ),
+        ],
+        [{ x: 4, y: y + 0.25 }],
+        0.5,
+        0.4,
+      );
+
+      assert.ok(routed[0]);
+    }
+  });
+
   it("keeps a neighbor edge on the shared axis", () => {
     const routed = routeRows(
       [end(0, 4)],
@@ -57,6 +124,7 @@ describe("routeRows", () => {
       0.5,
       0.4,
     );
+
     const arrow = arrowOf(routed[0] ?? null);
 
     assert.ok(arrow);
@@ -100,7 +168,14 @@ describe("routeRows", () => {
 
   it("leaves a vertical edge straight", () => {
     const routed = routeRows(
-      [end(0, 0, 0, 3)],
+      [
+        end(
+          0,
+          0,
+          0,
+          3,
+        ),
+      ],
       [
         { x: 0, y: 0 },
         { x: 0, y: 3 },
@@ -122,6 +197,7 @@ describe("layoutGraph", () => {
       ],
       [{ from: "a", to: "b" }],
     );
+
     const byId = new Map(laid.points.map((point) => [point.id, point]));
     const left = byId.get("a");
     const right = byId.get("b");
@@ -155,12 +231,16 @@ describe("layoutFolders", () => {
         file: "src/App.tsx",
       },
     ]);
+
     const names = laid.frames.map((frame) => frame.label);
 
     assert.equal(names.includes("mobile"), true);
     assert.equal(names.includes("cpa-front"), true);
+
     assert.equal(
-      names.some((name) => name.includes("mobile:") || name.includes("cpa-front:")),
+      names.some(
+        (name) => name.includes("mobile:") || name.includes("cpa-front:"),
+      ),
       false,
     );
   });

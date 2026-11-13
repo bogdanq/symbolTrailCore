@@ -8,6 +8,7 @@ import { readSource } from "../../../../source-read.ts";
 import { declRangesOfFile } from "../../../../store/index.ts";
 import type { DeclRow, QuerySource } from "../../../../types.ts";
 import type { BindingFile } from "../bindings.ts";
+import { oneLine } from "../lines.ts";
 import {
   currentSourceFrame,
   sourceFileKey,
@@ -197,7 +198,7 @@ export function declarationSignature(src: QuerySource, row: DeclRow): string {
   const signature =
     currentDeclaration(src, row)?.fact.signature ?? row.fact.signature;
 
-  const text = signature?.replace(/\s+/g, " ").trim() ?? "";
+  const text = signature === undefined ? "" : oneLine(signature);
 
   return text.length > HEADER_CHARS ? `${text.slice(0, HEADER_CHARS)}…` : text;
 }

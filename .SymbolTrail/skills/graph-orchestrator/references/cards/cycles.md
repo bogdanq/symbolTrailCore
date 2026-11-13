@@ -6,12 +6,15 @@ File edges are deduplicated by source file, target file and kind, retaining the 
 
 ```text
 cycles 5
-  a.js
-    → b.js
-      1 3
-    4 → c.js
-  b.js:7 → a.js
-  c.js:9 → a.js
+ a.js
+  → b.js
+   1 3
+
+  4 → c.js
+
+ b.js:7 → a.js
+
+ c.js:9 → a.js
 ```
 
 Numbers before arrows or beneath target headings are retained edges' source lines. Repeated targets share a heading; coordinate lists identify separate import edges, preserving source/target repos. `repo ui` scopes targets in another snapshot; single cross-snapshot arrows can retain repo on the row.

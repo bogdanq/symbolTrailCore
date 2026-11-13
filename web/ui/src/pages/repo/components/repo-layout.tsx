@@ -5,6 +5,7 @@ import { Input } from "@/shared/components/input";
 import { cn } from "@/shared/utils/cn";
 
 import type { RepoBody } from "../types/page";
+import { usePrefixInput } from "../hooks/use-prefix-input";
 import { RepoCanvasView } from "./repo-canvas";
 import { RepoDrawers } from "./repo-drawers";
 import { RepoFileTable } from "./repo-file-table";
@@ -17,6 +18,8 @@ export function RepoLayout({
   className?: string;
   body: RepoBody;
 }) {
+  const prefixInput = usePrefixInput(body.prefix, body.onPrefix);
+
   return (
     <div
       className={cn(
@@ -31,8 +34,8 @@ export function RepoLayout({
           placeholder="Поиск..."
           className="max-w-sm"
           label="префикс"
-          value={body.prefix}
-          onValueChange={body.onPrefix}
+          value={prefixInput.value}
+          onValueChange={prefixInput.onValueChange}
         />
         <HideTest hidden={body.hideTest} onHidden={body.onHideTest} />
 

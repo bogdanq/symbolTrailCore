@@ -44,23 +44,31 @@ function nodesOf(source: ts.SourceFile): SourceNodes {
 
 export class NodeHandle {
   readonly path: string;
-  readonly index: number;
   readonly kind: ts.SyntaxKind;
+  private readonly source: ts.SourceFile;
+  private ordinal: number | undefined;
 
   constructor(private readonly node: ts.Node) {
-    const source = node.getSourceFile();
-    const index = nodesOf(source);
-    let ordinal = index.ordinals.get(node);
+    this.source = node.getSourceFile();
+    this.path = this.source.fileName;
+    this.kind = node.kind;
+  }
+
+  get index(): number {
+    if (this.ordinal !== undefined) return this.ordinal;
+
+    const index = nodesOf(this.source);
+    let ordinal = index.ordinals.get(this.node);
 
     if (ordinal === undefined) {
       ordinal = index.nodes.length;
-      index.nodes.push(node);
-      index.ordinals.set(node, ordinal);
+      index.nodes.push(this.node);
+      index.ordinals.set(this.node, ordinal);
     }
 
-    this.path = source.fileName;
-    this.index = ordinal;
-    this.kind = node.kind;
+    this.ordinal = ordinal;
+
+    return ordinal;
   }
 
   resolve(project?: Project): ts.Node | undefined {
@@ -69,6 +77,8 @@ export class NodeHandle {
     const source = project.program.getSourceFile(this.path);
 
     if (!source) return undefined;
+
+    if (source === this.source) return this.node;
 
     const node = nodesOf(source).nodes[this.index];
 

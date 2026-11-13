@@ -68,22 +68,22 @@ it("groups callers similarity hints with their repository without repeating its 
     { queries: [{ repo: "owner", file: "a.js", symbol: "foo" }] },
   );
 
-  assert.match(text, /callers 1 · 1 files/);
+  assert.match(text, /callers=1 files=1/);
   assert.match(text, /similar hints \(bounded; not consumers\)/);
-  assert.match(text, /^similar  first\.js /m);
-  assert.match(text, /^similar  second\.js /m);
+  assert.match(text, /^ similar first\.js /m);
+  assert.match(text, /^ similar second\.js /m);
 
   assert.equal(
     (text.match(/\bowner\b/g) ?? []).length,
-    1,
+    2,
     text,
   );
 
   assert.equal(
-    (text.match(/^consumer$/gm) ?? []).length,
+    (text.match(/^repo consumer$/gm) ?? []).length,
     1,
     text,
   );
 
-  assert.ok(text.indexOf("similar hints") < text.indexOf("\nconsumer\n"));
+  assert.ok(text.indexOf("similar hints") < text.indexOf("\nrepo consumer\n"));
 });

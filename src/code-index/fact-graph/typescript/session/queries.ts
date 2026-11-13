@@ -9,6 +9,12 @@ import type { Signature } from "../../../ts-runtime/sync.ts";
 import type { Fact } from "../../model/types.ts";
 import { identOffset } from "../../resolution/origin.ts";
 import { sourceLinesOf, type TscSession } from "../../semantic/session.ts";
+import { createSessionMemo } from "../../semantic/memo.ts";
+
+/** Исключённые стандартные цели не требуют повторного signature fallback. */
+export const standardLibraryCalls = createSessionMemo(
+  () => new WeakSet<TsNode>(),
+);
 
 const signaturesBySession = new WeakMap<
   TscSession,

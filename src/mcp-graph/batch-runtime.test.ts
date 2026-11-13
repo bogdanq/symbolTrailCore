@@ -1,3 +1,4 @@
+import { assertSelection } from "./selection-assertion-fixture.ts";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -437,8 +438,15 @@ it(
 
     transport.stderr?.on("data", () => {});
 
-    async function cardPart(name: string, args: Record<string, unknown>) {
-      const result = await client.callTool({ name, arguments: args });
+    async function cardPart(
+      name: string,
+      args: Record<string, unknown>,
+      connection = client,
+    ) {
+      const result = await connection.callTool({
+        name,
+        arguments: args,
+      });
 
       assert.notEqual(
         result.isError,
@@ -453,8 +461,17 @@ it(
         .join("\n");
     }
 
-    async function card(name: string, args: Record<string, unknown>) {
-      const first = await cardPart(name, args);
+    async function collectCard(
+      connection: Client,
+      name: string,
+      args: Record<string, unknown>,
+    ) {
+      const first = await cardPart(
+        name,
+        args,
+        connection,
+      );
+
       const completed: string[] = [];
 
       for (const block of responseBlocks(first)) {
@@ -466,7 +483,14 @@ it(
 
           assert.ok(!("error" in call), part.next);
 
-          part = deliveryPart(await cardPart(call.tool, call.args));
+          part = deliveryPart(
+            await cardPart(
+              call.tool,
+              call.args,
+              connection,
+            ),
+          );
+
           text += part.body;
         }
 
@@ -474,6 +498,44 @@ it(
       }
 
       return responseText(completed, first.startsWith("[1]\n"));
+    }
+
+    function card(name: string, args: Record<string, unknown>) {
+      return collectCard(
+        client,
+        name,
+        args,
+      );
+    }
+
+    async function freshCard(name: string, args: Record<string, unknown>) {
+      const connection = new Client({ name: "batch-runtime", version: "1" });
+
+      const freshTransport = new StdioClientTransport({
+        command: process.execPath,
+        args: ["--import", loader, path.join(root, "src/mcp-graph/index.ts")],
+        cwd: root,
+        env,
+        stderr: "pipe",
+      });
+
+      freshTransport.stderr?.on("data", () => {});
+
+      try {
+        await connection.connect(freshTransport);
+
+        return await collectCard(
+          connection,
+          name,
+          args,
+        );
+      }
+
+      finally {
+        if (freshTransport.pid !== null) process.kill(freshTransport.pid);
+
+        await connection.close();
+      }
     }
 
     function cliPart(call: string) {
@@ -569,10 +631,10 @@ it(
 
       const precise = await card("callers", preciseArgs);
       const preciseParts = precise.split(/^\[\d+\]\n/gm).slice(1);
-      assert.match(preciseParts[0], /callers 0/);
+      assert.match(preciseParts[0], /callers=0/);
       assert.doesNotMatch(preciseParts[0], /same-barrel.js:1.*reexport/);
       assert.match(preciseParts[1], /same-barrel.js:1.*reexport renamed/);
-      assert.match(preciseParts[2], /bar  same.js:1.*function bar/);
+      assert.match(preciseParts[2], /bar same.js:1.*function bar/);
       assert.match(preciseParts[2], /same-barrel.js:1.*reexport renamed/);
       assert.doesNotMatch(precise, /reexports unresolved/);
 
@@ -607,10 +669,7 @@ it(
           return `${index * 10 + offset + 2}@${start}-${start + 7}`;
         });
 
-        assert.match(
-          part,
-          /selection · total 3 · start 0 · shown 3 · remaining 0 · complete/,
-        );
+        assert.doesNotMatch(part, /^selection\b/m);
 
         assert.ok(part.includes(expected.join(" ")), part);
 
@@ -646,7 +705,7 @@ it(
 
       const found = await card("find", { queries: findQueries });
       const foundParts = found.split(/^\[\d+\]\n/gm).slice(1);
-      assert.match(foundParts[0], /total 129.*shown 40.*remaining 89/);
+      assert.match(foundParts[0], /selection\b 0\+40\/129 partial/m);
 
       assert.match(
         foundParts[1],
@@ -665,10 +724,7 @@ it(
       assert.equal(findNext.tool, "find");
       const findRest = await card(findNext.tool, findNext.args);
 
-      assert.match(
-        findRest,
-        /total 129.*start 40.*shown 89.*remaining 0.*complete/,
-      );
+      assert.doesNotMatch(findRest, /^selection\b/m);
 
       assert.doesNotMatch(findRest, /^page /m);
       const findCli = cli(findPage.slice(5));
@@ -708,10 +764,7 @@ it(
         queries: [{ prefix: "src/area", repo: "fixture" }],
       });
 
-      assert.match(
-        mapFirst,
-        /selection "inside".*total 21.*start 0.*shown 21.*remaining 0.*complete/,
-      );
+      assert.doesNotMatch(mapFirst, /^selection "inside"/m);
 
       const mapPages = mapFirst
         .split("\n")
@@ -722,10 +775,7 @@ it(
       assert.ok(!("error" in mapNext));
       const mapRest = await card(mapNext.tool, mapNext.args);
 
-      assert.match(
-        mapRest,
-        /selection "doors".*total 21.*start 16.*shown 5.*remaining 0.*complete/,
-      );
+      assert.doesNotMatch(mapRest, /^selection "doors"/m);
 
       assert.doesNotMatch(
         mapRest,
@@ -755,7 +805,7 @@ it(
         queries: [{ prefix: "src/area", repo: "fixture", more: "all" }],
       });
 
-      assert.match(mapAll, /selection · complete \(4\/4 scopes complete\)/);
+      assert.doesNotMatch(mapAll, /^selection\b/m);
       assert.doesNotMatch(mapAll, /^\s*page /m);
 
       const malformedMap = await client.callTool({
@@ -782,7 +832,7 @@ it(
       };
 
       const shapeFirst = await card("shape", { queries: [shapeQuery] });
-      assert.match(shapeFirst, /total 40.*start 0.*shown 32.*remaining 8/);
+      assert.match(shapeFirst, /selection\b 0\+32\/40 partial/m);
 
       const shapePage = shapeFirst
         .split("\n")
@@ -794,10 +844,7 @@ it(
       assert.ok(!("error" in shapeNext));
       const shapeRest = await card(shapeNext.tool, shapeNext.args);
 
-      assert.match(
-        shapeRest,
-        /total 40.*start 32.*shown 8.*remaining 0.*complete/,
-      );
+      assert.doesNotMatch(shapeRest, /^selection\b/m);
 
       assert.doesNotMatch(shapeRest, /^\s*page /m);
 
@@ -847,10 +894,7 @@ it(
       ] as const) {
         const first = await card("dead", { queries: [query] });
 
-        assert.match(
-          first,
-          new RegExp(`total ${total}.*shown 80.*remaining ${total - 80}`),
-        );
+        assertSelection(first, { total: total, shown: 80 });
 
         const tail = first
           .split("\n")
@@ -862,10 +906,7 @@ it(
         assert.ok(!("error" in parsed));
         const rest = await card(parsed.tool, parsed.args);
 
-        assert.match(
-          rest,
-          new RegExp(`start 80.*shown ${total - 80}.*remaining 0.*complete`),
-        );
+        assert.doesNotMatch(rest, /^selection\b/m);
 
         assert.doesNotMatch(rest, /^page /m);
         assert.equal(await card(parsed.tool, parsed.args), rest);
@@ -883,10 +924,7 @@ it(
           queries: [{ ...query, more: "all" }],
         });
 
-        assert.match(
-          full,
-          new RegExp(`start 0.*shown ${total}.*remaining 0.*complete`),
-        );
+        assert.doesNotMatch(full, /^selection\b/m);
 
         const names = [
           ...(first + "\n" + rest).matchAll(/\bdeadCandidate\d+\b/g),
@@ -998,8 +1036,12 @@ it(
 
       const pagedArgs = { queries: [{ file: "paged.js", symbol: "paged" }] };
       const firstCallees = await card("callees", pagedArgs);
-      assert.match(firstCallees, /total 130.*start 0.*shown 100.*remaining 30/);
-      assert.match(firstCallees, /^source paged\.js:1$/m);
+      assert.match(firstCallees, /selection\b 0\+100\/130 partial/m);
+
+      assert.deepEqual(sourceRanges(firstCallees, "paged.js"), [
+        "source paged.js:1-1",
+      ]);
+
       assert.match(firstCallees, /if \(flag\)/);
       assert.match(firstCallees, /bounded function bounded\.js:1-3/);
 
@@ -1017,14 +1059,14 @@ it(
         parsedCalleePage.args,
       );
 
-      assert.match(
-        remainingCallees,
-        /total 130.*start 100.*shown 30.*remaining 0.*complete/,
-      );
+      assert.doesNotMatch(remainingCallees, /^selection\b/m);
 
-      assert.match(remainingCallees, /definitions 2.*new 1.*prior 1/);
+      assert.match(remainingCallees, /definitions=2.*new=1.*prior=1/);
       assert.match(remainingCallees, /last function last\.js:1/);
-      assert.match(remainingCallees, /^source last\.js:1$/m);
+
+      assert.deepEqual(sourceRanges(remainingCallees, "last.js"), [
+        "source last.js:1-1",
+      ]);
 
       assert.doesNotMatch(
         remainingCallees,
@@ -1050,22 +1092,39 @@ it(
         ],
       };
 
-      const bounded = await card("callees", sourceArgs);
+      const bounded = await freshCard("callees", sourceArgs);
 
       assert.match(bounded, /consumer\.js:2:10-4/);
 
-      assert.match(bounded, /1  import \{ bounded \} from '\.\/bounded\.js';/);
-      assert.match(bounded, /^source bounded\.js:1-3$/m);
-      assert.equal((bounded.match(/return bounded\(\);/g) ?? []).length, 2);
+      assert.match(bounded, /1 import \{ bounded \} from '\.\/bounded\.js';/);
 
-      for (const block of responseBlocks(bounded)) {
-        assert.deepEqual(sourceRanges(block, "consumer.js"), [
-          "source consumer.js:1-1",
-          "source consumer.js:2-4",
-        ]);
+      assert.deepEqual(sourceRanges(bounded, "bounded.js"), [
+        "source bounded.js:1-3",
+      ]);
 
-        assert.equal((block.match(/^source consumer\.js$/gm) ?? []).length, 1);
-        assert.equal((block.match(/return bounded\(\);/g) ?? []).length, 1);
+      assert.equal((bounded.match(/return bounded\(\);/g) ?? []).length, 1);
+
+      for (const [index, block] of responseBlocks(bounded).entries()) {
+        assert.deepEqual(
+          sourceRanges(block, "consumer.js"),
+          index === 0 ? ["source consumer.js:1-4"] : [],
+        );
+
+        assert.equal(
+          (block.match(/^\[SOURCE\] consumer\.js$/gm) ?? []).length,
+          1,
+        );
+
+        assert.equal(
+          (block.match(/return bounded\(\);/g) ?? []).length,
+          index === 0 ? 1 : 0,
+        );
+
+        if (index === 1)
+          assert.match(
+            block,
+            /\[SOURCE\] consumer\.js\n context already delivered 1-4/,
+          );
       }
 
       const boundedCli = cli(
@@ -1178,14 +1237,14 @@ it(
       );
 
       assert.equal(oversizedCli.status, 0);
-      assert.match(oversizedCli.stdout, /^oversized\.js  1 decls/m);
+      assert.match(oversizedCli.stdout, /^oversized\.js decls=1/m);
 
       assert.ok(
-        oversizedCli.stdout.includes("  1 " + "x".repeat(64_000) + " function"),
+        oversizedCli.stdout.includes(" 1 " + "x".repeat(64_000) + " function"),
       );
 
       assert.doesNotMatch(oversizedCli.stdout, /^addresses-only:/);
-      assert.match(oversizedCli.stdout, /remaining 0.*complete/);
+      assert.doesNotMatch(oversizedCli.stdout, /^selection\b/m);
       assert.doesNotMatch(oversizedCli.stdout, /^page /m);
 
       const unsupported = await client.callTool({
@@ -1380,7 +1439,7 @@ it(
 
       assert.match(stale, /view-changed:.*\nrestart callers/);
       assert.match(stale, /^\[2\]$/m);
-      assert.match(stale, /foo  c\.js:1/);
+      assert.match(stale, /foo c\.js:1/);
       assert.match(stale, /restart callers\(\{ queries:/);
 
       const restartLine = stale
@@ -1531,14 +1590,14 @@ try {
   assert.equal(typeof result, "string");
   assert.equal(switched, true);
   assert.equal(
-    (result.match(/callers 91/g) ?? []).length,
+    (result.match(/callers=91/g) ?? []).length,
     2,
     result,
   );
 
   const next = await runCardToolLoaded("callers", { queries: [query] });
 
-  assert.match(next, /callers 1/);
+  assert.match(next, /callers=1/);
 }
 
 finally {

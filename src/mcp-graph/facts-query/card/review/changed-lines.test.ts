@@ -111,7 +111,7 @@ for (const extension of ["js", "ts"]) {
 
               assert.match(
                 text,
-                /selected  target\.(?:js|ts):1(?:[:\s]|$)/,
+                /selected target\.(?:js|ts):1(?:[:\s]|$)/,
                 `${source === graph ? "maps" : "SQLite"}\n${text}`,
               );
 

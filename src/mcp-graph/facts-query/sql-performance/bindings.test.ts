@@ -55,8 +55,8 @@ it("keeps shared binding aliases reachable from each declaration in the batch", 
         args,
       );
 
-      assert.match(expected, /foo .*fanIn 1/);
-      assert.match(expected, /bar .*fanIn 1/);
+      assert.match(expected, /foo .*fanIn=1/);
+      assert.match(expected, /bar .*fanIn=1/);
 
       assert.equal(
         await runCardTool(

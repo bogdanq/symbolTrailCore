@@ -13,6 +13,7 @@ import type { QuerySource } from "./types";
 import { readStableIndex } from "./stable-read";
 import { validateCardInput } from "./tool-input";
 import { runCardRuntime } from "./card-runtime.ts";
+import type { SourceDeliverySession } from "./source-delivery/session.ts";
 
 export const TOOL_NAMES = [
   "callers",
@@ -49,6 +50,7 @@ export async function runCardTool(
   graph: QuerySource,
   name: string,
   args: Record<string, unknown>,
+  session?: SourceDeliverySession,
 ): Promise<string> {
   if (!isToolName(name)) {
     return `Неизвестный tool: ${name}. Есть: ${TOOL_NAMES.join(", ")}`;
@@ -62,6 +64,7 @@ export async function runCardTool(
     graph,
     name,
     args,
+    session,
   );
 }
 
@@ -69,12 +72,14 @@ function runValidatedCardTool(
   graph: QuerySource,
   name: ToolName,
   args: Record<string, unknown>,
+  session?: SourceDeliverySession,
 ): Promise<string> {
   return runCardRuntime(
     graph,
     name,
     args.queries as Record<string, unknown>[],
     runCardToolBody,
+    session,
   );
 }
 
@@ -207,6 +212,7 @@ function runCardToolBody(
 export function runCardToolLoaded(
   name: string,
   args: Record<string, unknown>,
+  session?: SourceDeliverySession,
 ): string | { error: string } | Promise<string | { error: string }> {
   if (!isToolName(name)) {
     return `Неизвестный tool: ${name}. Есть: ${TOOL_NAMES.join(", ")}`;
@@ -221,6 +227,7 @@ export function runCardToolLoaded(
       graph,
       name,
       args,
+      session,
     ),
   );
 }

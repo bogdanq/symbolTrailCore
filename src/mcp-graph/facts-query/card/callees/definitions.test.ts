@@ -47,19 +47,20 @@ for (const extension of ["js", "ts"]) {
         { queries: [{ file: host, symbol: "host" }] },
       );
 
-      assert.match(text, /definitions 3 · new 3 · prior 0/);
+      assert.match(text, /definitions=3 new=3 prior=0/);
 
       assert.ok(
         text.includes(
           [
             "definitions",
-            `  ${targets}`,
-            "    1-3 function first",
-            `      via first ${host}:2`,
-            "    5-7 function last",
-            `      via last ${host}:4`,
-            `  middle function ${other}:1-3`,
-            `    via middle ${host}:3`,
+            ` ${targets}`,
+            "  1-3 function first",
+            `   via first ${host}:2`,
+            "  5-7 function last",
+            `   via last ${host}:4`,
+            "",
+            ` middle function ${other}:1-3`,
+            `  via middle ${host}:3`,
           ].join("\n"),
         ),
         text,
@@ -78,9 +79,11 @@ function definitionRows(text: string) {
     if (line.trim() === "definitions") depth = indent;
 
     else if (depth != null) {
+      if (!line) continue;
+
       if (indent <= depth) depth = undefined;
 
-      else if (indent === depth + 2) rows.push(`  ${line.trimStart()}`);
+      else if (indent === depth + 1) rows.push(` ${line.trimStart()}`);
     }
   }
 
@@ -139,11 +142,11 @@ it("shows the indexed definition address of an alias without an unsupported tran
         { queries: [{ file: "a.js", symbol: "foo" }] },
       );
 
-      assert.match(text, /definitions 1/);
+      assert.match(text, /definitions=1/);
       assert.match(text, /bar function b\.js:1/);
       assert.match(text, /via local/);
       assert.match(text, /via local.*likely imported/);
-      assert.deepEqual(definitionRows(text), ["  bar function b.js:1"]);
+      assert.deepEqual(definitionRows(text), [" bar function b.js:1"]);
       assert.doesNotMatch(text, /\bopen\b/);
     },
   ));
@@ -244,13 +247,13 @@ it("deduplicates definitions only within the selected calls and keeps callbacks 
     { queries: [{ file: "a.js", symbol: "foo", more: "cb" }] },
   );
 
-  assert.match(first, /definitions 1/);
+  assert.match(first, /definitions=1/);
   assert.doesNotMatch(first, /cb parameter/);
-  assert.match(all, /definitions 2/);
+  assert.match(all, /definitions=2/);
   assert.equal(definitionRows(all).length, 2);
   assert.match(all, /cb parameter a\.js:1/);
   assert.doesNotMatch(all, /unknown function|missing function/);
-  assert.match(callbackOnly, /definitions 1/);
+  assert.match(callbackOnly, /definitions=1/);
   assert.doesNotMatch(callbackOnly, /bar function/);
 });
 
@@ -304,21 +307,21 @@ it("keeps identical destination names and file ids separate across repositories"
 
   const rows = definitionRows(text);
 
-  assert.match(text, /definitions 2/);
+  assert.match(text, /definitions=2/);
 
-  assert.deepEqual(rows, ["  bar function b.js:1", "  bar function b.js:1"]);
+  assert.deepEqual(rows, [" bar function b.js:1", " bar function b.js:1"]);
 
-  assert.match(text, /\ndefinitions\n  bar function b\.js:1/);
-  assert.doesNotMatch(text, /^one$/m);
+  assert.match(text, /\n definitions\n  bar function b\.js:1/);
+  assert.match(text, /^repo one$/m);
 
   assert.equal(
     (text.match(/\brepo one\b/g) ?? []).length,
-    2,
+    3,
     text,
   );
 
-  assert.match(text, /\ntwo\n  definitions\n    bar function b\.js:1/);
-  assert.match(text, /^      via bar a\.js:3 repo one$/m);
+  assert.match(text, /\nrepo two\n definitions\n  bar function b\.js:1/);
+  assert.match(text, /^   via bar a\.js:3 repo one$/m);
 });
 
 it("returns the same definition addresses from SQL as from maps", () =>
@@ -412,7 +415,7 @@ it("returns the same definition addresses from SQL as from maps", () =>
         assert.deepEqual(actual, expected);
         assert.equal(actual.length, 1);
 
-        assert.deepEqual(actual, ["  bar function b.js:1"]);
+        assert.deepEqual(actual, [" bar function b.js:1"]);
       }
 
       finally {

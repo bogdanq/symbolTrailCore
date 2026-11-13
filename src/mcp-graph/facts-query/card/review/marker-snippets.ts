@@ -1,6 +1,7 @@
 /** Форматирование и объединение сниппетов мест использования. */
 import type { FactSite, QuerySource } from "../../../types.ts";
 import { packItems } from "../shared/lines.ts";
+import { markSnippets } from "../../../source-delivery/output.ts";
 import {
   positionOf,
   formatLine,
@@ -21,7 +22,7 @@ export function siteTail(
       ? ` @${site.call_start}-${site.call_end}`
       : "";
 
-  return `${roleWord(site)} ${site.name}${range}${repo}${snip ? `  ${snip}` : ""}`;
+  return `${roleWord(site)} ${site.name}${range}${repo}${snip ? ` ${snip}` : ""}`;
 }
 
 function lineText(
@@ -122,7 +123,7 @@ function collapsedTail(
   const snip = site.snippet?.trim() ?? "";
   const head = parts.join(" ");
 
-  return snip ? (head ? `${head}  ${snip}` : snip) : head;
+  return snip ? (head ? `${head} ${snip}` : snip) : head;
 }
 
 type MarkerRow = { site: FactSite; column?: number };
@@ -163,7 +164,7 @@ export function printMarkerRows(
       options.dropRepo,
     );
 
-    const gap = options.uniform && site.name === options.name ? "  " : " ";
+    const gap = " ";
 
     const original = options.collapse
       ? `${options.indent}${loc}${loc && originalTail ? gap : ""}${originalTail}`.trimEnd()
@@ -183,7 +184,11 @@ export function printMarkerRows(
     const location = `${loc}${range}`;
 
     if (site.snippet?.trim() || !location) {
-      groups.push({ original: [original], locations: [], tail: "" });
+      groups.push({
+        original: [markSnippets(original, [{ ...site, line: position.line }])],
+        locations: [],
+        tail: "",
+      });
 
       continue;
     }

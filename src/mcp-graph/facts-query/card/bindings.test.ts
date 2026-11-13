@@ -71,7 +71,7 @@ for (const extension of ["js", "ts"]) {
         `source public.${extension}:1-1`,
       ]);
 
-      assert.equal(callees.split(`source ${file}\n`).length - 1, 1);
+      assert.equal(callees.split(`[SOURCE] ${file}\n`).length - 1, 1);
 
       assert.ok(
         callees.includes(sources[`public.${extension}`].trim()),
@@ -120,21 +120,16 @@ it("includes a registry and its local alias without claiming runtime dispatch", 
       { queries: [{ file: "main.ts", symbol: "execute" }] },
     );
 
-    assert.deepEqual(sourceRanges(text, "main.ts"), [
-      "source main.ts:1-1",
-      "source main.ts:2-4",
-    ]);
+    assert.deepEqual(sourceRanges(text, "main.ts"), ["source main.ts:1-4"]);
 
     assert.deepEqual(sourceRanges(text, "registry.ts"), [
-      "source registry.ts:1-1",
-      "source registry.ts:2-2",
-      "source registry.ts:3-5",
+      "source registry.ts:1-5",
     ]);
 
-    assert.equal((text.match(/^source registry\.ts$/gm) ?? []).length, 1);
-    assert.match(text, /4    send: forward,/);
-    assert.match(text, /2  const forward = dispatch;/);
-    assert.doesNotMatch(text, /^source dispatch\.ts/m);
+    assert.equal((text.match(/^\[SOURCE\] registry\.ts$/gm) ?? []).length, 1);
+    assert.match(text, /4   send: forward,/);
+    assert.match(text, /2 const forward = dispatch;/);
+    assert.doesNotMatch(text, /^\[SOURCE\] dispatch\.ts/m);
   });
 });
 
@@ -197,8 +192,13 @@ it("does not attach imports shadowed by parameters or local declarations", () =>
       { queries: [{ file: "b.js", symbol: "run" }] },
     );
 
-    assert.match(text, /^source b\.js:2-4$/m);
-    assert.doesNotMatch(text, /^source b\.js:1$/m);
+    assert.deepEqual(sourceRanges(text, "b.js"), ["source b.js:2-4"]);
+
+    assert.doesNotMatch(
+      sourceRanges(text, "b.js").join("\n"),
+      /^source b\.js:1-1$/m,
+    );
+
     assert.doesNotMatch(text, /import \{ foo \}/);
   });
 });
@@ -232,10 +232,7 @@ it("terminates reexport cycles and delivers each batch element independently", (
       assert.deepEqual(sourceRanges(block, "a.js"), ["source a.js:1-1"]);
       assert.deepEqual(sourceRanges(block, "b.js"), ["source b.js:1-1"]);
 
-      assert.deepEqual(sourceRanges(block, "run.js"), [
-        "source run.js:1-1",
-        "source run.js:2-4",
-      ]);
+      assert.deepEqual(sourceRanges(block, "run.js"), ["source run.js:1-4"]);
 
       assert.equal((block.match(/return foo\(\);/g) ?? []).length, 1);
     }
@@ -276,7 +273,7 @@ it("delivers every binding statement within bounded batch responses", () => {
 
     assert.doesNotMatch(text, /source-omitted|context limited/);
     assert.match(text, /^\[8\]$/m);
-    assert.match(text, /run7  run7\.js:2:10-4/);
+    assert.match(text, /run7 run7\.js:2:10-4/);
 
     for (let index = 0; index < queries.length; index++) {
       const file = `table${index}.js`;
@@ -360,12 +357,9 @@ it("does not repeat a reviewed registry as binding source outside its diff", () 
 
     assert.match(text, /^diff --git a\/registry\.js b\/registry\.js$/m);
 
-    assert.deepEqual(sourceRanges(text, "main.js"), [
-      "source main.js:1-1",
-      "source main.js:2-5",
-    ]);
+    assert.deepEqual(sourceRanges(text, "main.js"), ["source main.js:1-5"]);
 
-    assert.equal((text.match(/^source main\.js$/gm) ?? []).length, 1);
-    assert.doesNotMatch(text, /^source registry\.js/m);
+    assert.equal((text.match(/^\[SOURCE\] main\.js$/gm) ?? []).length, 1);
+    assert.doesNotMatch(text, /^\[SOURCE\] registry\.js/m);
   });
 });

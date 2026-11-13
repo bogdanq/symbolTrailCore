@@ -80,6 +80,6 @@ export function pointSite(src: QuerySource, hit: SearchHit): SitePrint {
     occurrence: hit.call_start ?? hit.name_start,
     ...(source ? { source } : {}),
     ...(mark ? { range: mark } : {}),
-    single: `${role} ${hit.name}${mark ? ` ${mark}` : ""}${source ? `  ${source}` : ""}`,
+    single: `${role} ${hit.name}${mark ? ` ${mark}` : ""}${source ? ` ${source}` : ""}`,
   };
 }

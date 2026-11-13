@@ -1,7 +1,11 @@
 /** Разрешение вызовов и перегрузок контрактов по выбранной TypeScript-сигнатуре. */
 import type { Fact, FactsMap } from "../../model/types.ts";
 import type { Node } from "../../../file-graph/types.ts";
-import { callAtPosition, factPosition } from "../session/queries.ts";
+import {
+  callAtPosition,
+  factPosition,
+  standardLibraryCalls,
+} from "../session/queries.ts";
 import { needsOrigin } from "../../resolution/holes.ts";
 import { originFiles } from "../../resolution/paths.ts";
 import { stampHit } from "../../resolution/origin.ts";
@@ -71,7 +75,7 @@ export function stampCallSignatures(
           fact.call_start === call.getStart() && fact.call_end === call.end;
 
         // JSX/new внутри аргумента не должны получать сигнатуру внешнего вызова.
-        if (!exactCall) continue;
+        if (!exactCall || standardLibraryCalls(session).has(call)) continue;
 
         // Сигнатура any-вызова не доказывает связь с конкретной декларацией.
         if (anyReceivers?.has(fact) && !fact.isNew && exactCall) continue;

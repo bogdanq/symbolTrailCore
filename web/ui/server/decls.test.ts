@@ -4,11 +4,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 
-import Database from "better-sqlite3";
-import * as sqliteVec from "sqlite-vec";
-
-import type { IndexDb } from "../../../src/sqlite/open.ts";
-import { applySchema } from "../../../src/sqlite/schema.ts";
+import type { Fact } from "../../../src/code-index/fact-graph/index.ts";
+import {
+  openIndex,
+  writeRepo,
+  type IndexDb,
+} from "../../../src/sqlite/store.ts";
 import { readDeclPage } from "./chain.ts";
 import { parsePageQuery } from "./page.ts";
 
@@ -18,10 +19,7 @@ describe("decl page", () => {
 
   before(() => {
     dir = mkdtempSync(path.join(tmpdir(), "decls-"));
-    db = new Database(path.join(dir, "index.sqlite"));
-    sqliteVec.load(db);
-    applySchema(db);
-    db.pragma("foreign_keys = ON");
+    db = openIndex(path.join(dir, "index.sqlite"));
     seed(db);
   });
 
@@ -62,12 +60,7 @@ describe("decl page", () => {
     assert.equal(first.items[0]?.originFile, null);
     assert.equal(first.items[0]?.lineStart, null);
 
-    db.exec(`
-      INSERT INTO file (repo, id, abs_path) VALUES
-        ('alpha', 'z.js', '/alpha/z.js');
-      INSERT INTO fact (repo, file, line, role, name, symbol) VALUES
-        ('alpha', 'z.js', 3, 'decl', 'other', 'aaa');
-    `);
+    seed(db, true);
 
     const page = readDeclPage(
       db,
@@ -91,20 +84,221 @@ describe("decl page", () => {
   });
 });
 
+describe("decl page projection", () => {
+  let db: IndexDb;
+  const reads: string[] = [];
+
+  before(() => {
+    db = openIndex(":memory:");
+
+    seedFacts(
+      db,
+      "alpha",
+      {
+        "a.js": [
+          { line: 9, role: "decl", name: "kept", symbol: "foo" },
+          { line: 9, role: "decl", name: "tie", symbol: "foo" },
+          { line: 10, role: "decl", name: "later", symbol: "foo" },
+          { line: 1, role: "call", name: "called", symbol: "foo" },
+        ],
+        "b.js": [
+          { line: 1, role: "decl", name: "early", symbol: "foo" },
+          { line: 3, role: "decl", name: "other", symbol: "bar" },
+        ],
+      },
+    );
+
+    seedFacts(
+      db,
+      "beta",
+      {
+        "a.js": [{ line: 2, role: "decl", name: "beta", symbol: "foo" }],
+      },
+    );
+
+    db.exec(`
+      UPDATE decl SET signature = (SELECT name || '()' FROM fact WHERE id = fact_id),
+        span_start = (SELECT line FROM fact WHERE id = fact_id),
+        span_end = (SELECT line + 10 FROM fact WHERE id = fact_id);
+      INSERT INTO decl_line (repo, symbol, file, line_start, line_end) VALUES
+        ('alpha', 'foo', 'a.js', 9, 19),
+        ('beta', 'foo', 'a.js', 2, 12);
+      INSERT INTO chunk (repo, file, symbol, line, span_start, span_end, text)
+        VALUES
+        ('alpha', 'a.js', 'foo', 9, 0, 10, 'kept source'),
+        ('alpha', 'b.js', 'foo', 1, 0, 10, 'discarded source'),
+        ('beta', 'a.js', 'foo', 2, 0, 10, 'beta source');
+    `);
+
+    db.function("read_snippet", (value: unknown) => {
+      assert.equal(typeof value, "string");
+      reads.push(String(value));
+
+      return value;
+    });
+
+    db.exec(`
+      CREATE TEMP VIEW chunk AS
+      SELECT repo, file, symbol, read_snippet(text) AS text FROM main.chunk;
+    `);
+  });
+
+  after(() => db.close());
+
+  it("reads snippets only for the selected page unless sorting by snippet", () => {
+    const sorts = [
+      "symbol",
+      "line",
+      "name",
+      "file",
+      "kind",
+      "signature",
+      "repo",
+      "lineStart",
+      "lineEnd",
+      "spanStart",
+      "spanEnd",
+      "parent",
+    ];
+
+    for (const sort of sorts) {
+      for (const dir of ["asc", "desc"]) {
+        reads.length = 0;
+
+        const page = readDeclPage(
+          db,
+          queryOf({ page: "1", pageSize: "1", sort, dir }),
+        );
+
+        assert.equal(page.total, 3);
+        assert.equal(page.items.length, 1);
+        assert.ok(reads.length <= 1, `${sort} ${dir}: ${reads.length} reads`);
+      }
+    }
+  });
+
+  it("keeps repo, file, line and id precedence before sorting by snippet", () => {
+    reads.length = 0;
+
+    const page = readDeclPage(db, queryOf({ sort: "snippet", dir: "asc" }));
+
+    assert.equal(page.total, 3);
+
+    assert.deepEqual(
+      page.items.map((row) => [row.repo, row.symbol, row.name, row.snippet]),
+      [
+        ["alpha", "bar", "other", undefined],
+        ["beta", "foo", "beta", "beta source"],
+        ["alpha", "foo", "kept", "kept source"],
+      ],
+    );
+
+    assert.ok(!reads.includes("discarded source"));
+    assert.equal(page.items[2]?.signature, "kept()");
+    assert.equal(page.items[2]?.lineStart, 9);
+    assert.equal(page.items[2]?.span_end, 19);
+
+    const outside = readDeclPage(
+      db,
+      queryOf({ page: String(Number.MAX_SAFE_INTEGER) }),
+    );
+
+    assert.equal(outside.total, 3);
+    assert.deepEqual(outside.items, []);
+  });
+
+  it("keeps id precedence across repos when paging symbols in both directions", () => {
+    const alpha = ["alpha", "foo", "kept"];
+    const beta = ["beta", "foo", "beta"];
+    const other = ["alpha", "bar", "other"];
+
+    for (const dir of ["asc", "desc"]) {
+      const expected =
+        dir === "asc" ? [other, alpha, beta] : [alpha, beta, other];
+
+      for (const [page, row] of expected.entries()) {
+        const result = readDeclPage(
+          db,
+          queryOf({ page: String(page), pageSize: "1", sort: "symbol", dir }),
+        );
+
+        assert.deepEqual(
+          result.items.map((item) => [item.repo, item.symbol, item.name]),
+          [row],
+        );
+      }
+    }
+
+    assert.deepEqual(
+      readDeclPage(db, queryOf({ sort: "unknown" })),
+      readDeclPage(db, queryOf({ sort: "symbol" })),
+    );
+  });
+
+  it("returns an empty page for an empty index", () => {
+    const empty = openIndex(":memory:");
+
+    try {
+      assert.deepEqual(readDeclPage(empty, queryOf({})), {
+        items: [],
+        total: 0,
+        page: 0,
+        pageSize: 50,
+      });
+    }
+
+    finally {
+      empty.close();
+    }
+  });
+});
+
 function queryOf(raw: Record<string, string>) {
   return parsePageQuery(new URLSearchParams(raw));
 }
 
-function seed(db: IndexDb): void {
-  db.exec(`
-    INSERT INTO repo (name, root, at) VALUES
-      ('alpha', '/alpha', '2020-01-01T00:00:00.000Z');
-    INSERT INTO file (repo, id, abs_path) VALUES
-      ('alpha', 'a.js', '/alpha/a.js'),
-      ('alpha', 'b.js', '/alpha/b.js');
-    INSERT INTO fact (repo, file, line, role, name, symbol) VALUES
-      ('alpha', 'b.js', 1, 'decl', 'early', 'foo'),
-      ('alpha', 'a.js', 9, 'decl', 'kept', 'foo'),
-      ('alpha', 'a.js', 1, 'call', 'called', 'foo');
-  `);
+function seed(db: IndexDb, includeOther = false): void {
+  const files: Record<string, Fact[]> = {
+    "b.js": [{ line: 1, role: "decl", name: "early", symbol: "foo" }],
+    "a.js": [
+      { line: 9, role: "decl", name: "kept", symbol: "foo" },
+      { line: 1, role: "call", name: "called", symbol: "foo" },
+    ],
+  };
+
+  if (includeOther) {
+    files["z.js"] = [{ line: 3, role: "decl", name: "other", symbol: "aaa" }];
+  }
+
+  seedFacts(
+    db,
+    "alpha",
+    files,
+  );
+}
+
+function seedFacts(
+  db: IndexDb,
+  repo: string,
+  files: Record<string, Fact[]>,
+): void {
+  writeRepo(
+    db,
+    repo,
+    {
+      fileMap: Object.fromEntries(
+        Object.keys(files).map((id) => [
+          id,
+          { id, absPath: `/${repo}/${id}`, out: [], in: [], exports: {} },
+        ]),
+      ),
+      factsMap: Object.fromEntries(
+        Object.entries(files).map(([id, facts]) => [id, { facts }]),
+      ),
+      gitMap: { commits: {}, blame: {}, decl_lines: {}, sha_points: {} },
+      issueMap: { issues: {}, commit_issue: {} },
+      chunkMap: { chunks: [] },
+    },
+    { root: `/${repo}`, at: "2020-01-01T00:00:00.000Z" },
+  );
 }

@@ -36,7 +36,7 @@ it("cycles packs repeated target coordinates while retaining every directed edge
   );
 
   assert.match(text, /^cycles 5\n/);
-  assert.match(text, /a\.js\n    → b\.js\n      1 3\n    4 → c\.js/);
+  assert.match(text, /a\.js\n  → b\.js\n   1 3\n\n  4 → c\.js/);
   assert.match(text, /b\.js:7 → a\.js/);
   assert.match(text, /c\.js:9 → a\.js/);
   assert.doesNotMatch(text, /(?:page|open) /);
@@ -125,8 +125,8 @@ it("cycles keeps equal target file names in different repositories separate", as
   );
 
   assert.match(text, /^cycles 6\n/);
-  assert.match(text, /repo ui\n      → b\.js\n        1 3/);
-  assert.match(text, /repo mobile\n      → b\.js\n        5 7/);
+  assert.match(text, /repo ui\n   → b\.js\n    1 3/);
+  assert.match(text, /repo mobile\n   → b\.js\n    5 7/);
 
   const repos = await runCardTool(
     index,

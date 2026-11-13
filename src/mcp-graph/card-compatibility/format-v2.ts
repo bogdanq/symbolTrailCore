@@ -21,8 +21,49 @@ export const FORMAT_V2_SCENARIOS = [
   "callers-batch",
 ] as const;
 
+export const FORMAT_V3_SCENARIOS = [
+  "callers-symbol",
+  "callers-library",
+  "callers-library-all",
+  "callers-subset",
+  "callees-symbol",
+  "callees-binding",
+  "callees-selection-pages",
+  "callees-content-pages",
+  "find-points",
+  "find-callers",
+  "find-annotated",
+  "find-sha",
+  "find-occurrence",
+  "shape-selection-pages",
+  "shape-exact",
+  "cycles-files",
+  "map-section-pages",
+  "map-all",
+  "review-diff",
+  "review-scope",
+  "batch-content-pages",
+  "callers-batch",
+  "find-batch",
+  "shape-batch",
+  "cycles-batch",
+] as const;
+
+export const FORMAT_V4_SCENARIOS = SCENARIOS.filter(
+  (scenario) =>
+    scenario.tool !== "dead" &&
+    !scenario.name.includes("validation") &&
+    !scenario.name.includes("invalid") &&
+    !scenario.name.includes("review-no-diff") &&
+    !scenario.name.includes("review-missing"),
+).map((scenario) => scenario.name);
+
 const formatSchema = z.strictObject({
-  format: z.literal("grouped-file-ranges-v2"),
+  format: z.enum([
+    "grouped-file-ranges-v2",
+    "explicit-repo-file-context-v3",
+    "compact-cards-v4",
+  ]),
   mapsDigest: sqlBaselineSchema.shape.mapsDigest,
   provenance: z.strictObject({
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -35,16 +76,18 @@ const formatSchema = z.strictObject({
   }),
 });
 
-export function formatOverrides(
+function readFormatOverrides(
   backend: "maps" | "SQLite",
+  filename: string,
+  scenarios: readonly string[],
 ): Map<string, Transcript> {
-  const format = formatSchema.parse(readBaseline("expected-format-v2.json"));
+  const format = formatSchema.parse(readBaseline(filename));
 
   assert.equal(format.mapsDigest, mapsDigest());
 
   assert.deepEqual(
     format.maps.map((entry) => entry.name).sort(),
-    [...FORMAT_V2_SCENARIOS].sort(),
+    [...scenarios].sort(),
     "Only explicitly approved scenarios may override frozen responses",
   );
 
@@ -53,7 +96,7 @@ export function formatOverrides(
       ...format.sql.sameAsMaps,
       ...format.sql.transcripts.map((entry) => entry.name),
     ].sort(),
-    [...FORMAT_V2_SCENARIOS].sort(),
+    [...scenarios].sort(),
     "Every format override must retain its SQL parity or exact SQL transcript",
   );
 
@@ -81,5 +124,27 @@ export function formatOverrides(
       return [name, transcript] as const;
     }),
     ...format.sql.transcripts.map((entry) => [entry.name, entry] as const),
+  ]);
+}
+
+export function formatOverrides(
+  backend: "maps" | "SQLite",
+): Map<string, Transcript> {
+  return new Map([
+    ...readFormatOverrides(
+      backend,
+      "expected-format-v2.json",
+      FORMAT_V2_SCENARIOS,
+    ),
+    ...readFormatOverrides(
+      backend,
+      "expected-format-v3.json",
+      FORMAT_V3_SCENARIOS,
+    ),
+    ...readFormatOverrides(
+      backend,
+      "expected-format-v4.json",
+      FORMAT_V4_SCENARIOS,
+    ),
   ]);
 }

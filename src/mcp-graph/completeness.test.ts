@@ -119,7 +119,7 @@ it("keeps one complete selection and two independent continuations in a three-qu
   );
 
   const blocks = first.split(/^\[\d+\]\n/m).slice(1);
-  assert.match(blocks[0], /selection ·.*total 1.*remaining 0.*complete/);
+  assert.doesNotMatch(blocks[0], /^selection\b/m);
   assert.equal(pages(blocks[0]).length, 0);
   assert.equal(pages(blocks[1]).length, 1);
   assert.equal(pages(blocks[2]).length, 1);
@@ -133,12 +133,7 @@ it("keeps one complete selection and two independent continuations in a three-qu
       next.args,
     );
 
-    assert.match(
-      rest,
-      new RegExp(
-        `total ${index + 3}.*start 2.*shown ${index + 1}.*remaining 0.*complete`,
-      ),
-    );
+    assert.doesNotMatch(rest, /^selection\b/m);
 
     assert.equal(pages(rest).length, 0);
     assert.doesNotMatch(rest, /\[\d+\]/);
@@ -163,7 +158,7 @@ it("exposes a wholly hidden repository and preserves identical paths across a re
 
   assert.match(
     first,
-    /selection ·.*total 8.*shown 3.*remaining 5.*partial.*repos covered "A" 3\/5, "B" 0\/3/,
+    /selection\b 0\+3\/8 partial.*repos covered "A" 3\/5, "B" 0\/3/m,
   );
 
   assert.doesNotMatch(first, /^B$/m);
@@ -175,7 +170,7 @@ it("exposes a wholly hidden repository and preserves identical paths across a re
     next.args,
   );
 
-  assert.match(rest, /selection ·.*start 3.*shown 5.*remaining 0.*complete/);
+  assert.doesNotMatch(rest, /^selection\b/m);
 
   assert.equal(pages(rest).length, 0);
 
@@ -211,9 +206,9 @@ it("bounds repository progress metadata without hiding the number of unlisted re
 
   const progress = first
     .split("\n")
-    .find((line) => line.startsWith("selection ·"))!;
+    .find((line) => line.startsWith("selection "))!;
 
-  assert.match(progress, /total 15.*remaining 14/);
+  assert.match(progress, /0\+1\/15 partial/);
   assert.match(progress, /\+7 repos \(7 remaining\)/);
   assert.ok(progress.length < 650);
 });
@@ -230,9 +225,9 @@ it("uses the same all-role and repository-aware counts as the callers selection"
     { queries: [{ file: "a.js", symbol: "foo", repo: "one" }] },
   );
 
-  assert.match(text, /^callers 6 · 4 files$/m);
-  assert.match(text, /selection ·.*total 6.*shown 6.*remaining 0/);
-  assert.match(text, /testCall 2/);
+  assert.match(text, /^callers=6 files=4$/m);
+  assert.doesNotMatch(text, /^selection\b/m);
+  assert.match(text, /testCall=2/);
 });
 
 it("find and dead preserve full multi-repository selections across hidden-repository boundaries", async () => {
@@ -267,7 +262,7 @@ it("find and dead preserve full multi-repository selections across hidden-reposi
 
     assert.match(
       first,
-      /total 6.*shown 2.*remaining 4.*repos covered "A" 2\/3, "B" 0\/3/,
+      /selection\b 0\+2\/6 partial.*repos covered "A" 2\/3, "B" 0\/3/m,
     );
 
     const next = pages(first)[0];
@@ -318,7 +313,7 @@ it("one shape continuation crosses repository boundaries without repeating the d
 
   assert.match(
     first,
-    /total 6.*shown 2.*remaining 4.*repos covered "A" 2\/3, "B" 0\/3/,
+    /selection\b 0\+2\/6 partial.*repos covered "A" 2\/3, "B" 0\/3/m,
   );
 
   const next = pages(first)[0];
@@ -364,10 +359,7 @@ it("interleaves independent map scopes and all starts every section from zero", 
     doors.args,
   );
 
-  assert.match(
-    d1,
-    /selection "doors".*start 2.*shown 3.*remaining 0.*complete/,
-  );
+  assert.doesNotMatch(d1, /^selection "doors"/m);
 
   assert.doesNotMatch(d1, /selection ·|neighbors|inside|hotspot|open callers/);
 
@@ -377,10 +369,7 @@ it("interleaves independent map scopes and all starts every section from zero", 
     neighbors.args,
   );
 
-  assert.match(
-    n1,
-    /selection "neighbors".*start 2.*shown 3.*remaining 0.*complete/,
-  );
+  assert.doesNotMatch(n1, /^selection "neighbors"/m);
 
   assert.doesNotMatch(n1, /selection ·|doors|inside|hotspot/);
   assert.equal(pages(d1).length, 0);
@@ -401,16 +390,11 @@ it("interleaves independent map scopes and all starts every section from zero", 
     { queries: [{ prefix: "src/area", more: "all" }] },
   );
 
-  assert.match(all, /selection · complete \(4\/4 scopes complete\)/);
+  assert.doesNotMatch(all, /^selection\b/m);
   assert.equal(pages(all).length, 0);
 
   for (const scope of ["doors", "neighbors", "inside", "hotspot"])
-    assert.match(
-      all,
-      new RegExp(
-        `selection "${scope}".*total 5.*start 0.*shown 5.*remaining 0.*complete`,
-      ),
-    );
+    assert.doesNotMatch(all, new RegExp(`^selection "${scope}"`, "m"));
 });
 
 it("distinguishes a complete shape form from an incomplete initial card", async () => {
@@ -444,7 +428,7 @@ it("distinguishes a complete shape form from an incomplete initial card", async 
   );
 
   assert.match(first, /selection · partial \(1\/2 scopes complete\)/);
-  assert.match(first, /selection "foo\(\)".*remaining 0.*complete/);
+  assert.doesNotMatch(first, /^selection "foo\(\)"/m);
   assert.equal(pages(first).length, 1);
   const next = pages(first)[0];
 
@@ -454,10 +438,7 @@ it("distinguishes a complete shape form from an incomplete initial card", async 
     next.args,
   );
 
-  assert.match(
-    rest,
-    /selection "foo\(arg\)".*start 2.*shown 2.*remaining 0.*complete/,
-  );
+  assert.doesNotMatch(rest, /^selection "foo\(arg\)"/m);
 
   assert.doesNotMatch(rest, /selection ·|foo\(\) /);
   assert.equal(pages(rest).length, 0);
@@ -508,7 +489,7 @@ it("rejects unsupported continuation actions and keeps valid legacy map offsets"
     { queries: [{ prefix: "src/area", more: "doors 1" }] },
   );
 
-  assert.match(legacy, /selection "doors".*start 1.*shown 1.*remaining 0/);
+  assert.doesNotMatch(legacy, /^selection "doors"/m);
 });
 
 it("delivers exact addresses for oversized same-line sites and removes the final tail", async () => {
@@ -548,7 +529,7 @@ it("delivers exact addresses for oversized same-line sites and removes the final
     assert.match(first, /^b.js:1:1 call foo/m);
     assert.doesNotMatch(first, /truncated|context limited/);
     assert.ok(first.includes("x".repeat(70_000)));
-    assert.match(first, /shown 1.*remaining 1.*partial/);
+    assert.match(first, /^selection 0\+1\/2 partial/m);
 
     assert.ok(
       (
@@ -572,7 +553,7 @@ it("delivers exact addresses for oversized same-line sites and removes the final
 
     assert.doesNotMatch(rest, /truncated|context limited/);
     assert.ok(rest.includes("y".repeat(70_000)));
-    assert.match(rest, /start 1.*shown 1.*remaining 0.*complete/);
+    assert.doesNotMatch(rest, /^selection\b/m);
 
     const locations = [first, rest].flatMap((text) =>
       [...text.matchAll(/^b.js:1:(\d+) call foo/gm)].map((match) => match[1]),
@@ -587,8 +568,8 @@ it("delivers exact addresses for oversized same-line sites and removes the final
       { queries: [{ name: "foo" }] },
     );
 
-    assert.match(shape, /selection · complete \(1\/1 scopes complete\)/);
-    assert.match(shape, /selection "foo\(\)".*shown 2.*remaining 0.*complete/);
+    assert.doesNotMatch(shape, /^selection\b/m);
+    assert.doesNotMatch(shape, /^selection "foo\(\)"/m);
     assert.doesNotMatch(shape, /truncated|context limited/);
     assert.ok(shape.includes("x".repeat(70_000)));
     assert.ok(shape.includes("y".repeat(70_000)));
@@ -630,6 +611,6 @@ it("oversized optional callee names do not make their addresses inaccessible", a
 
   assert.doesNotMatch(text, /^addresses-only:/);
   assert.ok(text.includes(`host.js:2 call ${"x".repeat(70_000)}`));
-  assert.match(text, /remaining 0.*complete/);
+  assert.doesNotMatch(text, /^selection\b/m);
   assert.equal(pages(text).length, 0);
 });

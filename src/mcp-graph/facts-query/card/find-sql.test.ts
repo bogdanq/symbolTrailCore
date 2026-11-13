@@ -169,7 +169,7 @@ describe("find semantic SQL selection", () => {
         { queries: [{ q: "vector probe" }] },
       );
 
-      assert.match(first, /^points 4100 · 1 files/m);
+      assert.match(first, /^points=4100 files=1/m);
 
       const page = first.split("\n").find((line) => line.startsWith("page "));
 

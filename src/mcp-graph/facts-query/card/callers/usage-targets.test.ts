@@ -67,10 +67,10 @@ export function use(worker: Worker) {
           line: 4,
         });
 
-        assert.match(text, /^run  contracts\.ts:2/m);
+        assert.match(text, /^run contracts\.ts:2/m);
         assert.match(text, /^selected .*usage\.ts:4/m);
-        assert.match(text, /callers 2 · 1 files/);
-        assert.match(text, /fanIn 2 · fanOut 0/);
+        assert.match(text, /callers=2 files=1/);
+        assert.match(text, /fanIn=2 fanOut=0/);
       }
     },
   ));
@@ -103,7 +103,7 @@ export function second(value: { run: () => void }) {
 
           assert.match(
             text,
-            new RegExp(`^run  entry\\.ts:${declarationLine}:`, "m"),
+            new RegExp(`^run entry\\.ts:${declarationLine}:`, "m"),
           );
 
           assert.match(
@@ -111,7 +111,7 @@ export function second(value: { run: () => void }) {
             new RegExp(`^selected .*entry\\.ts:${line}(?::|\\s|$)`, "m"),
           );
 
-          assert.match(text, /callers 1 · 1 files/);
+          assert.match(text, /callers=1 files=1/);
         }
       }
     },
@@ -141,8 +141,8 @@ export function use() { run(); }`,
           line: 1,
         });
 
-        assert.match(text, /^run  entry\.ts:1/m);
-        assert.match(text, /callers 1 · 1 files/);
+        assert.match(text, /^run entry\.ts:1/m);
+        assert.match(text, /callers=1 files=1/);
         assert.doesNotMatch(text, /^selected /m);
       }
     },
@@ -179,7 +179,7 @@ consume({ handler });`,
             line,
           });
 
-          assert.match(text, /callers 1 · 1 files/);
+          assert.match(text, /callers=1 files=1/);
           assert.match(text, new RegExp(`^${role} 1$`, "m"));
         }
       }
@@ -200,11 +200,11 @@ export function use(value: unknown) { value.missing(); }`,
           line: 2,
         });
 
-        assert.match(text, /^missing  entry\.ts:2/m);
-        assert.match(text, /callers 0 · 0 files/);
+        assert.match(text, /^missing entry\.ts:2/m);
+        assert.match(text, /callers=0 files=0/);
         assert.match(text, /unresolved target/);
-        assert.doesNotMatch(text, /^missing  entry\.ts:1/m);
-        assert.doesNotMatch(text, /callers 1 ·/);
+        assert.doesNotMatch(text, /^missing entry\.ts:1/m);
+        assert.doesNotMatch(text, /callers=1 ·/);
       }
     },
   ));

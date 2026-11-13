@@ -51,11 +51,11 @@ function incomingNeighbors(index: LoadedIndex) {
 }
 
 function renderedRows(text: string, pattern: RegExp) {
-  let repo = text.split("\n")[0]?.match(/  repo (\S+)$/)?.[1] ?? "";
+  let repo = text.split("\n")[0]?.match(/ repo (\S+)$/)?.[1] ?? "";
   const rows: string[] = [];
 
   for (const line of text.split("\n")) {
-    if (/^(alpha|beta|gamma)$/.test(line)) repo = line;
+    if (/^repo (alpha|beta|gamma)$/.test(line)) repo = line.slice(5);
 
     const match = pattern.exec(line.trim());
 
@@ -84,7 +84,7 @@ for (const extension of ["js", "ts"] as const) {
         );
 
         const targets = cards.map((card) =>
-          renderedRows(card, /^target\s+src\/target\.[jt]s:1\s+fanIn (\d+)$/),
+          renderedRows(card, /^target\s+src\/target\.[jt]s:1\s+fanIn=(\d+)$/),
         );
 
         assert.deepEqual(targets, [["alpha:6"], ["alpha:6"]]);
@@ -113,7 +113,7 @@ for (const extension of ["js", "ts"] as const) {
         );
 
         const targets = cards.map((card) =>
-          renderedRows(card, /^target\s+src\/target\.[jt]s:1\s+fanIn (\d+)$/),
+          renderedRows(card, /^target\s+src\/target\.[jt]s:1\s+fanIn=(\d+)$/),
         );
 
         assert.deepEqual(targets, [expected, expected]);
@@ -151,8 +151,8 @@ for (const extension of ["js", "ts"] as const) {
             /^target\s+src\/target\.[jt]s:1:17 repo alpha\s/,
           );
 
-          assert.match(consumers, /\nbeta\n\s+src\/host\.[jt]s\s+2 call/);
-          assert.match(consumers, /\ngamma\n\s+src\/host\.[jt]s\s+2 call/);
+          assert.match(consumers, /\nrepo beta\n\s+src\/host\.[jt]s\s+2 call/);
+          assert.match(consumers, /\nrepo gamma\n\s+src\/host\.[jt]s\s+2 call/);
         }
       },
     ));
@@ -174,7 +174,7 @@ for (const extension of ["js", "ts"] as const) {
           assert.deepEqual(
             renderedRows(
               alpha,
-              /^target\s+src\/target\.[jt]s:1\s+fanIn (\d+)$/,
+              /^target\s+src\/target\.[jt]s:1\s+fanIn=(\d+)$/,
             ),
             ["alpha:6"],
           );
@@ -187,12 +187,12 @@ for (const extension of ["js", "ts"] as const) {
 
           assert.match(
             area,
-            /doors 1 of 1\n\s+target\s+src\/target\.[jt]s:1\s+fanIn 4/,
+            /doors 1 of 1\n\s+target\s+src\/target\.[jt]s:1\s+fanIn=4/,
           );
 
           assert.match(
             area,
-            /inside 2 of 2\n\s+target\s+src\/target\.[jt]s:1\s+fanIn 2/,
+            /inside 2 of 2\n\s+target\s+src\/target\.[jt]s:1\s+fanIn=2/,
           );
 
           const beta = await runCardTool(
@@ -273,7 +273,7 @@ for (const extension of ["js", "ts"] as const) {
         for (const card of cards) {
           assert.match(card, /^host\s+src\/host\.[jt]s:3:17-7 repo beta\s+/);
 
-          const foreign = card.split("\nalpha\n")[1];
+          const foreign = card.split("\nrepo alpha\n")[1];
 
           assert.ok(foreign, card);
           assert.match(foreign, /^\s+target function src\/target\.[jt]s:1$/m);
