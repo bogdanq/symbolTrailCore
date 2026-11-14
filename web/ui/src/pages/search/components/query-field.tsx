@@ -20,6 +20,11 @@ const itemClass = cn(
   "data-[highlighted]:bg-blue-50 data-[highlighted]:text-blue-700",
 );
 
+const tokenClass = cn(
+  surface.badge,
+  "border-0 px-2.5 py-1 text-[13px] text-gray-500",
+);
+
 export function QueryField({
   className,
   loading,
@@ -56,8 +61,8 @@ export function QueryField({
       <div
         ref={field.fieldRef}
         className={cn(
-          surface.panel,
-          "relative flex flex-wrap items-center gap-2 p-2",
+          "relative isolate flex min-h-12 flex-wrap items-center gap-[7px] p-2",
+          "rounded-lg border border-slate-300 bg-white",
           "focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20",
           className,
         )}
@@ -66,8 +71,8 @@ export function QueryField({
           <span
             key={`${token.kind}:${token.value}:${index}`}
             className={cn(
-              surface.badge,
-              field.allSelected && "border-blue-500 ring-2 ring-blue-500/20",
+              tokenClass,
+              field.allSelected && "ring-2 ring-blue-500/20",
             )}
           >
             {token.kind === "term" ? null : (
@@ -99,8 +104,8 @@ export function QueryField({
         <div
           className={cn(
             "flex items-center gap-1",
-            editor.pending ? surface.badge : "min-w-48 flex-1",
-            field.allSelected && "border-blue-500 ring-2 ring-blue-500/20",
+            editor.pending ? tokenClass : "min-w-45 flex-1",
+            field.allSelected && "ring-2 ring-blue-500/20",
           )}
         >
           {editor.pending ? (
@@ -117,8 +122,8 @@ export function QueryField({
             autoCapitalize="none"
             autoCorrect="off"
             className={cn(
-              "min-w-0 bg-transparent py-1 text-[13px] text-gray-900",
-              "outline-none placeholder:text-gray-400",
+              "min-w-0 bg-transparent px-0.5 py-1 text-[13px] text-gray-900",
+              "outline-none placeholder:text-gray-500",
               editor.pending ? "w-36" : "w-full",
             )}
             onKeyDown={field.onKeyDown}
@@ -128,12 +133,9 @@ export function QueryField({
         </div>
         {loading ? (
           <span
-            role="status"
-            aria-label="Выполняется поиск"
-            className="search-loading pointer-events-none absolute inset-x-2 top-full mt-1 h-1 overflow-hidden rounded-full"
-          >
-            <span className="sr-only">Выполняется поиск…</span>
-          </span>
+            aria-hidden="true"
+            className="search-loading pointer-events-none absolute inset-x-[5px] bottom-0 h-0.5 overflow-hidden rounded-sm"
+          />
         ) : null}
 
         {field.canClear ? (

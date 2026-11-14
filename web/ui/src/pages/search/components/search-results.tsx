@@ -13,14 +13,12 @@ type SearchResultsProps = {
   openLine: number;
   active: boolean;
   unused: boolean;
-  totalLabel: string;
 };
 
 export const SearchResults = memo(function SearchResults({
   className,
   groups,
   active,
-  totalLabel,
   ...props
 }: SearchResultsProps) {
   if (!active) {
@@ -47,12 +45,6 @@ export const SearchResults = memo(function SearchResults({
         className,
       )}
     >
-      {groups.length > 0 ? (
-        <p className="shrink-0 text-[13px] text-gray-500" role="status">
-          {totalLabel}
-        </p>
-      ) : null}
-
       {groups.length === 0 ? (
         <p className="text-[13px] text-gray-500">ничего не найдено</p>
       ) : null}

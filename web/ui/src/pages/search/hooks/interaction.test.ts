@@ -128,7 +128,6 @@ async function createHarness() {
           openLine: search.openLine,
           active: search.active,
           unused: search.unused,
-          totalLabel: search.totalLabel,
         }),
       ),
     );
@@ -143,10 +142,7 @@ async function createHarness() {
     },
     durations: () => durations.splice(0),
     frames: () => frames.splice(0),
-    progress: () =>
-      window.document.querySelector(
-        '[role="status"][aria-label="Выполняется поиск"]',
-      ),
+    progress: () => window.document.querySelector(".search-loading"),
     async mount() {
       await React.act(async () => root.render(null));
       client.clear();

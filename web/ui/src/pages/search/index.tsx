@@ -28,6 +28,19 @@ export function SearchPage({ className, searchRef }: SearchPageProps) {
         onCommit={search.commit}
       />
 
+      {search.active ? (
+        <div
+          role="status"
+          aria-label="Состояние поиска"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-[13px] text-gray-500"
+        >
+          <span>{!search.pending && !search.error ? search.totalLabel : null}</span>
+          <span className="text-xs">
+            {search.fetching ? "поиск…" : search.error ? "ошибка поиска" : "готово"}
+          </span>
+        </div>
+      ) : null}
+
       {search.suggestionsError ? (
         <Button
           className={cn(surface.control, "self-start px-2 py-1")}
@@ -37,10 +50,7 @@ export function SearchPage({ className, searchRef }: SearchPageProps) {
         </Button>
       ) : null}
 
-      <div
-        className="min-h-0 flex-1 overflow-hidden"
-        aria-busy={search.fetching}
-      >
+      <div className="min-h-0 flex-1 overflow-hidden" aria-busy={search.fetching}>
         {search.pending ? (
           <ScreenSkeleton />
         ) : search.error ? (
@@ -53,7 +63,6 @@ export function SearchPage({ className, searchRef }: SearchPageProps) {
             openLine={search.openLine}
             active={search.active}
             unused={search.unused}
-            totalLabel={search.totalLabel}
           />
         )}
       </div>

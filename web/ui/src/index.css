@@ -32,62 +32,32 @@ button:disabled {
 }
 
 .search-loading {
-  animation: search-loading-reveal 180ms ease-out 120ms both;
-}
-
-.search-loading::before {
-  position: absolute;
-  inset: auto 0 0;
-  height: 100%;
-  content: "";
-  background: var(--color-blue-100);
+  background: color-mix(in srgb, var(--color-blue-600) 8%, transparent);
 }
 
 .search-loading::after {
-  position: absolute;
-  inset: auto auto 0 0;
-  width: 40%;
+  display: block;
+  width: 32%;
   height: 100%;
   border-radius: inherit;
   content: "";
-  background: linear-gradient(
-    90deg,
-    transparent,
-    var(--color-blue-400),
-    var(--color-blue-600),
-    var(--color-sky-400),
-    transparent
-  );
-  animation: search-loading-sweep 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-
-@keyframes search-loading-reveal {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
+  background: color-mix(in srgb, var(--color-blue-600) 65%, transparent);
+  animation: search-loading-sweep 2.6s ease-in-out infinite;
 }
 
 @keyframes search-loading-sweep {
   from {
-    transform: translateX(-100%);
+    transform: translateX(-110%);
   }
 
   to {
-    transform: translateX(250%);
+    transform: translateX(320%);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .search-loading,
   .search-loading::after {
     animation: none;
-  }
-
-  .search-loading::after {
-    transform: translateX(75%);
+    transform: translateX(100%);
   }
 }

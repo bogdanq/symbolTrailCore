@@ -62,7 +62,6 @@ async function mount(h: Awaited<ReturnType<typeof createReactHarness>>) {
       openLine: Number(params.get("line") ?? 1),
       active: true,
       unused: params.get("unused") === "prod",
-      totalLabel: "1 результат",
     });
   }
 
