@@ -4,6 +4,7 @@ import type { FactTarget, StoredDecl } from "../types";
 import { selectedFactRows } from "./fact-selection";
 import { createFactDecoder } from "./fact-libraries";
 import { sqlTypeParents, type TypeTarget } from "./type-parents";
+import { targetKey, requireTargetGroup } from "./target-groups";
 
 export type { TypeTarget } from "./type-parents";
 
@@ -20,7 +21,7 @@ export function sqlTypeRelations(
   const grouped = new Map<string, TypeRelations & { target: TypeTarget }>();
 
   for (const target of targets) {
-    grouped.set(JSON.stringify([target.repo, target.symbol]), {
+    grouped.set(targetKey(target.repo, target.symbol), {
       target,
       members: [],
       parents: [],
@@ -43,7 +44,11 @@ export function sqlTypeRelations(
   const decode = createFactDecoder(db, rows);
 
   for (const row of rows) {
-    grouped.get(JSON.stringify([row.repo, row.parent]))!.members.push({
+    requireTargetGroup(
+      grouped,
+      row.repo,
+      row.parent,
+    ).members.push({
       file: row.file,
       repo: row.repo,
       fact: decode(row),
@@ -54,9 +59,11 @@ export function sqlTypeRelations(
     db,
     unique.map(({ target }) => target),
   )) {
-    grouped
-      .get(JSON.stringify([row.target_repo, row.target_symbol]))!
-      .parents.push({ repo: row.repo, symbol: row.parent });
+    requireTargetGroup(
+      grouped,
+      row.target_repo,
+      row.target_symbol,
+    ).parents.push({ repo: row.repo, symbol: row.parent });
   }
 
   return unique;

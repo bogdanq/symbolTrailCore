@@ -178,7 +178,7 @@ async function createHarness() {
         await new Promise((resolve) => setTimeout(resolve, ms));
       });
     },
-    async type(value: string) {
+    async type(value: string, inputType = "insertFromPaste") {
       const input = window.document.querySelector("input");
       assert.ok(input);
 
@@ -200,7 +200,7 @@ async function createHarness() {
         input.dispatchEvent(
           new window.InputEvent("input", {
             bubbles: true,
-            inputType: "insertFromPaste",
+            inputType,
             data: value,
           }),
         );
@@ -215,21 +215,27 @@ async function createHarness() {
       await React.act(async () => move(delta));
       await this.pause(30);
     },
-    async key(key: string) {
+    async key(
+      key: string,
+      options: Pick<
+        KeyboardEventInit,
+        "isComposing" | "ctrlKey" | "metaKey" | "altKey"
+      > = {},
+    ) {
       const input = window.document.querySelector("input");
       assert.ok(input);
 
-      await React.act(async () =>
-        input.dispatchEvent(
-          new window.KeyboardEvent("keydown", {
-            key,
-            bubbles: true,
-            cancelable: true,
-          }),
-        ),
-      );
+      const event = new window.KeyboardEvent("keydown", {
+        ...options,
+        key,
+        bubbles: true,
+        cancelable: true,
+      });
 
+      await React.act(async () => input.dispatchEvent(event));
       await this.pause(30);
+
+      return event.defaultPrevented;
     },
     async respond(callback: () => void) {
       await React.act(callback);
@@ -382,9 +388,133 @@ describe("search field interaction", () => {
     );
   });
 
+  it("keeps single spaces and commits a phrase before the system replaces two spaces with a period", async () => {
+    const tokens = harness.current().editor.tokens;
+    await harness.type("hello");
+    await harness.key(" ");
+    assert.equal(harness.current().editor.draft, "hello");
+    assert.deepEqual(harness.current().editor.tokens, tokens);
+
+    await harness.type("hello ");
+    assert.equal(harness.current().editor.draft, "hello ");
+    assert.deepEqual(harness.current().editor.tokens, tokens);
+
+    await harness.type("hello world ");
+    assert.equal(harness.current().editor.draft, "hello world ");
+    assert.deepEqual(harness.current().editor.tokens, tokens);
+
+    const prevented = await harness.key(" ");
+
+    if (!prevented) {
+      // Системная автозамена выполняется только при разрешённом вводе пробела.
+      await harness.type("hello world. ");
+    }
+
+    assert.equal(prevented, true);
+    assert.equal(harness.current().editor.draft, "");
+
+    assert.deepEqual(harness.current().editor.tokens, [
+      ...tokens,
+      { kind: "term", value: "hello world" },
+    ]);
+
+    assert.ok(
+      harness.window.document.querySelector(
+        'button[aria-label="убрать hello world"]',
+      ),
+    );
+
+    assert.equal(requests.length, 0);
+    await harness.enter();
+    assert.ok(harness.current().terms.includes("hello world"));
+    await harness.go(-1);
+    assert.deepEqual(harness.current().editor.tokens, tokens);
+    await harness.go(1);
+    assert.equal(harness.current().editor.tokens.at(-1)?.value, "hello world");
+  });
+
+  for (const inputType of ["insertText", "insertReplacementText"]) {
+    for (const [draft, tag] of [
+      ["hello world", "убрать hello world"],
+      ["репо:next repo", "убрать репо next repo"],
+    ]) {
+      it(`removes an automatic trailing period and creates ${tag} via ${inputType}`, async () => {
+        const tokens = harness.current().editor.tokens;
+        await harness.type(`${draft} `, "insertText");
+        const previous = harness.current().editor.draft;
+        await harness.type(`${previous.slice(0, -1)}. `, inputType);
+        assert.equal(harness.current().editor.draft, "");
+        assert.equal(harness.current().editor.pending, null);
+        assert.equal(harness.current().editor.tokens.length, tokens.length + 1);
+
+        assert.ok(
+          harness.window.document.querySelector(`button[aria-label="${tag}"]`),
+        );
+
+        assert.equal(requests.length, 0);
+      });
+    }
+  }
+
+  for (const [previous, inputType] of [
+    ["hello world.", "insertText"],
+    ["hello world ", "insertFromPaste"],
+    ["hello world ", "insertFromDrop"],
+  ]) {
+    it(`preserves literal trailing punctuation after ${previous} via ${inputType}`, async () => {
+      const tokens = harness.current().editor.tokens;
+      await harness.type(previous, "insertText");
+      await harness.type("hello world. ", inputType);
+      assert.deepEqual(harness.current().editor.tokens, tokens);
+      assert.equal(harness.current().editor.draft, "hello world. ");
+    });
+  }
+
+  it("inserts the separator at the caret and keeps the remaining text editable", async () => {
+    const tokens = harness.current().editor.tokens;
+    await harness.type("hello world");
+    const input = harness.window.document.querySelector("input");
+    assert.ok(input);
+    input.setSelectionRange(6, 6);
+
+    assert.equal(await harness.key(" "), true);
+
+    assert.deepEqual(harness.current().editor.tokens, [
+      ...tokens,
+      { kind: "term", value: "hello" },
+    ]);
+
+    assert.equal(harness.current().editor.draft, "world");
+    assert.equal(requests.length, 0);
+  });
+
+  it("leaves selected text, composition and modified spaces to the input", async () => {
+    const tokens = harness.current().editor.tokens;
+    await harness.type("hello world ");
+    const input = harness.window.document.querySelector("input");
+    assert.ok(input);
+    input.setSelectionRange(6, 11);
+    assert.equal(await harness.key(" "), false);
+    assert.deepEqual(harness.current().editor.tokens, tokens);
+    input.setSelectionRange(input.value.length, input.value.length);
+
+    for (const options of [
+      { isComposing: true },
+      { ctrlKey: true },
+      { metaKey: true },
+      { altKey: true },
+    ]) {
+      assert.equal(await harness.key(" ", options), false);
+      assert.deepEqual(harness.current().editor.tokens, tokens);
+      assert.equal(harness.current().editor.draft, "hello world ");
+    }
+  });
+
   for (const [draft, tag] of [
     ["selectIndexChange", "убрать selectIndexChange"],
+    ["hello world", "убрать hello world"],
     ["репо:next-repo", "убрать репо next-repo"],
+    ["репо:next repo", "убрать репо next repo"],
   ]) {
     it(`turns ${draft} into a tag in every committed frame`, async () => {
       let finish: ((response: Response) => void) | undefined;

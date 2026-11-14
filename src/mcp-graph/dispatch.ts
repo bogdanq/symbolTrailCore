@@ -3,7 +3,6 @@ import {
   callersCard,
   calleesCard,
   findCard,
-  shapeCard,
   cyclesCard,
   deadCard,
   reviewCard,
@@ -19,7 +18,6 @@ export const TOOL_NAMES = [
   "callers",
   "callees",
   "find",
-  "shape",
   "cycles",
   "dead",
   "review",
@@ -141,22 +139,6 @@ const cardAdapters: Record<ToolName, CardAdapter> = {
     }
 
     return findCard(graph, findArgs);
-  },
-  shape(graph, args) {
-    const name = strArg(args.name);
-
-    if (!name) return "Укажи name";
-
-    return shapeCard(graph, {
-      name,
-      argsCount: numArg(args.argsCount),
-      object: typeof args.object === "string" ? args.object : undefined,
-      isNew: boolArg(args.isNew),
-      form: typeof args.form === "string" ? args.form : undefined,
-      file: strArg(args.file),
-      repo: strArg(args.repo),
-      more: strArg(args.more),
-    });
   },
   cycles: (graph, args) =>
     cyclesCard(graph, {

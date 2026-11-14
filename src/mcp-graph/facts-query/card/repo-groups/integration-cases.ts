@@ -21,7 +21,6 @@ export function cases(extension: string): CardCase[] {
       content: /points=\d+/,
     },
     { tool: "dead", query: { src: "." }, content: /dead \.\s+\d+/ },
-    { tool: "shape", query: { name: "target" }, content: /target\(\)/ },
     { tool: "map", query: { prefix: "src" }, content: /hotspot/ },
     {
       tool: "callees",
@@ -49,11 +48,6 @@ export function scopedCases(extension: string): CardCase[] {
       tool: "dead",
       query: { src: target, repo: "alpha" },
       content: /unused/,
-    },
-    {
-      tool: "shape",
-      query: { name: "target", repo: "alpha" },
-      content: /target/,
     },
     {
       tool: "map",
@@ -97,11 +91,6 @@ export function emptyCases(extension: string): CardCase[] {
       tool: "map",
       query: { prefix: "absent" },
       content: /^map absent$/,
-    },
-    {
-      tool: "shape",
-      query: { name: "missing" },
-      content: /^missing calls=0 files=0/,
     },
     {
       tool: "review",

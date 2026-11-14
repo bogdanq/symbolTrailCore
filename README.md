@@ -97,9 +97,6 @@ npm run mcp:cli -- 'callees({ queries: [{ file: "a.js", symbol: "foo" }] })'
 # Область проекта
 npm run mcp:cli -- 'map({ queries: [{ prefix: "code-index" }] })'
 
-# Формы вызова по имени и количеству аргументов
-npm run mcp:cli -- 'shape({ queries: [{ name: "foo", argsCount: 0 }] })'
-
 # Циклы импортов
 npm run mcp:cli -- 'cycles({ queries: [{}] })'
 

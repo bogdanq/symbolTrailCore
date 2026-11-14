@@ -8,7 +8,6 @@ import {
   applySuggestion,
   backspace,
   clearEditor,
-  commitTyped,
   removeToken,
   submitEditor,
 } from "@/pages/search/utils/editor";
@@ -54,7 +53,19 @@ export function useQueryField({
       }
 
       keyboardHighlight.current = false;
-      onEdit(applyDraft(editor, value));
+
+      const inputType =
+        "inputType" in details.event ? details.event.inputType : undefined;
+
+      const periodReplacement =
+        inputType !== "insertFromPaste" &&
+        inputType !== "insertFromDrop" &&
+        editor.draft.endsWith(" ") &&
+        value === `${editor.draft.slice(0, -1)}. `;
+
+      // Системная клавиатура может заменить второй пробел точкой без keydown.
+      const draft = periodReplacement ? `${editor.draft} ` : value;
+      onEdit(applyDraft(editor, draft));
     },
     [editor, onEdit],
   );
@@ -146,11 +157,24 @@ export function useQueryField({
         return;
       }
 
-      if (event.key === " ") {
-        event.preventDefault();
-        onEdit(commitTyped(editor));
+      if (event.key === " " && isTypingKey(event)) {
+        const input = event.currentTarget;
+        const start = input.selectionStart;
 
-        return;
+        if (
+          start !== null &&
+          start === input.selectionEnd &&
+          input.value[start - 1] === " "
+        ) {
+          // Перехватываем второй пробел до системной замены двух пробелов точкой.
+          event.preventDefault();
+          blockCombobox(event);
+
+          const value = `${input.value.slice(0, start)} ${input.value.slice(start)}`;
+          onEdit(applyDraft(editor, value));
+
+          return;
+        }
       }
 
       if (event.key !== "Enter" || event.nativeEvent.isComposing) {

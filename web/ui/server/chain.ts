@@ -218,8 +218,8 @@ ${columnOf(query.sort) === SYMBOL_ORDER ? symbolPageSql(query) : sortedDeclPageS
 )
 SELECT
 ${CHAIN_COLUMNS}
-${CHAIN_FROM}
-JOIN page p ON p.id = f.id
+${CHAIN_FROM.replace("FROM fact f", "FROM page p CROSS JOIN fact f")}
+WHERE f.id = p.id
 ORDER BY ${orderBy(query, "p.")}
 `;
 }
@@ -251,20 +251,24 @@ function sortedDeclPageSql(query: PageQuery): string {
 SELECT id, symbol, sort_value
 FROM (
   SELECT
-    f.id AS id, f.symbol AS symbol, ${source.value} AS sort_value
+    f.id AS id, symbol.value AS symbol, ${source.value} AS sort_value
   FROM (
-    SELECT candidate.id,
-      ROW_NUMBER() OVER (
-        PARTITION BY candidate.symbol_id, candidate.repo
-        ORDER BY ff.file, candidate.line, candidate.id
-      ) AS rn
-    FROM fact_data candidate
-    JOIN fact_file ff ON ff.repo = candidate.repo AND ff.id = candidate.file_id
-    WHERE candidate.role = 'decl'
-  ) ranked
-  JOIN fact f ON f.id = ranked.id
+    SELECT CASE WHEN groups.variants = 1 THEN groups.first_id ELSE (
+      SELECT candidate.id FROM fact_data candidate
+      JOIN fact_file ff ON ff.repo = candidate.repo AND ff.id = candidate.file_id
+      WHERE candidate.symbol_id = groups.symbol_id AND candidate.repo = groups.repo
+        AND candidate.role = 'decl'
+      ORDER BY ff.file, candidate.line, candidate.id LIMIT 1
+    ) END AS id
+    FROM (
+      SELECT symbol_id, repo, MIN(id) AS first_id, COUNT(*) AS variants
+      FROM fact_data WHERE role = 'decl' GROUP BY symbol_id, repo
+    ) groups
+  ) winners
+  JOIN fact_data f ON f.id = winners.id
+  JOIN fact_file ff ON ff.repo = f.repo AND ff.id = f.file_id
+  JOIN fact_string symbol ON symbol.id = f.symbol_id
   ${source.join}
-  WHERE ranked.rn = 1
 ) winners
 ORDER BY ${orderBy(query)}
 LIMIT ? OFFSET ?
@@ -286,7 +290,7 @@ function sortSource(column: string): { value: string; join: string } {
   if (column === "line_start" || column === "line_end") {
     return {
       value: `dl.${column}`,
-      join: "LEFT JOIN decl_line dl ON dl.repo = f.repo AND dl.symbol = f.symbol",
+      join: "LEFT JOIN decl_line dl ON dl.repo = f.repo AND dl.symbol = symbol.value",
     };
   }
 
@@ -294,7 +298,16 @@ function sortSource(column: string): { value: string; join: string } {
     return {
       value: "c.text",
       join: `LEFT JOIN chunk c
-        ON c.repo = f.repo AND c.file = f.file AND c.symbol = f.symbol`,
+        ON c.repo = f.repo AND c.file = ff.file AND c.symbol = symbol.value`,
+    };
+  }
+
+  if (column === "file") return { value: "ff.file", join: "" };
+
+  if (column === "parent") {
+    return {
+      value: "parent.value",
+      join: "LEFT JOIN fact_string parent ON parent.id = f.parent_id",
     };
   }
 

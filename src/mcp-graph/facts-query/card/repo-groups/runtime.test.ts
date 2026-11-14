@@ -24,16 +24,6 @@ const fields: Record<ToolName, string[]> = {
     "repo",
     "more",
   ],
-  shape: [
-    "name",
-    "argsCount",
-    "object",
-    "isNew",
-    "form",
-    "file",
-    "repo",
-    "more",
-  ],
   cycles: ["file", "repo", "scope", "more"],
   dead: ["src", "repo", "more"],
   review: ["files", "repo", "more"],
@@ -188,14 +178,6 @@ for (const extension of ["js", "ts"] as const) {
         );
 
         assert.match(emptyCycles, /^cycles repo 0$/);
-
-        const filteredShape = await assertRuntimeCard(
-          fixture,
-          "shape",
-          [{ name: "target", argsCount: 0, isNew: false }],
-        );
-
-        assert.match(filteredShape, /^target calls=9 files=6$/m);
 
         for (const card of selections) {
           const invalid = {

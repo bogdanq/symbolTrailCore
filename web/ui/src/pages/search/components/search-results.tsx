@@ -32,7 +32,8 @@ export const SearchResults = memo(function SearchResults({
         )}
       >
         <p className="text-[13px] text-gray-500">
-          Enter запускает поиск. индекс:, репо: и файл: — отдельные теги.
+          Enter запускает поиск. Два пробела создают тег, один остаётся в
+          тексте. индекс:, репо: и файл: — отдельные теги.
         </p>
         <CatalogBoard />
       </div>

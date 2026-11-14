@@ -141,35 +141,6 @@ it("callees keeps arguments separate when packing locations", async () => {
   assert.doesNotMatch(text, /^selection\b/m);
 });
 
-it("shape keeps hidden indexed parents separate", async () => {
-  const graph = project({
-    "b.js": [
-      ...[2, 3, 12, 13].map((line) =>
-        fact(
-          "b.js",
-          "call",
-          "foo",
-          line,
-          {
-            parent: line < 10 ? "b.js///one/function" : "b.js///two/function",
-            args: [],
-          },
-        ),
-      ),
-    ],
-  });
-
-  const text = await runCardTool(
-    graph,
-    "shape",
-    { queries: [{ name: "foo" }] },
-  );
-
-  assert.match(text, /\n\s+2 3\n/);
-  assert.match(text, /\n\s+12 13(?:\n|$)/);
-  assert.doesNotMatch(text, /2 3 12 13/);
-});
-
 it("packed callers pages retain the exact remaining occurrences", async () => {
   const graph = usageGraph();
 
@@ -290,46 +261,43 @@ it("wraps packed callers locations without truncation", async () => {
   assert.ok(rows.every((line) => line.length <= 128));
 });
 
-for (const tool of ["callees", "shape"] as const) {
-  it(`${tool} separates hidden JSX marks`, async () => {
-    const parent = decl(
-      "a.js",
-      "host",
-      1,
-    );
+it("callees separates hidden JSX marks", async () => {
+  const parent = decl(
+    "a.js",
+    "host",
+    1,
+  );
 
-    const graph = project({
-      "a.js": [
-        parent,
-        ...[2, 3].map((line) =>
-          fact(
-            "a.js",
-            "call",
-            "foo",
-            line,
-            {
-              parent: parent.symbol,
-              jsxAttr: line === 2 ? "first" : "second",
-            },
-          ),
+  const graph = project({
+    "a.js": [
+      parent,
+      ...[2, 3].map((line) =>
+        fact(
+          "a.js",
+          "call",
+          "foo",
+          line,
+          {
+            parent: parent.symbol,
+            jsxAttr: line === 2 ? "first" : "second",
+          },
         ),
-      ],
-    });
-
-    const selection =
-      tool === "shape" ? { name: "foo" } : { file: "a.js", symbol: "host" };
-
-    const text = await runCardTool(
-      graph,
-      tool,
-      { queries: [selection] },
-    );
-
-    assert.match(text, /\n\s+2\n/);
-    assert.match(text, /\n\s+3(?:\n|$)/);
-    assert.doesNotMatch(text, /\n\s+2 3/);
+      ),
+    ],
   });
-}
+
+  const selection = { file: "a.js", symbol: "host" };
+
+  const text = await runCardTool(
+    graph,
+    "callees",
+    { queries: [selection] },
+  );
+
+  assert.match(text, /\n\s+2\n/);
+  assert.match(text, /\n\s+3(?:\n|$)/);
+  assert.doesNotMatch(text, /\n\s+2 3/);
+});
 
 it("callees retains short standalone rows when packing spans would grow them", async () => {
   const parent = decl(

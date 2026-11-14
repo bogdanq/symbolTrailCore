@@ -1,4 +1,3 @@
-import { Button } from "@base-ui/react/button";
 import { Link } from "react-router-dom";
 
 import { surface } from "@/shared/constants/surface";
@@ -40,21 +39,10 @@ export function ScreenSkeleton({ className }: ScreenSkeletonProps) {
   );
 }
 
-export function ScreenError({ className, message, onRetry }: ScreenErrorProps) {
+export function ScreenError({ className, message }: ScreenErrorProps) {
   return (
     <div className={cn("flex flex-col items-start gap-2", className)}>
       <p className="text-[13px] text-gray-900">{message}</p>
-      <Button
-        type="button"
-        className={cn(
-          "rounded-md bg-blue-600 px-3 py-1.5 text-[13px] font-medium text-white",
-          "hover:bg-blue-700",
-          "focus:outline-none focus:ring-2 focus:ring-blue-500/20",
-        )}
-        onClick={onRetry}
-      >
-        повторить
-      </Button>
     </div>
   );
 }

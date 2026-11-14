@@ -1,7 +1,6 @@
 import type { IndexDb } from "../../../src/sqlite/open.ts";
 import type { ChainRow } from "../src/api/chain/types.ts";
 import type { NodeDetail } from "../src/api/graph/types.ts";
-import { canvasGraph } from "../src/pages/repo/utils/repo-view.ts";
 import {
   testCallCount,
   callerFileCount,
@@ -11,10 +10,10 @@ import {
   symbolFanIn,
   symbolFanOut,
 } from "../src/shared/utils/metrics.ts";
-import { nodeId } from "../src/shared/utils/node-id.ts";
-import { readChain, readDeclHead } from "./chain.ts";
-import { readFiles, readFileRow } from "./files.ts";
+import { readDeclHead } from "./chain.ts";
+import { readFileRow } from "./files.ts";
 import { readHeat } from "./heat.ts";
+import { readDirectoryTarget } from "./node-directory.ts";
 
 const EMPTY_NODE: Readonly<NodeDetail> = {
   file: null,
@@ -82,21 +81,14 @@ export function readNode(
   const result = { ...EMPTY_NODE };
 
   if (id.startsWith("dir/")) {
-    const graph = canvasGraph(
-      "map",
-      repo,
-      prefix,
-      readFiles(db, true),
-      readChain(db, repo),
-      false,
-    );
-
     return {
       ...result,
-      directory: graph.directories?.get(nodeId(repo, id)) ?? {
+      directory: readDirectoryTarget(
+        db,
         repo,
-        path: id.slice(4),
-      },
+        id.slice(4),
+        prefix,
+      ),
     };
   }
 

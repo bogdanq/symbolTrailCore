@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { setCardLimits } from "../../facts-query/card/shared/limits.ts";
 import { part } from "../../prepared-delivery/fixture.ts";
 import { nextRequest, withSourceSession } from "./fixture.ts";
 
@@ -68,14 +67,13 @@ it("does not claim unreceived locations when identical snippets are packed acros
     ...Array.from({ length: 1000 }, () => "a();"),
   ].join("\n");
 
-  return withSourceSession({ "a.js": source }, async ({ graph, request }) => {
-    setCardLimits(graph, { SHAPE_FORM_LINES: 1000 });
-    const query = { name: "a", form: "a()" };
+  return withSourceSession({ "a.js": source }, async ({ request }) => {
+    const query = { file: "a.js", symbol: "a" };
 
     const first = await request(
-      "shape",
+      "callers",
       query,
-      ...Array.from({ length: 7 }, () => ({ name: "absent" })),
+      ...Array.from({ length: 7 }, () => ({ file: "absent.js" })),
     );
 
     const firstBlock = first
@@ -85,7 +83,7 @@ it("does not claim unreceived locations when identical snippets are packed acros
 
     assert.ok(part(firstBlock).next);
 
-    const nextQuery = await request("shape", query);
+    const nextQuery = await request("callers", query);
 
     assert.match(nextQuery, /a\(\);/);
   });

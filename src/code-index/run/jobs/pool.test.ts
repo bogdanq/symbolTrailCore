@@ -3,7 +3,7 @@ import os from "node:os";
 import { it } from "node:test";
 import { jobCap, mapPool } from "./pool.ts";
 
-it("reserves one available CPU and preserves an explicit job budget", (test) => {
+it("uses all available CPUs and preserves an explicit job budget", (test) => {
   const previous = process.env.FILEGRAPH_JOBS;
 
   test.mock.method(
@@ -14,7 +14,7 @@ it("reserves one available CPU and preserves an explicit job budget", (test) => 
 
   try {
     delete process.env.FILEGRAPH_JOBS;
-    assert.equal(jobCap(), 6);
+    assert.equal(jobCap(), 7);
     process.env.FILEGRAPH_JOBS = "3.8";
     assert.equal(jobCap(), 3);
     process.env.FILEGRAPH_JOBS = "invalid";

@@ -297,45 +297,6 @@ it("find and dead preserve full multi-repository selections across hidden-reposi
   }
 });
 
-it("one shape continuation crosses repository boundaries without repeating the delivered prefix", async () => {
-  const graph = indexFromMaps([consumerRepo("A", 3), consumerRepo("B", 3)], {
-    root: "/fixture",
-    version: "one",
-  });
-
-  setCardLimits(graph, { SHAPE_FORM_LINES: 2 });
-
-  const first = await runCardTool(
-    graph,
-    "shape",
-    { queries: [{ name: "foo" }] },
-  );
-
-  assert.match(
-    first,
-    /selection\b 0\+2\/6 partial.*repos covered "A" 2\/3, "B" 0\/3/m,
-  );
-
-  const next = pages(first)[0];
-
-  const rest = await runCardTool(
-    graph,
-    next.tool,
-    next.args,
-  );
-
-  const all = await runCardTool(
-    graph,
-    "shape",
-    { queries: [{ name: "foo", more: "all" }] },
-  );
-
-  const combined = [...consumers(first), ...consumers(rest)];
-  assert.equal(new Set(combined).size, 6);
-  assert.deepEqual(combined.sort(), consumers(all).sort());
-  assert.equal(pages(rest).length, 0);
-});
-
 it("interleaves independent map scopes and all starts every section from zero", async () => {
   const graph = indexFromMaps(
     ["one", "two", "three", "four", "five"].map(mapGraph),
@@ -395,53 +356,6 @@ it("interleaves independent map scopes and all starts every section from zero", 
 
   for (const scope of ["doors", "neighbors", "inside", "hotspot"])
     assert.doesNotMatch(all, new RegExp(`^selection "${scope}"`, "m"));
-});
-
-it("distinguishes a complete shape form from an incomplete initial card", async () => {
-  const graph = project({
-    "b.js": [
-      fact(
-        "b.js",
-        "call",
-        "foo",
-        1,
-      ),
-      ...[2, 3, 4, 5].map((line) =>
-        fact(
-          "b.js",
-          "call",
-          "foo",
-          line,
-          { args: ["arg"] },
-        ),
-      ),
-    ],
-  });
-
-  graph.meta.version = "one";
-  setCardLimits(graph, { SHAPE_FORM_LINES: 2 });
-
-  const first = await runCardTool(
-    graph,
-    "shape",
-    { queries: [{ name: "foo" }] },
-  );
-
-  assert.match(first, /selection · partial \(1\/2 scopes complete\)/);
-  assert.doesNotMatch(first, /^selection "foo\(\)"/m);
-  assert.equal(pages(first).length, 1);
-  const next = pages(first)[0];
-
-  const rest = await runCardTool(
-    graph,
-    next.tool,
-    next.args,
-  );
-
-  assert.doesNotMatch(rest, /^selection "foo\(arg\)"/m);
-
-  assert.doesNotMatch(rest, /selection ·|foo\(\) /);
-  assert.equal(pages(rest).length, 0);
 });
 
 it("rejects unsupported continuation actions and keeps valid legacy map offsets", async () => {
@@ -561,25 +475,6 @@ it("delivers exact addresses for oversized same-line sites and removes the final
 
     assert.equal(new Set(locations).size, 2);
     assert.equal(pages(rest).length, 0);
-
-    const shape = await runCardTool(
-      graph,
-      "shape",
-      { queries: [{ name: "foo" }] },
-    );
-
-    assert.doesNotMatch(shape, /^selection\b/m);
-    assert.doesNotMatch(shape, /^selection "foo\(\)"/m);
-    assert.doesNotMatch(shape, /truncated|context limited/);
-    assert.ok(shape.includes("x".repeat(70_000)));
-    assert.ok(shape.includes("y".repeat(70_000)));
-
-    const shapeColumns = [...shape.matchAll(/\b1:(\d+)/g)].map((match) =>
-      Number(match[1]),
-    );
-
-    assert.deepEqual(shapeColumns, [1, 70010]);
-    assert.equal(pages(shape).length, 0);
   });
 });
 

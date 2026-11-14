@@ -125,33 +125,6 @@ const querySchemas = {
     repo: repoArg,
     more: moreArg,
   }),
-  shape: z.strictObject({
-    name: z
-      .string()
-      .min(1)
-      .regex(/\S/)
-      .describe("Recorded call name, not a resolved target declaration"),
-    argsCount: z
-      .number()
-      .int()
-      .nonnegative()
-      .optional()
-      .describe("Recorded args length; empty recorded args count as 0"),
-    object: z
-      .string()
-      .optional()
-      .describe("Exact site.object match when specified"),
-    isNew: z.boolean().optional().describe("Filter by isNew when specified"),
-    form: z
-      .string()
-      .optional()
-      .describe(
-        "Exact recorded form, such as foo(a); truncated headings need the full form; no match returns an empty card",
-      ),
-    file: fileArg,
-    repo: repoArg,
-    more: moreArg,
-  }),
   cycles: z.strictObject({
     file: fileArg,
     repo: repoArg,
@@ -212,8 +185,6 @@ function selectionError(
 
   if (name === "callees" && (!present("file") || !present("symbol")))
     return "Укажи file и symbol";
-
-  if (name === "shape" && !present("name")) return "Укажи name";
 
   if (name === "dead" && !present("src")) return "Укажи src";
 
@@ -284,7 +255,6 @@ export const toolInputSchemas = {
   callers: batchSchema("callers", querySchemas.callers),
   callees: batchSchema("callees", querySchemas.callees),
   find: batchSchema("find", querySchemas.find),
-  shape: batchSchema("shape", querySchemas.shape),
   cycles: batchSchema("cycles", querySchemas.cycles),
   dead: batchSchema("dead", querySchemas.dead),
   map: batchSchema("map", querySchemas.map),

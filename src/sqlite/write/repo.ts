@@ -1,19 +1,12 @@
 /** Транзакционный сценарий полной и инкрементальной записи репозитория. */
-import { assertOpenPath, forgetRepo, type IndexDb } from "../open";
+import { assertOpenPath, type IndexDb } from "../open";
 import type { RepoMaps, RepoWriteMeta, RepoWritePlan } from "../types";
-import { withImmediate } from "../tx";
-import { publishIndex } from "../publication";
-import { flushVectorChanges } from "../vec";
 import { resolutionInputs } from "../../code-index/file-graph/watch";
-import { prepareWriters } from "./writers";
+import { withRepoWriteTransaction } from "./repo-transaction";
 import { writeFull } from "./full.ts";
 import { writeParsedFiles } from "./parse.ts";
 import { writeSelective } from "./selective";
 import { currentRepoWriteBatch } from "./batch";
-import { FACT_INDEXES } from "../schema/fact-indexes.ts";
-import { pruneFactStrings } from "./fact-dictionary.ts";
-import { deferFactReferences } from "./fact-references.ts";
-import { pruneCandidateTargets } from "./candidate-targets";
 
 export {
   contentHashOf,
@@ -50,63 +43,43 @@ export function writeRepo(
       ),
   );
 
-  withImmediate(db, () => {
-    const fresh = full && !db.prepare("SELECT 1 FROM repo LIMIT 1").get();
+  withRepoWriteTransaction(
+    db,
+    repoName,
+    { full, deferAnalyze: batch != null },
+    (writers) => {
+      if (plan == null) {
+        writeFull(
+          writers,
+          repoName,
+          maps,
+          meta,
+        );
+      }
 
-    const references = full ? deferFactReferences(db) : undefined;
-    const writers = prepareWriters(db, references);
+      else {
+        writeSelective(
+          db,
+          writers,
+          repoName,
+          maps,
+          meta,
+          plan,
+        );
+      }
 
-    // Читатель увидит готовые индексы вместе с публикацией одной транзакции.
-    if (fresh) {
-      for (const index of FACT_INDEXES) db.exec(`DROP INDEX ${index.name}`);
-    }
-
-    if (plan == null) {
-      writeFull(
-        writers,
-        repoName,
-        maps,
-        meta,
-      );
-    }
-
-    else {
-      writeSelective(
+      writeParsedFiles(
         db,
-        writers,
         repoName,
         maps,
-        meta,
-        plan,
+        plan == null ? Object.keys(maps.fileMap) : plan.files,
       );
-    }
 
-    writeParsedFiles(
-      db,
-      repoName,
-      maps,
-      plan == null ? Object.keys(maps.fileMap) : plan.files,
-    );
-
-    db.prepare(
-      "INSERT INTO repo_watch(repo, configuration) VALUES (?, ?) ON CONFLICT(repo) DO UPDATE SET configuration = excluded.configuration",
-    ).run(repoName, configuration);
-
-    flushVectorChanges(db);
-    references?.finish();
-
-    if (fresh) {
-      for (const index of FACT_INDEXES) db.exec(index.sql);
-    }
-
-    pruneCandidateTargets(db);
-    pruneFactStrings(db);
-
-    if (plan == null && !batch) db.exec("ANALYZE fact_data");
-
-    publishIndex(db);
-    forgetRepo(db, repoName);
-  });
+      db.prepare(
+        "INSERT INTO repo_watch(repo, configuration) VALUES (?, ?) ON CONFLICT(repo) DO UPDATE SET configuration = excluded.configuration",
+      ).run(repoName, configuration);
+    },
+  );
 
   if (plan == null && batch) batch.fullWrites = true;
 }

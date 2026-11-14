@@ -19,7 +19,7 @@ import { isDeepStrictEqual } from "node:util";
 import { applyEdits, modify, parse as parseJson } from "jsonc-parser";
 import { parse as parseToml, stringify as stringifyToml } from "smol-toml";
 
-const skills = ["graph-orchestrator", "graph-bugfix"];
+const skills = ["graph-orchestrator", "graph-bugfix", "symboltrail-help"];
 
 const SERVER_NAME = "SymbolTrail";
 const LEGACY_SERVER_NAME = "graph";
@@ -61,7 +61,9 @@ function localPath(project, target) {
       if (lstatSync(existing).isSymbolicLink()) {
         throw new Error(`Недоступная символическая ссылка: ${existing}`);
       }
-    } catch (error) {
+    }
+
+    catch (error) {
       if (error.code !== "ENOENT") throw error;
     }
 
@@ -78,7 +80,11 @@ function configText(text, file, server, toml) {
 
   const parsed = toml
     ? parseToml(text, { integersAsBigInt: "asNeeded" })
-    : parseJson(text || "{}", errors, { allowTrailingComma: true });
+    : parseJson(
+        text || "{}",
+        errors,
+        { allowTrailingComma: true },
+      );
 
   if (errors.length > 0) throw new Error(`Некорректный JSON: ${file}`);
 
@@ -116,11 +122,21 @@ function configText(text, file, server, toml) {
   if (legacy !== undefined) {
     updated = applyEdits(
       updated,
-      modify(updated, [key, LEGACY_SERVER_NAME], undefined, editOptions),
+      modify(
+        updated,
+        [key, LEGACY_SERVER_NAME],
+        undefined,
+        editOptions,
+      ),
     );
   }
 
-  const edits = modify(updated, [key, SERVER_NAME], nextServer, editOptions);
+  const edits = modify(
+    updated,
+    [key, SERVER_NAME],
+    nextServer,
+    editOptions,
+  );
 
   return `${applyEdits(updated, edits).trimEnd()}\n`;
 }
@@ -138,14 +154,20 @@ function fingerprint(target) {
     }
 
     hash.update(
-      JSON.stringify([relative, stat.isDirectory(), stat.isDirectory() ? 0 : stat.size]),
+      JSON.stringify([
+        relative,
+        stat.isDirectory(),
+        stat.isDirectory() ? 0 : stat.size,
+      ]),
     );
 
     if (stat.isDirectory()) {
       for (const name of readdirSync(file).sort()) {
         visit(path.join(file, name), path.join(relative, name));
       }
-    } else {
+    }
+
+    else {
       hash.update(readFileSync(file));
     }
   }
@@ -167,7 +189,10 @@ function planOpenSpec(root, project) {
     const supplied = lstatSync(from);
     const existing = lstatSync(to, { throwIfNoEntry: false });
 
-    if (supplied.isSymbolicLink() || (!supplied.isDirectory() && !supplied.isFile())) {
+    if (
+      supplied.isSymbolicLink() ||
+      (!supplied.isDirectory() && !supplied.isFile())
+    ) {
       throw new Error(`Недопустимый файл в поставке OpenSpec: ${from}`);
     }
 
@@ -183,6 +208,7 @@ function planOpenSpec(root, project) {
 
     if (supplied.isFile()) {
       if (!existing) copies.push({ source: from, target: to });
+
       else if (!readFileSync(from).equals(readFileSync(to))) conflicts.add(to);
 
       return;
@@ -196,7 +222,8 @@ function planOpenSpec(root, project) {
       }
     }
 
-    const names = relative === "" ? ["config.yaml", "schemas"] : readdirSync(from);
+    const names =
+      relative === "" ? ["config.yaml", "schemas"] : readdirSync(from);
 
     for (const name of names) visit(path.join(relative, name));
   }
@@ -227,7 +254,11 @@ function installOpenSpec(plan) {
   for (const copy of copies) {
     mkdirSync(path.dirname(copy.target), { recursive: true });
 
-    copyFileSync(copy.source, copy.target, constants.COPYFILE_EXCL);
+    copyFileSync(
+      copy.source,
+      copy.target,
+      constants.COPYFILE_EXCL,
+    );
   }
 
   console.log(
@@ -243,11 +274,17 @@ export async function install(options) {
 
   const skillsRoots = [
     ...new Set(
-      agents.map((agent) => path.resolve(project, skillsDir ?? `.${agent}/skills`)),
+      agents.map((agent) =>
+        path.resolve(project, skillsDir ?? `.${agent}/skills`),
+      ),
     ),
   ];
 
-  const backupRoot = path.join(project, ".SymbolTrail/setup-backups", randomUUID());
+  const backupRoot = path.join(
+    project,
+    ".SymbolTrail/setup-backups",
+    randomUUID(),
+  );
 
   const server = {
     command: "node",
@@ -267,14 +304,24 @@ export async function install(options) {
     localPath(project, file);
     const previous = existsSync(file) ? readFileSync(file, "utf8") : "";
 
-    const next = configText(previous, file, server, agent === "codex");
+    const next = configText(
+      previous,
+      file,
+      server,
+      agent === "codex",
+    );
 
     return { file, previous, next };
   });
 
   const copies = skillsRoots.flatMap((skillsRoot) =>
     skills.map((name) => {
-      const source = path.join(root, ".SymbolTrail", "skills", name);
+      const source = path.join(
+        root,
+        ".SymbolTrail",
+        "skills",
+        name,
+      );
 
       const target = path.join(skillsRoot, name);
 
@@ -299,7 +346,11 @@ export async function install(options) {
 
     mkdirSync(path.dirname(destination), { recursive: true });
 
-    cpSync(file, destination, { recursive: true, dereference: false });
+    cpSync(
+      file,
+      destination,
+      { recursive: true, dereference: false },
+    );
 
     console.log(`Резервная копия: ${destination}`);
   }
@@ -309,16 +360,25 @@ export async function install(options) {
 
     mkdirSync(path.dirname(target), { recursive: true });
 
-    const temporary = path.join(path.dirname(target), `.SymbolTrail-${randomUUID()}`);
+    const temporary = path.join(
+      path.dirname(target),
+      `.SymbolTrail-${randomUUID()}`,
+    );
 
     try {
-      cpSync(source, temporary, { recursive: true });
+      cpSync(
+        source,
+        temporary,
+        { recursive: true },
+      );
 
       if (existsSync(target)) backup(target);
 
       rmSync(target, { recursive: true, force: true });
       renameSync(temporary, target);
-    } finally {
+    }
+
+    finally {
       rmSync(temporary, { recursive: true, force: true });
     }
   }
@@ -333,10 +393,16 @@ export async function install(options) {
     const temporary = `${file}.${randomUUID()}.tmp`;
 
     try {
-      writeFileSync(temporary, next, { mode: 0o600 });
+      writeFileSync(
+        temporary,
+        next,
+        { mode: 0o600 },
+      );
 
       renameSync(temporary, file);
-    } finally {
+    }
+
+    finally {
       rmSync(temporary, { force: true });
     }
   }

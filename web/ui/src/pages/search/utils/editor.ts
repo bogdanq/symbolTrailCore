@@ -1,51 +1,26 @@
 import type { Suggestion } from "@/api/search/types";
-import { addToken, parseQuery, takePredicate } from "@/shared/search/query";
+import { addToken, takePredicate } from "@/shared/search/query";
 import type { EditorState } from "@/shared/types/search";
 
 export function applyDraft(state: EditorState, value: string): EditorState {
-  if (!state.pending && /\s/.test(value)) {
-    const parts = value.split(/\s+/);
-    const last = parts.pop() ?? "";
-    let tokens = state.tokens;
+  const parts = value.split(/ {2,}/);
+  let next = state;
 
-    for (const token of parseQuery(parts.join(" "))) {
-      tokens = addToken(tokens, token);
-    }
+  for (const [index, part] of parts.entries()) {
+    const started = next.pending ? null : takePredicate(part);
 
-    const started = takePredicate(last);
-
-    if (started) {
-      return {
-        tokens,
-        pending: started.kind,
-        draft: started.rest,
-      };
-    }
-
-    return {
-      tokens,
-      pending: null,
-      draft: last,
+    next = {
+      tokens: next.tokens,
+      pending: started?.kind ?? next.pending,
+      draft: started?.rest ?? part,
     };
-  }
 
-  if (!state.pending) {
-    const started = takePredicate(value);
-
-    if (started) {
-      return {
-        tokens: state.tokens,
-        pending: started.kind,
-        draft: started.rest,
-      };
+    if (index < parts.length - 1) {
+      next = commitTyped(next);
     }
   }
 
-  return {
-    tokens: state.tokens,
-    pending: state.pending,
-    draft: value,
-  };
+  return next;
 }
 
 export function submitEditor(state: EditorState): EditorState {

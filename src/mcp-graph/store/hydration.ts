@@ -6,6 +6,7 @@ import type { GraphData, QuerySource } from "../types";
 import { addressGraphReader, type FileAddress } from "./addresses";
 import { factsOf } from "./facts";
 import { fileReads } from "./read-context";
+import { prefetchDeclarations } from "./hydration/declarations";
 
 export { prefetchDeclarations } from "./hydration/declarations";
 
@@ -43,6 +44,15 @@ export function prefetchBindingFiles(
       repo: graph.sql!.repo,
       file,
     })),
+  );
+
+  prefetchDeclarations(
+    src,
+    rows.flatMap((row) =>
+      row.fact.parent
+        ? [{ file: row.file, symbol: row.fact.parent, repo: row.repo }]
+        : [],
+    ),
   );
 
   for (const row of rows) {

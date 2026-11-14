@@ -20,7 +20,7 @@ function bodies(text: string): string[] {
     .map((block) => block.replace(/\n\n$/, ""));
 }
 
-it("preserves each card, input order, duplicates and empty targets for all eight methods", async () => {
+it("preserves each card, input order, duplicates and empty targets for all seven methods", async () => {
   const graph = sample();
   graph.meta.version = "batch-v1";
 
@@ -41,13 +41,6 @@ it("preserves each card, input order, duplicates and empty targets for all eight
       ],
     ],
     ["find", [{ name: "foo" }, { name: "missing" }, { q: "" }]],
-    [
-      "shape",
-      [
-        { name: "foo", argsCount: 0, isNew: false },
-        { name: "missing", object: "x" },
-      ],
-    ],
     ["map", [{ prefix: "a" }, { prefix: "missing" }, { q: "" }]],
     ["dead", [{ src: "a.js" }, { src: "." }]],
     ["cycles", [{}, { file: "a.js" }, { scope: "repo" }]],
@@ -117,11 +110,6 @@ it("validates the entire batch before loading or reading the graph", async () =>
     ["find", { queries: [{ name: "foo" }], name: "bar" }, /Unrecognized key/],
     ["map", { queries: [{ prefix: "a" }, {}] }, /queries\[1\]/],
     ["map", { queries: [{ prefix: "   " }] }, /queries\[0\]/],
-    [
-      "shape",
-      { queries: [{ name: "foo", argsCount: -1 }] },
-      /queries\[0\]\.argsCount/,
-    ],
     [
       "callers",
       { queries: [{ file: "a.js", line: 1.5 }] },
@@ -369,7 +357,6 @@ it("keeps aliases, methods and identical file ids separate across repositories i
     const cases: [ToolName, Record<string, unknown>][] = [
       ["callers", { file: "b.js", symbol: "bar" }],
       ["find", { name: "foo" }],
-      ["shape", { name: "bar" }],
       ["map", { prefix: "a" }],
       ["dead", { src: "a.js" }],
       ["cycles", {}],

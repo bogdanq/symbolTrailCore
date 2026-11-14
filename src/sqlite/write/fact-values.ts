@@ -1,4 +1,4 @@
-/** Именованные SQL-параметры факта и его обновляемой части. */
+/** Позиционные параметры вставки и именованные параметры обновления факта. */
 import type { Fact } from "../../code-index/fact-graph";
 import type { createFactDictionary } from "./fact-dictionary";
 import { validateTargetCandidates } from "./candidate-validation";
@@ -20,6 +20,15 @@ export const RESOLUTION_COLUMNS = [
 ] as const;
 
 export type ResolutionValues = ReturnType<typeof resolutionValues>;
+
+export const RESOLUTION_ID_COLUMNS: ReadonlySet<string> = new Set([
+  "origin_file_id",
+  "origin_symbol_id",
+  "overrides_id",
+  "lib_id",
+  "binding_file_id",
+  "binding_symbol_id",
+]);
 
 type ValueWriters = { dictionary: ReturnType<typeof createFactDictionary> };
 
@@ -51,33 +60,47 @@ export function resolutionValues(
 
 export function factValues(
   writers: ValueWriters,
+  repo: string,
+  fileId: bigint,
   fact: Fact,
   libId: bigint | null,
 ) {
-  return {
-    line: fact.line,
-    role: fact.role,
-    name: fact.name,
-    symbol_id: writers.dictionary.string(fact.symbol),
-    decl_kind: fact.declKind ?? null,
-    in_function_id: writers.dictionary.string(fact.inFunction),
-    in_class_id: writers.dictionary.string(fact.inClass),
-    parent_id: writers.dictionary.string(fact.parent),
-    object: fact.object ?? null,
-    is_new: fact.isNew === true ? 1 : null,
-    guard: fact.guard ?? null,
-    access: fact.access ?? null,
-    jsx_attr: fact.jsxAttr ?? null,
-    args_json: fact.args ? JSON.stringify(fact.args) : null,
-    name_start: fact.name_start ?? null,
-    name_end: fact.name_end ?? null,
-    reference_kind: fact.referenceKind ?? null,
-    call_start: fact.call_start ?? null,
-    call_end: fact.call_end ?? null,
-    ...resolutionValues(
-      writers,
-      fact,
-      libId,
-    ),
-  };
+  validateTargetCandidates(fact);
+
+  return [
+    repo,
+    fileId,
+    fact.line,
+    fact.role,
+    fact.name,
+    writers.dictionary.string(fact.symbol),
+    fact.declKind ?? null,
+    writers.dictionary.string(fact.inFunction),
+    writers.dictionary.string(fact.inClass),
+    writers.dictionary.string(fact.parent),
+    writers.dictionary.string(fact.origin?.file),
+    writers.dictionary.string(fact.origin?.symbol),
+    fact.origin?.repo ?? null,
+    fact.likely ?? null,
+    fact.object ?? null,
+    fact.isNew === true ? 1 : null,
+    fact.guard ?? null,
+    fact.access ?? null,
+    fact.jsxAttr ?? null,
+    writers.dictionary.string(fact.overrides),
+    fact.args ? JSON.stringify(fact.args) : null,
+    libId,
+    fact.name_start ?? null,
+    fact.name_end ?? null,
+    fact.referenceKind ?? null,
+    fact.call_start ?? null,
+    fact.call_end ?? null,
+    fact.originResolution?.source ?? null,
+    fact.originResolution?.target ?? null,
+    writers.dictionary.string(fact.binding?.file),
+    writers.dictionary.string(fact.binding?.symbol),
+    fact.binding?.repo ?? null,
+    fact.targetCandidates?.reason ?? null,
+    fact.targetCandidates ? Number(fact.targetCandidates.complete) : null,
+  ];
 }

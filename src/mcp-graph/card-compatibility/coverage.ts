@@ -8,7 +8,6 @@ const PAGED_SCENARIOS = [
   "callees-selection-pages",
   "callees-content-pages",
   "find-points",
-  "shape-selection-pages",
   "dead-catalog-pages",
   "review-diff",
   "batch-content-pages",

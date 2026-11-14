@@ -30,17 +30,17 @@ function annotateGraph(graph: GraphData): void {
   };
 }
 
-it("shares source coverage across cards and subtracts a previously delivered snippet", () => {
+it("shares source coverage across cards and subtracts a previously delivered body", () => {
   return withSourceSession({ "a.js": PARENT }, async ({ request }) => {
-    const shape = await request("shape", { name: "a" });
+    const query = { file: "a.js", symbol: "parent" };
+    const first = await request("callees", query);
     const caller = await request("callers", { file: "a.js", symbol: "a" });
-    const repeated = await request("shape", { name: "a" });
+    const repeated = await request("callees", query);
 
-    assert.match(shape, /a\(\);/);
-    assert.match(caller, /return 'PARENT_BODY'/);
+    assert.match(first, /return 'PARENT_BODY'/);
+    assert.doesNotMatch(caller, /PARENT_BODY/);
     assert.doesNotMatch(caller, /^\s*4\s+a\(\);/m);
-    assert.match(caller, /context already delivered 4/);
-    assert.match(repeated, /call a\(\)/);
+    assert.match(caller, /context already delivered 3-7/);
     assert.doesNotMatch(repeated, /a\(\);/);
     assert.match(repeated, /context already delivered/);
   });

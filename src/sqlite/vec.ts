@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import type { IndexDb } from "./open";
 import { withImmediate } from "./tx";
 import { publishIndex } from "./publication";
+import { EMBEDDING_DIMENSIONS } from "./vector-codec";
 
 // @ts-ignore — файл исполняется как ESM через tsx.
 const require = createRequire(import.meta.url);
@@ -87,7 +88,7 @@ export function prepareVectorStorage(db: IndexDb): string[] {
     db.exec(`
       CREATE VIRTUAL TABLE IF NOT EXISTS chunk_vec USING vec0(
         chunk_id integer primary key,
-        embedding float[768] distance_metric=cosine,
+        embedding float[${EMBEDDING_DIMENSIONS}] distance_metric=cosine,
         repo text partition key
       );
     `);

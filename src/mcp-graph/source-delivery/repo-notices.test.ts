@@ -20,9 +20,9 @@ it("places notices in their inherited and foreign repository groups", () => {
           session,
         );
 
-      await request("shape", {
-        name: "target",
+      await request("callees", {
         file: "src/host.js",
+        symbol: "host",
         repo: "beta",
       });
 
@@ -36,7 +36,7 @@ it("places notices in their inherited and foreign repository groups", () => {
       const first = await request("callees", query);
       const foreign = first.indexOf("\nrepo alpha\n");
 
-      const ownNotice = first.indexOf("\n context already delivered 4-5\n");
+      const ownNotice = first.indexOf("\n context already delivered 1-7\n");
 
       const foreignNotice = first.indexOf(
         "\n[SOURCE] src/target.js\n context already delivered 1",
@@ -75,44 +75,6 @@ it("places notices in their inherited and foreign repository groups", () => {
       );
 
       assert.doesNotMatch(repeated, /context already delivered .*src\//);
-    },
-  );
-});
-
-it("keeps identical snippet paths in distinct repository groups with all", () => {
-  return withIntegrationFixture(
-    "js",
-    2,
-    async ({ sql }) => {
-      const session = new SourceDeliverySession();
-      const query = { name: "target", file: "src/host.js" };
-
-      await runCardTool(
-        sql,
-        "shape",
-        { queries: [query] },
-        session,
-      );
-
-      const text = await runCardTool(
-        sql,
-        "shape",
-        { queries: [{ ...query, more: "all" }] },
-        session,
-      );
-
-      const alpha = text.indexOf("\nrepo alpha\n");
-      const beta = text.indexOf("\nrepo beta\n");
-      assert.ok(alpha >= 0 && beta > alpha, text);
-
-      assert.match(
-        text.slice(alpha, beta),
-        /^   context already delivered 4-5$/m,
-      );
-
-      assert.match(text.slice(beta), /^   context already delivered 4-5$/m);
-
-      assert.doesNotMatch(text, /target\(\);|target\(1\);/);
     },
   );
 });

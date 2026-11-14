@@ -139,10 +139,12 @@ it("retains early files throughout the session after delivering more than 1024 f
     ]),
   );
 
+  sources["api.js"] = "function a() {}";
+
   return withSourceSession(sources, async ({ request, finish }) => {
-    const response = await request("shape", {
-      name: "a",
-      form: "a()",
+    const response = await request("callers", {
+      file: "api.js",
+      symbol: "a",
       more: "all",
     });
 
@@ -150,11 +152,10 @@ it("retains early files throughout the session after delivering more than 1024 f
     assert.match(delivered, /file-0000\.js/);
     assert.match(delivered, /file-1024\.js/);
 
-    const repeated = await request("shape", {
-      name: "a",
-      form: "a()",
-      file: "file-0000.js",
-      more: "all",
+    const repeated = await request("callers", {
+      file: "api.js",
+      symbol: "a",
+      more: "file-0000.js",
     });
 
     assert.doesNotMatch(repeated, /a\(\);/);

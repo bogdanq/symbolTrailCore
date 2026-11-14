@@ -10,18 +10,9 @@ import { hasVectorSearch, openIndex, writeRepo } from "../sqlite/store.ts";
 import type { RepoMaps } from "../sqlite/store.ts";
 import { decl, project } from "./facts-query/card/fixture.ts";
 
-const names = [
-  "callers",
-  "callees",
-  "find",
-  "shape",
-  "cycles",
-  "dead",
-  "review",
-  "map",
-];
+const names = ["callers", "callees", "find", "cycles", "dead", "review", "map"];
 
-it("publishes exactly eight text cards through a new stdio server", async () => {
+it("publishes exactly seven text cards through a new stdio server", async () => {
   const client = new Client({ name: "card-catalog-check", version: "1" });
 
   const transport = new StdioClientTransport({
@@ -53,7 +44,7 @@ it("publishes exactly eight text cards through a new stdio server", async () => 
   }
 });
 
-it("CLI help lists the same eight cards and a supported example", () => {
+it("CLI help lists the same seven cards and a supported example", () => {
   const result = spawnSync(
     process.execPath,
     [

@@ -49,7 +49,7 @@ export type Why = {
   reason: WhyReason;
 };
 
-/** Страница graph / search_calls. `summary` этот список не применяет. */
+/** Страница graph. `summary` этот список не применяет. */
 export type SiteExclude = "binding" | "type" | "import";
 
 /** `format: "compact"`: файл, строка, роль, сниппет. `s` только с `include: ["snippet"]`. */
@@ -97,29 +97,6 @@ export type SearchQuery = {
   cursor?: number;
   query?: string;
   repo?: string;
-};
-
-/** Записанные `role: "call"`. Не search hits и не graph drill. */
-export type SearchCallsQuery = {
-  name: string;
-  /** Длина `fact.args`. Нет ключа и `[]` — 0. Литерал `[]` в исходнике в массив не входит. */
-  argsCount?: number;
-  /** Точное `fact.object` / `site.object`, если задан. */
-  object?: string;
-  /** Точное `isNew`, если задан. Нет флага на факте — не `true`. */
-  isNew?: boolean;
-  file?: string;
-  /** IndexRoot.name. Нет ключа — все снимки. */
-  repo?: string;
-  /** Нет ключа — `summary`. `compact` — страница `{ f, l?, r, s? }`. */
-  format?: "summary" | "page" | "compact";
-  /** `page` / `compact`: смещение до капа. Нет ключа, отрицательное и нецелое — 0. */
-  cursor?: number;
-  /** Нет ключа — кап 40. `summary` не режет. */
-  limit?: number;
-  /** Только страница, до капа. `summary` не режет. */
-  exclude?: SiteExclude[];
-  include?: string[];
 };
 
 /** Шина Point: не get_definition (`resolveQuery`). */

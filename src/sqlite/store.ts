@@ -57,6 +57,7 @@ export { encodeParsedFile, type EncodedParsedFile } from "./parse-codec.ts";
 export { listRepos, readRepo } from "./read/repo";
 
 export { withImmediate, withReadTransaction } from "./tx";
+export { withLibraryCatalogRead } from "./read/library-catalog";
 
 export {
   sqlRelatedFacts,

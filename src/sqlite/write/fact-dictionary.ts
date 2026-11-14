@@ -3,22 +3,22 @@ import type { Statement } from "better-sqlite3";
 import type { IndexDb } from "../open";
 
 interface DictionaryIdRow {
-  id: number;
+  id: bigint;
 }
 
 interface FactDictionary {
-  string(value: string | undefined): number | null;
-  file(repo: string, value: string): number;
+  string(value: string | undefined): bigint | null;
+  file(repo: string, value: string): bigint;
 }
 
 function internId(
   insert: Statement<string[]>,
   select: Statement<string[], DictionaryIdRow>,
   ...key: string[]
-): number {
+): bigint {
   const inserted = insert.run(...key);
 
-  if (inserted.changes) return Number(inserted.lastInsertRowid);
+  if (inserted.changes) return BigInt(inserted.lastInsertRowid);
 
   const existing = select.get(...key);
 
@@ -36,30 +36,45 @@ export function pruneFactStrings(db: IndexDb): void {
   ).run();
 }
 
+function prepareDictionaryWriters(db: IndexDb) {
+  const insertString = db
+    .prepare<string[]>(
+      "INSERT INTO fact_string(value) VALUES (?) ON CONFLICT(value) DO NOTHING",
+    )
+    .safeIntegers();
+
+  const selectString = db
+    .prepare<string[], DictionaryIdRow>(
+      "SELECT id FROM fact_string WHERE value = ?",
+    )
+    .safeIntegers();
+
+  const insertFile = db
+    .prepare<string[]>(
+      "INSERT INTO fact_file(repo, file) VALUES (?, ?) ON CONFLICT(repo, file) DO NOTHING",
+    )
+    .safeIntegers();
+
+  const selectFile = db
+    .prepare<string[], DictionaryIdRow>(
+      "SELECT id FROM fact_file WHERE repo = ? AND file = ?",
+    )
+    .safeIntegers();
+
+  return { insertString, selectString, insertFile, selectFile };
+}
+
 export function createFactDictionary(
   db: IndexDb,
-  recordReference?: (id: number) => void,
+  recordReference?: (id: bigint) => void,
 ): FactDictionary {
-  const insertString = db.prepare<string[]>(
-    "INSERT INTO fact_string(value) VALUES (?) ON CONFLICT(value) DO NOTHING",
-  );
+  const { insertString, selectString, insertFile, selectFile } =
+    prepareDictionaryWriters(db);
 
-  const selectString = db.prepare<string[], DictionaryIdRow>(
-    "SELECT id FROM fact_string WHERE value = ?",
-  );
+  const strings = new Map<string, bigint>();
+  const files = new Map<string, Map<string, bigint>>();
 
-  const insertFile = db.prepare<string[]>(
-    "INSERT INTO fact_file(repo, file) VALUES (?, ?) ON CONFLICT(repo, file) DO NOTHING",
-  );
-
-  const selectFile = db.prepare<string[], DictionaryIdRow>(
-    "SELECT id FROM fact_file WHERE repo = ? AND file = ?",
-  );
-
-  const strings = new Map<string, number>();
-  const files = new Map<string, Map<string, number>>();
-
-  const string = (value: string | undefined): number | null => {
+  const string = (value: string | undefined): bigint | null => {
     if (value === undefined) return null;
 
     const cached = strings.get(value);
@@ -82,8 +97,8 @@ export function createFactDictionary(
     return id;
   };
 
-  const file = (repo: string, value: string): number => {
-    const byPath = files.get(repo) ?? new Map<string, number>();
+  const file = (repo: string, value: string): bigint => {
+    const byPath = files.get(repo) ?? new Map<string, bigint>();
     const cached = byPath.get(value);
 
     if (cached !== undefined) return cached;

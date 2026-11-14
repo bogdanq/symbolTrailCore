@@ -1,16 +1,12 @@
 # Callees card
 
-The first logical overview contains at most 100 calls. Manual `more` callee labels (`foo`, `obj.foo` or `new C`, without arguments) select exact outgoing labels; `all` and manual subsets bypass the overview cap.
+Outgoing calls follow the selected declaration. The first overview has at most 100 calls; manual `more: "all"` or exact callee labels (`foo`, `obj.foo`, `new C`, without arguments) bypass that cap.
 
-Signature, optional return type and caller metrics precede outgoing calls. Binding pointers supplement definitions with original variables/parameters whose addresses are not already shown.
+The header gives signature, optional return type and `calls=N`, the selected body's outgoing call-site count. Its incoming `callers=N` is the shared `fanIn` metric; `testCall` follows [basics](common.md#call-metrics).
 
-`candidates` belongs to one outgoing call and does not increase `calls`.
-
-Example logical response excerpt (complete selection; only the selected body's source is shown):
+`candidates` belongs to one outgoing call and adds no calls. Repeated names share a heading; coordinates beneath are distinct calls. `(a)` records arguments; different arguments remain separate even when coordinates can be packed.
 
 ```text
-foo a.js:1:10-5 function foo(a)
-callers=4 testCall=0
 calls=3
 definitions=2 new=2 prior=0 (page targets)
  a.js
@@ -19,26 +15,8 @@ definitions=2 new=2 prior=0 (page targets)
    4:3 (a)
 
   3:3 call baz
-
-definitions
- a.js
-  10-110 function bar
-   via bar a.js:2, bar a.js:4
-  120-220 function baz
-   via baz a.js:3
-
-[SOURCE] a.js
-1 function foo(a) {
-2   bar();
-3   baz();
-4   bar(a);
-5 }
 ```
 
-Repeated callees share a name heading; locations beneath it are separate calls. `(a)` records arguments. The selected body's source suppresses its call snippets. Definitions retain full ranges and can supply verified bodies. A single callee retains role/name; several called names on one line can share a row: `2:1 call bar baz bar(baz())`.
+`definitions=N new=M prior=K` counts resolved targets on this logical address page: first reached here versus earlier in the delivered prefix. Definition groups retain name/kind, ranges and `via` call sites; cross-repo `via` adds the caller's repo. Exact indexed symbols resolve aliases/deduplicate targets; missing targets are not guessed by name. `via likely` stays uncertain even if a definition is supplied. Parameter/callback bindings are not runtime implementations and have no body.
 
-Without snippets, equal repeated-name leaves can share coordinates; different recorded arguments stay separate. Standalone rows retain `call name`. Within one selection page, call groups can share identical inline code at the same repo/file/line across parent/callee headings; each address stays in its original group. Outgoing rows do not expose every branch or computation.
-
-`definitions=N new=M prior=K (page targets)` counts this logical address page's resolved targets: first reached here versus earlier in the delivered prefix. Each repo's `definitions` groups targets by file, retaining name/kind, range and `via` calls. Cross-repo `via` adds the caller's `repo NAME`. Exact indexed symbols resolve aliases and deduplicate targets within the displayed selection; missing targets are not guessed by name. Verified bodies can follow in `[SOURCE]` blocks. `via` retains indexed `likely`; a definition does not strengthen it. Parameters are callback bindings, not runtime implementations, and have no body.
-
-Address continuations introduce definition context only for targets first reached on that page; all their bodies are considered. The selected body appears only on the first address page. Later address pages use recorded arguments instead of repeating its inline source.
+The selected body's current source appears on the first address page and suppresses its call snippets; later pages use recorded arguments. Definitions can supply verified target bodies. Address pages add definition context only for targets first reached there; earlier targets are not redelivered. Binding pointers identify original variables/parameters not already represented. Outgoing rows alone do not expose every branch or computation.

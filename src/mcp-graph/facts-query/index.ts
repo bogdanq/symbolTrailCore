@@ -7,4 +7,5 @@ export {
   usesQuery,
   frameQuery,
 } from "./graph/index.ts";
-export { resolvePointsQuery, searchCallsQuery, searchQuery } from "./search/index.ts";
+
+export { resolvePointsQuery, searchQuery } from "./search/index.ts";

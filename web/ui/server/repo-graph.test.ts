@@ -11,7 +11,7 @@ import {
   writeRepo,
   type RepoMaps,
 } from "../../../src/sqlite/store.ts";
-import { readGraph } from "./graph.ts";
+import { readGraph, readGraphJson } from "./graph.ts";
 import { readFiles } from "./files.ts";
 import { readChain } from "./chain.ts";
 import { canvasGraph } from "../src/pages/repo/utils/repo-view.ts";
@@ -219,8 +219,10 @@ it("reuses graph results across connections and invalidates them on publication"
 
     const first = readGraph(writer, query);
     assert.equal(first.nodes.length, 1);
+    const serialized = readGraphJson(writer, query);
     first.nodes.length = 0;
     const reader = openIndexRead(file);
+    assert.strictEqual(readGraphJson(reader, query), serialized);
     const statements: string[] = [];
     const prepare = reader.prepare.bind(reader);
 
@@ -251,6 +253,7 @@ it("reuses graph results across connections and invalidates them on publication"
 
       statements.length = 0;
       assert.equal(readGraph(reader, query).nodes.length, 2);
+      assert.notStrictEqual(readGraphJson(reader, query), serialized);
 
       assert.equal(
         statements.some((sql) => /FROM file\b/i.test(sql)),

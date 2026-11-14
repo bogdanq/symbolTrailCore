@@ -1,22 +1,7 @@
 # Cycles card
 
-Default scope lists file-cycle edges. `repo` selects a snapshot; `file` selects its containing strongly connected component, including other files' edges within it. `scope: "repo"` lists global cross-snapshot cycles, accepting but ignoring `file`/`repo` filters. There are no indexed-row pages or manual `more`; long output supplies opaque content continuations.
+Default scope lists import/reexport file-cycle edges. `repo` selects a snapshot; `file` selects its entire strongly connected component, including edges between other files. `scope: "repo"` lists global cross-snapshot cycles and ignores file/repo filters.
 
-File edges are deduplicated by source file, target file and kind, retaining the first source line; counts cover retained edges.
+File edges are deduplicated by source, target and kind, retaining the first source line; counts cover retained edges. In `a.js:4 → b.js` or grouped target headings, numbers are source lines, not additional files. Cross-snapshot targets retain repo identity.
 
-```text
-cycles 5
- a.js
-  → b.js
-   1 3
-
-  4 → c.js
-
- b.js:7 → a.js
-
- c.js:9 → a.js
-```
-
-Numbers before arrows or beneath target headings are retained edges' source lines. Repeated targets share a heading; coordinate lists identify separate import edges, preserving source/target repos. `repo ui` scopes targets in another snapshot; single cross-snapshot arrows can retain repo on the row.
-
-In repo scope, `cycles repo N` counts repository edges in strongly connected components; rows are `web → ui`. Repositories without a return path are excluded. A cycle alone does not establish runtime failure.
+`cycles repo N` counts repository edges in strongly connected components; `web → ui` is a repository edge. Repos without a return path are excluded. There are no indexed-item pages or manual `more`; long output uses supplied content continuations. A cycle alone does not establish runtime failure.

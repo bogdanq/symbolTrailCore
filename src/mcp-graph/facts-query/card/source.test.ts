@@ -317,12 +317,6 @@ it("returns declaration and parent ranges without bodies in list cards", () => {
       { queries: [{ name: "foo" }] },
     );
 
-    const shape = await runCardTool(
-      graph,
-      "shape",
-      { queries: [{ name: "foo" }] },
-    );
-
     const dead = await runCardTool(
       graph,
       "dead",
@@ -336,11 +330,10 @@ it("returns declaration and parent ranges without bodies in list cards", () => {
     );
 
     assert.match(find, /a\.js:1:10-3 decl foo/);
-    assert.match(shape, /bar:1:10-3/);
     assert.match(dead, /c\.js:1:10-3 decl unused/);
     assert.match(file, /1:10-3 unused/);
 
-    for (const text of [find, shape, dead, file])
+    for (const text of [find, dead, file])
       assert.doesNotMatch(text, /^source /m);
   });
 });
@@ -463,7 +456,6 @@ it("returns the same source blocks and ranges from SQLite and maps", () => {
         ["callers", { file: "a.ts", symbol: "foo" }],
         ["callees", { file: "b.ts", symbol: "bar" }],
         ["find", { name: "foo" }],
-        ["shape", { name: "foo" }],
       ] as const) {
         const args = { queries: [query] };
 

@@ -87,7 +87,6 @@ export function unknown(registry${extension === "ts" ? ": unknown" : ""}, key${e
       const queries = [
         { tool: "callers", query: { file: target, symbol: "save" } },
         { tool: "callees", query: { file: entry, symbol: "run" } },
-        { tool: "shape", query: { name: "save" } },
       ];
 
       const expected = [];
@@ -102,8 +101,8 @@ export function unknown(registry${extension === "ts" ? ": unknown" : ""}, key${e
         );
       }
 
-      assert.match(expected[0]!, /callers 7/);
-      assert.match(expected[1]!, /calls 5/);
+      assert.match(expected[0]!, /callers=7/);
+      assert.match(expected[1]!, /calls=5/);
       assert.match(expected[0]!, /9:6/);
 
       const dbPath = path.join(root, "index.sqlite");

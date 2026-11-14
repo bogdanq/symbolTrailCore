@@ -3,6 +3,15 @@ import * as path from "path";
 import { existingModule } from "./existing-module.ts";
 import type { Node } from "./types.ts";
 
+type ResolveOptions = {
+  fileMap: Record<string, Node>;
+  extraResolve: (directory: string, source: string, file?: string) => string[];
+  extensions: string[];
+  indexFiles: string[];
+  projectRoot: string;
+  byAbsolutePath?: ReadonlyMap<string, string>;
+};
+
 /** Один набор путей/правил на сборку; в следующем watch-прогоне кэш создаётся заново. */
 export function memoizeResolve<T>(
   resolveImport: (
@@ -11,7 +20,7 @@ export function memoizeResolve<T>(
     importerFile?: string,
   ) => T,
 ): (importerDir: string, source: string, importerFile?: string) => T {
-  const directories = new Map<string, Map<string, T>>();
+  const directories = new Map<string, Map<string, { value: T }>>();
 
   return (importerDir, source, importerFile) => {
     const identity = importerFile ?? importerDir;
@@ -22,7 +31,9 @@ export function memoizeResolve<T>(
       directories.set(identity, sources);
     }
 
-    if (sources.has(source)) return sources.get(source)!;
+    const cached = sources.get(source);
+
+    if (cached) return cached.value;
 
     const hit = resolveImport(
       importerDir,
@@ -30,7 +41,7 @@ export function memoizeResolve<T>(
       importerFile,
     );
 
-    sources.set(source, hit);
+    sources.set(source, { value: hit });
 
     return hit;
   };
@@ -58,17 +69,20 @@ export function createImportResolver(
       byAbsolutePath.set(node.absPath, node.id);
   }
 
-  return memoizeResolve((importerDir, source, importerFile) =>
-    resolve(
-      importerDir,
+  const options: ResolveOptions = {
+    fileMap,
+    extraResolve,
+    extensions,
+    indexFiles,
+    projectRoot,
+    byAbsolutePath,
+  };
+
+  return memoizeResolve((dir, source, file) =>
+    resolveImport(
+      { dir, file },
       source,
-      fileMap,
-      extraResolve,
-      extensions,
-      indexFiles,
-      projectRoot,
-      byAbsolutePath,
-      importerFile,
+      options,
     ),
   );
 }
@@ -89,14 +103,42 @@ export function resolve(
   byAbsolutePath?: ReadonlyMap<string, string>,
   importerFile?: string,
 ) {
+  return resolveImport(
+    { dir: importerDir, file: importerFile },
+    source,
+    {
+      fileMap,
+      extraResolve,
+      extensions,
+      indexFiles,
+      projectRoot,
+      byAbsolutePath,
+    },
+  );
+}
+
+function resolveImport(
+  importer: { dir: string; file?: string },
+  source: string,
+  options: ResolveOptions,
+): string | null {
+  const {
+    fileMap,
+    extraResolve,
+    extensions,
+    indexFiles,
+    projectRoot,
+    byAbsolutePath,
+  } = options;
+
   const isRelative = source.startsWith(".") || source.startsWith("/");
 
   const candidates = isRelative
-    ? [path.resolve(importerDir, source)]
+    ? [path.resolve(importer.dir, source)]
     : extraResolve(
-        importerDir,
+        importer.dir,
         source,
-        importerFile,
+        importer.file,
       );
 
   for (const base of candidates) {

@@ -1,6 +1,6 @@
 /** Объявления, входящие вызовы и история области без загрузки всего repo. */
 import type { SqlScope, StoredDecl } from "../types";
-import { FACT_SELECT, type FactSqlRow } from "./fact-row";
+import { FACT_COLUMNS, FACT_JOINS, type FactSqlRow } from "./fact-row";
 import { declarationsFromRows } from "./fact-results";
 import { readStatement } from "./statement";
 
@@ -14,20 +14,38 @@ export function sqlAreaFacts(sql: SqlScope, prefix: string): StoredDecl[] {
   const rows = readStatement(
     sql.db,
     `
-    ${FACT_SELECT}
-    WHERE f.repo = ? AND f.role = 'decl'
-      AND (f.file = ? OR (f.file >= ? AND f.file < ?))
+    WITH area_files(id) AS (
+      SELECT id FROM fact_file WHERE repo = ? AND file = ?
+      UNION ALL
+      SELECT id FROM fact_file WHERE repo = ? AND file >= ? AND file < ?
+    ), origin_files(id) AS (
+      SELECT id FROM fact_string WHERE value = ?
+      UNION ALL
+      SELECT id FROM fact_string WHERE value >= ? AND value < ?
+    )
+    SELECT ${FACT_COLUMNS}
+    FROM area_files selected
+    CROSS JOIN fact_data hit INDEXED BY fact_file_line
+    JOIN fact f ON f.id = hit.id ${FACT_JOINS}
+    WHERE hit.repo = ? AND hit.file_id = selected.id AND hit.role = 'decl'
     UNION ALL
-    ${FACT_SELECT}
-    WHERE f.repo = ? AND f.role = 'call'
-      AND (f.origin_file = ? OR (f.origin_file >= ? AND f.origin_file < ?))
+    SELECT ${FACT_COLUMNS}
+    FROM origin_files selected
+    CROSS JOIN fact_data hit INDEXED BY fact_origin_file
+    JOIN fact f ON f.id = hit.id ${FACT_JOINS}
+    WHERE hit.origin_file_id = selected.id AND hit.origin_file_id IS NOT NULL
+      AND hit.repo = ? AND hit.role = 'call'
     ORDER BY file, id
   `,
   ).all(
     sql.repo,
+    bounds[0],
+    sql.repo,
+    bounds[1],
+    bounds[2],
     ...bounds,
     sql.repo,
-    ...bounds,
+    sql.repo,
   ) as FactSqlRow[];
 
   return declarationsFromRows(

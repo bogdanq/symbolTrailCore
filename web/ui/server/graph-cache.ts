@@ -17,6 +17,10 @@ type Entry = {
 const entries = new Map<string, Entry>();
 let retainedBytes = 0;
 
+type CachedResult =
+  | { value: GraphPage; serialized?: Buffer }
+  | { value?: undefined; serialized: Buffer };
+
 function remove(key: string): void {
   const entry = entries.get(key);
 
@@ -31,12 +35,44 @@ export function cachedGraph(
   query: URLSearchParams,
   build: () => GraphPage,
 ): GraphPage {
-  if (db.inTransaction) return build();
+  const result = graphResult(
+    db,
+    query,
+    build,
+  );
+
+  if (result.value) return result.value;
+
+  if (!result.serialized) throw new Error("нет данных графа");
+
+  return JSON.parse(result.serialized.toString("utf8")) as GraphPage;
+}
+
+export function cachedGraphJson(
+  db: IndexDb,
+  query: URLSearchParams,
+  build: () => GraphPage,
+): Buffer {
+  const result = graphResult(
+    db,
+    query,
+    build,
+  );
+
+  return result.serialized ?? Buffer.from(JSON.stringify(result.value), "utf8");
+}
+
+function graphResult(
+  db: IndexDb,
+  query: URLSearchParams,
+  build: () => GraphPage,
+): CachedResult {
+  if (db.inTransaction) return { value: build() };
 
   return db.transaction(() => {
     const revision = readPublication(db);
 
-    if (!revision || db.name === ":memory:") return build();
+    if (!revision || db.name === ":memory:") return { value: build() };
 
     const params = new URLSearchParams(query);
     params.sort();
@@ -57,7 +93,7 @@ export function cachedGraph(
       entries.delete(key);
       entries.set(key, hit);
 
-      return JSON.parse(hit.serialized.toString("utf8")) as GraphPage;
+      return { serialized: hit.serialized };
     }
 
     const value = build();
@@ -87,6 +123,6 @@ export function cachedGraph(
       retainedBytes += bytes;
     }
 
-    return value;
+    return { value, serialized };
   })();
 }

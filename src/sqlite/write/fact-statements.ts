@@ -5,7 +5,60 @@ import { createFactDictionary } from "./fact-dictionary";
 import type { FactReferences } from "./fact-references";
 import { createCandidateTargets } from "./candidate-targets";
 import { prepareLibraryWriters } from "./library-statements";
-import { RESOLUTION_COLUMNS } from "./fact-values";
+import { RESOLUTION_COLUMNS, RESOLUTION_ID_COLUMNS } from "./fact-values";
+
+export const FACT_INSERT_COLUMNS = [
+  "repo",
+  "file_id",
+  "line",
+  "role",
+  "name",
+  "symbol_id",
+  "decl_kind",
+  "in_function_id",
+  "in_class_id",
+  "parent_id",
+  "origin_file_id",
+  "origin_symbol_id",
+  "origin_repo",
+  "likely",
+  "object",
+  "is_new",
+  "guard",
+  "access",
+  "jsx_attr",
+  "overrides_id",
+  "args_json",
+  "lib_id",
+  "name_start",
+  "name_end",
+  "reference_kind",
+  "call_start",
+  "call_end",
+  "origin_source",
+  "origin_target",
+  "binding_file_id",
+  "binding_symbol_id",
+  "binding_repo",
+  "candidates_reason",
+  "candidates_complete",
+] as const;
+
+export const DECL_INSERT_COLUMNS = [
+  "fact_id",
+  "signature",
+  "span_start",
+  "span_end",
+  "import_source",
+  "import_name",
+  "import_type_only",
+] as const;
+
+export const CANDIDATE_INSERT_COLUMNS = [
+  "fact_id",
+  "ord",
+  "target_id",
+] as const;
 
 export function prepareFactWriters(db: IndexDb, references?: FactReferences) {
   return {
@@ -17,21 +70,6 @@ export function prepareFactWriters(db: IndexDb, references?: FactReferences) {
       `DELETE FROM fact_data WHERE (repo, file_id) IN (
          SELECT repo, id FROM fact_file WHERE repo = ? AND file = ?
        )`,
-    ),
-    insertFact: db.prepare(
-      `INSERT INTO fact_data (
-        repo, file_id, line, role, name, symbol_id, decl_kind, in_function_id, in_class_id, parent_id,
-        origin_file_id, origin_symbol_id, origin_repo, likely, object, is_new, guard, access,
-        jsx_attr, overrides_id, args_json, lib_id, name_start, name_end, reference_kind, call_start, call_end,
-        origin_source, origin_target, binding_file_id, binding_symbol_id, binding_repo,
-        candidates_reason, candidates_complete
-      ) VALUES (
-        @repo, @file_id, @line, @role, @name, @symbol_id, @decl_kind, @in_function_id, @in_class_id, @parent_id,
-        @origin_file_id, @origin_symbol_id, @origin_repo, @likely, @object, @is_new, @guard, @access,
-        @jsx_attr, @overrides_id, @args_json, @lib_id, @name_start, @name_end, @reference_kind, @call_start, @call_end,
-        @origin_source, @origin_target, @binding_file_id, @binding_symbol_id, @binding_repo,
-        @candidates_reason, @candidates_complete
-      )`,
     ),
     factIdentities: db.prepare<
       [repo: string, file: string],
@@ -50,7 +88,9 @@ export function prepareFactWriters(db: IndexDb, references?: FactReferences) {
       `SELECT f.id, f.line, f.role, f.name, s.value AS symbol,
               f.name_start, f.name_end, f.reference_kind,
               json_array(${RESOLUTION_COLUMNS.map((column) =>
-                column === "lib_id" ? "CAST(f.lib_id AS TEXT)" : `f.${column}`,
+                RESOLUTION_ID_COLUMNS.has(column)
+                  ? `CAST(f.${column} AS TEXT)`
+                  : `f.${column}`,
               ).join(", ")}) AS resolution
        FROM fact_data f
        JOIN fact_file ff ON ff.repo = f.repo AND ff.id = f.file_id
@@ -73,11 +113,6 @@ export function prepareFactWriters(db: IndexDb, references?: FactReferences) {
        JOIN fact_target_candidates c ON c.fact_id = f.id
        WHERE f.repo = ? AND ff.file = ?
        ORDER BY c.fact_id, c.ord`,
-    ),
-    insertDecl: db.prepare(
-      `INSERT INTO decl (
-        fact_id, signature, span_start, span_end, import_source, import_name, import_type_only
-      ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
     ),
     insertCandidate: db.prepare(
       `INSERT INTO fact_target_candidates (fact_id, ord, target_id)

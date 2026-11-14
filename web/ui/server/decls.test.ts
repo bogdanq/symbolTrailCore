@@ -87,6 +87,7 @@ describe("decl page", () => {
 describe("decl page projection", () => {
   let db: IndexDb;
   const reads: string[] = [];
+  const decoded: number[] = [];
 
   before(() => {
     db = openIndex(":memory:");
@@ -141,6 +142,15 @@ describe("decl page projection", () => {
       CREATE TEMP VIEW chunk AS
       SELECT repo, file, symbol, read_snippet(text) AS text FROM main.chunk;
     `);
+
+    db.function("decode_fact", (id: number) => {
+      decoded.push(id);
+
+      return 1;
+    });
+
+    db.exec(`CREATE TEMP VIEW fact AS
+      SELECT * FROM main.fact WHERE decode_fact(id)`);
   });
 
   after(() => db.close());
@@ -164,6 +174,7 @@ describe("decl page projection", () => {
     for (const sort of sorts) {
       for (const dir of ["asc", "desc"]) {
         reads.length = 0;
+        decoded.length = 0;
 
         const page = readDeclPage(
           db,
@@ -173,6 +184,11 @@ describe("decl page projection", () => {
         assert.equal(page.total, 3);
         assert.equal(page.items.length, 1);
         assert.ok(reads.length <= 1, `${sort} ${dir}: ${reads.length} reads`);
+
+        assert.ok(
+          decoded.length <= 1,
+          `${sort} ${dir}: ${decoded.length} facts`,
+        );
       }
     }
   });

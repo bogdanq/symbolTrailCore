@@ -165,6 +165,7 @@ export async function withSqlGraph(
         gitMap: graph.gitMap!,
         issueMap: graph.issueMap!,
         chunkMap: graph.chunkMap!,
+        libs: graph.libs,
       },
       { root: graph.meta.root, at: "batch-read" },
     );

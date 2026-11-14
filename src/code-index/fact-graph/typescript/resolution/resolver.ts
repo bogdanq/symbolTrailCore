@@ -1,15 +1,6 @@
 /** Применение ответов TypeScript с кэшами одного прохода и отложенным анализом записей. */
-import {
-  SymbolFlags,
-  TypeFlags,
-  type Symbol,
-} from "../../../ts-runtime/sync.ts";
-import {
-  getTokenAtPosition,
-  isElementAccessExpression,
-  isPropertyAccessExpression,
-  SyntaxKind,
-} from "../../../ts-runtime/ast.ts";
+import { SymbolFlags, type Symbol } from "../../../ts-runtime/sync.ts";
+import { SyntaxKind } from "../../../ts-runtime/ast.ts";
 import type { Fact, FactsMap } from "../../model/types.ts";
 import type { Node } from "../../../file-graph/types.ts";
 import type { TscSession } from "../../semantic/session.ts";
@@ -22,8 +13,7 @@ import type { OriginQuery } from "./queries.ts";
 import { shorthandReferenceSymbol } from "../bindings/shorthand.ts";
 import { interpretSymbol, type SymbolOrigin } from "../symbols/resolve.ts";
 import { isValueImport } from "../bindings/value-import.ts";
-import { stampPropertyConsensus } from "../declarations/resolve.ts";
-import { hasMultiplePropertyDeclarations } from "../declarations/property-symbol.ts";
+import { stampAccessConsensus } from "../properties/consensus.ts";
 import { PropertyOriginResolver } from "../properties/origins.ts";
 import { readsBeforePropertyAssignment } from "./assignment-order.ts";
 import { stampImportDeclaration } from "./import-declaration.ts";
@@ -131,7 +121,8 @@ export class TscOriginResolver {
     const { fact, position } = query;
 
     if (
-      this.stampConsensus(
+      stampAccessConsensus(
+        this.targets,
         file,
         fact,
         position,
@@ -147,7 +138,8 @@ export class TscOriginResolver {
 
     if (followed) {
       if (
-        this.stampConsensus(
+        stampAccessConsensus(
+          this.targets,
           file,
           fact,
           position,
@@ -169,36 +161,6 @@ export class TscOriginResolver {
       file,
       fact,
       raw,
-    );
-  }
-
-  private stampConsensus(
-    file: Node,
-    fact: Fact,
-    position: number,
-    symbol: Symbol,
-  ): boolean {
-    if (!hasMultiplePropertyDeclarations(this.session, symbol)) return false;
-
-    const source = this.session.project.program.getSourceFile(file.absPath);
-    const access = source && getTokenAtPosition(source, position).parent;
-
-    const receiver =
-      access &&
-      (isPropertyAccessExpression(access) || isElementAccessExpression(access))
-        ? access.expression
-        : undefined;
-
-    const type =
-      receiver && this.session.project.checker.getTypeAtLocation(receiver);
-
-    return stampPropertyConsensus(
-      this.session,
-      this.factsMap,
-      fact,
-      file.id,
-      symbol,
-      type && type.flags & TypeFlags.Intersection ? "intersection" : "union",
     );
   }
 

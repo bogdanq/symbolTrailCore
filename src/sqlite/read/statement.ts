@@ -19,7 +19,10 @@ export function readStatement(db: IndexDb, sql: string): Statement {
 
   const statement = db.prepare(sql);
 
-  if (cache.size >= MAX_STATEMENTS) cache.delete(cache.keys().next().value!);
+  const oldest = cache.keys().next().value;
+
+  if (cache.size >= MAX_STATEMENTS && oldest !== undefined)
+    cache.delete(oldest);
 
   cache.set(sql, statement);
 

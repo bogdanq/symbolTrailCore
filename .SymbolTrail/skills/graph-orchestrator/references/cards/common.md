@@ -1,58 +1,40 @@
 # Card basics
 
-Formats: [callers](callers.md), [callees](callees.md), [find](find.md), [map](map.md), [review](review.md), [shape](shape.md), [cycles](cycles.md), [dead](dead.md).
+## Requests
 
-## Requests and failures
+All seven tools and CLI use `{ queries: [{ ... }] }`: 1–8 selections of one method. Each element owns its selectors, `repo`, filters and continuations; order and duplicates are preserved. File paths are absolute or snapshot-root-relative (the root may already be `src`). `repo` is the snapshot's `IndexRoot.name`, not a directory name; omit it when unknown.
 
-Put selectors inside `queries` elements; no top-level selectors or nested `queries`. Order and duplicates are preserved; each element owns its `repo` and filters. File selectors accept absolute or snapshot-root-relative paths (the root may already be `src`). `repo` is `IndexRoot.name`, not a directory name. All tools and CLI return text.
+`callers`/`callees` accept a declaration name or exact indexed `symbol`. Disambiguate repeated names with declaration `line`, or exact symbol when name and line coincide. `find` uses `column` for same-line occurrences. Validation errors identify the element/field. Index-loading failures abort the call; rendered errors or restarts can coexist with successful elements. Missing/error results do not prove absence or completeness.
 
-`callers`/`callees` accept a declaration name or exact indexed `symbol`. Disambiguate repeated names by declaration `line`, or by exact symbol when name and line coincide. `find` uses `column` for same-line occurrences.
+## Read locations
 
-Validation precedes index access; errors name paths such as `queries[1].symbol`. Missing targets yield empty/not-found or tool-specific errors. Index-loading/uncaught failures abort the call; rendered errors/restarts affect only their element and can coexist with successes.
+- `[1]`, `[2]` identify batch elements; repo/file/parent headings scope their children. Equal paths in different repos remain distinct. A parent declaration is context, not another use.
+- `a.js:4:10-18` means column 10 and inclusive lines 4–18; column/end may be absent. Bare locations are addresses, not source. `@start-end` retains indexed UTF-16 offsets when shown alongside coordinates.
+- Roles/names omitted from leaves inherit from their group. Packed coordinates such as `12:3 18:7 read value` are separate sites; grouping does not make their arguments or behavior equivalent. Counts are sites unless a card says otherwise, not printed rows or distinct lines.
+- `binding name file:line[:column]` identifies a variable/parameter. `candidates N · … · complete|partial` lists possible targets; partial leaves unresolved declarations. Neither opening a candidate nor complete candidate delivery confirms a runtime relation.
 
-One call shares a SQLite read snapshot and source-read cache without freezing files. Local schemas: `src/mcp-graph/tool-input.ts`; registrations: `src/mcp-graph/index.ts`.
+`[SOURCE] b.js` introduces current source under the active repo. Numbered rows contain original source; sparse ranges cover only shown lines. Headers, signatures and pointers establish no body coverage; snippets cover only displayed text. Split lines remain incomplete until continued.
 
-## Locations and grouping
+## Call metrics
 
-- `[1]`, `[2]` label batch elements, each owning its continuations; single elements have no extra heading.
-- One-space indentation per metadata level belongs to the preceding heading. Numbered source has no outer indentation. Repo headings scope sections/files; equal paths in different repos stay distinct.
-- `a.js:4:10-18`: declaration at column 10, inclusive lines 4–18; `a.js:4-18` omits column. Single-line declarations omit end lines. Bare numbers under files are locations, not source.
-- Parent `bar:4:1-18` is an enclosing declaration, not another use. Signatures may retain defaults without a body. Omitted roles/names inherit from their group; mixed roles remain explicit.
-- Counts are indexed sites, including separate occurrences on one line. Coordinate packing (`12:3 18:7 read value`) can reduce rows without snippets, but drops no locations and preserves element/section/page, repo/file and format-specific parent boundaries. Shared rows do not prove equivalent arguments or behavior. Inline snippets follow one service space; their text stays unchanged.
-- `@start-end`: indexed UTF-16 call/declaration offsets, retained by some formats when current coordinates are unavailable. In `12:3@100-110 12:18@115-125` each coordinate owns its range. Multiline receivers use the name's location; invalid current ranges omit column.
-- `binding name file:line[:column]` is a variable/parameter, not another call or implementation proof. Repeated/already represented addresses are suppressed per card; cross-snapshot targets can add `repo NAME`.
-- Public transitions are `page`, `open`, `restart`; internal examples may use `next`. Their protocol is in [pages](pages.md).
+For project declarations, `fanIn` counts incoming call sites outside the declaration's repo+file, including tests; `testCall` is their test subset. `fanOut` counts outgoing call sites in the selected body. `fragilityCallers` counts distinct repo+file pairs contributing to `fanIn`, including test files. Repeated calls count separately. Library incoming metrics count calls within the selected consumer scope, including the selecting use when in scope.
 
-Service fields are separated by one space, without trailing service whitespace. Files, parent groups and sections are separated by one blank line. Compacting separators does not rewrite signatures, snippets, source or raw diff.
+## Complete the required result
 
-## Counts and coverage
+Keep three notions separate: selected indexed sites (`selection`), delivered text (`delivery`) and possible-target resolution (`candidates`). Completing any one does not complete the others or establish full dependencies/runtime behavior.
 
-`candidates N · union|intersection|scip · complete|partial` lists possible targets; `partial` means unresolved declarations remain. This completeness is independent of selection/delivery. Opening a candidate does not confirm the originating relation or runtime path.
+`selection "scope" 0+40/123 partial` means 40 of 123 items selected from offset 0, before visual grouping. Completed summaries disappear independently per scope/element. `delivery` gives total/start/shown/remaining UTF-16 characters; line/column and optional source pointers locate fragments. A complete address selection can still have undelivered source or commands. `repos covered` counts delivered prefixes; headings/counters add no sites, while test rows are sites.
 
-`selection 0+40/123 partial` means start=0, shown=40, total=123, remaining=83 before visual grouping. Named scopes use `selection "scope" 0+40/123 partial`. Completed summaries are omitted independently for each section and batch element. Initial map/shape keep aggregate partial coverage while scopes remain unfinished. Address completeness is independent of content delivery and target-candidate completeness; content tails can remain after address paging ends.
+- Copy returned `page`/`open`/`restart` calls unchanged, including method and every selector. Treat cursors as opaque. Track the latest continuation independently per unfinished scope; following one does not invalidate others.
+- `page` continues text or indexed items. Content tails precede address tails; retain the pending content continuation until required text and whole address commands arrive. Use delivery positions to join fragments; summaries are not source.
+- Exhaustive requests finish required content and address pages in every scope, including grouped hits and overview sections. Behavior questions may skip unrelated content once supported. Selection completeness covers the selected representation; grouped/raw distinctions stay in the method card.
+- `open` changes target/selection; follow it when needed. Supported manual `more: "all"` starts selection at the beginning, not at the current page, and does not reset delivered-source coverage. Manual subsets are method-specific.
+- Cursors survive backend/cache restart with the same index; content continuations also need unchanged rendered text. On changed publication/query/selection/text, use the supplied `restart`; never mix old/new pages. For an invalid cursor without restart, rerun the original query.
 
-`delivery` reports `total/start/shown/remaining` in UTF-16 characters of the logical card, independently of selected sites. Its `line`/`column` locate the fragment; an optional `source` pointer identifies a continued block. `delivery.shown` is the exact fragment length after the summary, excluding the following command. Address commands follow the body. Follow [pages](pages.md) for required tails.
+## Source and freshness
 
-`repos covered` counts each repo's delivered prefix across pages; long lists are summarized. Counters/metadata add no sites. Test rows are sites; headings alone are not. Similar gives candidates; git/issue give snapshot metadata. Errors/not-indexed and unavailable snippets do not prove completeness.
+Reuse delivered source for the MCP session: `context already delivered` means it is not repeated; file edits invalidate that file's coverage. Bodies and bindings can span content tails. Verified current declarations can supply signatures, ranges and bodies while links remain indexed. Watch/filegraph refreshes links; repeating queries or restarting pages does not reindex.
 
-## Delivery budgets and markers
+Bindings may include imports, reexports, aliases, external variables and registries, but discovery is bounded and can stop at ambiguity or unresolved modules. Complete delivery covers selected context, not undiscovered bindings or full value flow. Keep repo/publication boundaries and conflicting current-source/index evidence separate.
 
-All text, including addresses, code, summaries and continuations, shares 16000 UTF-16 characters per call, equally divided among elements minus header reserve, within the 64000-character transport ceiling. One-element continuations can deliver larger fragments than their original batch elements. Long code continues instead of being discarded; method-specific overview caps and metadata/form-heading limits still apply.
-
-- `truncated`: shortened metadata/form heading, not the complete recorded value. Source/snippets are not discarded with this marker.
-- `context omitted ... reasons unavailable` in review: current source could not be verified/read; content continuation cannot recover it.
-- `response-too-large`: delivery metadata/continuation cannot fit, or Git could not supply an oversized review diff. Delivery is incomplete. Normal long code continues rather than producing `context limited`, budget/size omissions or `addresses-only`.
-
-## Source delivery
-
-Tool-specific body selection stays in each card.
-
-`[SOURCE] b.js` introduces numbered current lines under the current repository scope. Each row is a number, one service space and the original source line, with no outer indentation. Original code indentation and trailing whitespace stay unchanged. Fully numbered ranges omit redundant range headings; content-tail pointers retain file/range and fragment positions. Callers/callees/review can supply full function/method/class bodies. Blocks require matching current declaration identity/spans; addresses can remain indexed when current source cannot be verified.
-
-Only delivered text establishes coverage. Source headers identify files; numbered rows carry delivered coverage and can contain sparse ranges. Split lines remain incomplete until continued.
-
-Shown source is remembered until the MCP session ends; `context already delivered` means reuse prior text. `more: "all"` does not reset coverage; file edits invalidate that file's coverage.
-
-Bodies, binding statements and snippets have no per-item or per-card code cap; large text uses content tails. Fragments can split blocks or long lines; delivery positions and source pointers locate them. Follow needed tails before reading those ranges from disk.
-
-Bindings can include used ES import/reexport statements, external variables, registries and aliases. Discovery stops after 6 hops / 16 selections per body, at ambiguous/namespace bindings or unresolved module paths. Complete delivery covers selected context, not undiscovered bindings; supplied statements prove neither runtime dispatch nor complete value flow.
+Markers: `truncated` shortens metadata, not source; `context omitted … reasons unavailable` means needed source could not be verified/read and cannot be recovered by content paging; `response-too-large` means incomplete delivery. Long verified code normally continues rather than being discarded. Batch elements share the output budget; a one-element continuation can deliver a larger fragment.

@@ -110,7 +110,6 @@ it("publishes compact continuations for all paged cards without an external view
     },
     { tool: "find", graph: points, query: { name: "foo", raw: true } },
     { tool: "dead", graph: points, query: { src: "." } },
-    { tool: "shape", graph: usage, query: { name: "foo" } },
     { tool: "map", graph: area, query: { prefix: "src/area" } },
   ];
 
@@ -122,7 +121,6 @@ it("publishes compact continuations for all paged cards without an external view
       CALLEES_LIST: 2,
       FIND_NAME: 2,
       DEAD_LIST: 2,
-      SHAPE_FORM_LINES: 2,
       MAP_DOORS: 2,
       MAP_NEIGHBORS: 2,
       MAP_INSIDE: 2,
@@ -187,12 +185,11 @@ it("publishes compact continuations for all paged cards without an external view
   }
 });
 
-it("rejects the external view field for all eight tools before index access", async () => {
+it("rejects the external view field for all seven tools before index access", async () => {
   const queries: Record<ToolName, Record<string, unknown>> = {
     callers: { file: "a.js" },
     callees: { file: "a.js", symbol: "foo" },
     find: { name: "foo" },
-    shape: { name: "foo" },
     cycles: {},
     dead: { src: "." },
     review: { files: ["a.js"] },

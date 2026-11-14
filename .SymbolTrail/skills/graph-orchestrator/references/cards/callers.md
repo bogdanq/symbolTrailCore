@@ -1,44 +1,22 @@
 # Callers card
 
-Follow indexed target identity for a declaration's consumers/incoming calls and their enclosing source. `shape` selects recorded names/forms. Count only call-role sites for direct-call totals in the requested scope; keep other roles and tests separate.
+Consumers/incoming calls follow indexed target identity. Without `symbol`, the result lists file declarations (`selection "declarations"`), not consumers or bodies. Symbol cards accept manual `more` file subsets or `all`; declaration lists accept `all` or a supplied page token.
 
-Without `symbol`, lists file declarations (`selection "declarations"`), not complete consumers; with it, lists consumers. Symbol cards accept manual `more` file subsets or `all`; declaration lists accept only `all` or a supplied page token. No fixed first-page site cap.
+For a call/reference selection, `line` identifies the occurrence before resolving its stored target. The card opens that target and retains the occurrence as `selected`. Same-name occurrences with different targets require disambiguation; explicit binding declarations stay binding selections.
 
-For call/reference selections, `line` selects the occurrence before resolving its stored target. An indexed target opens its declaration, retaining the occurrence as `selected`. Same-name occurrences sharing a target can resolve together; different targets require a choice. Explicit binding declarations remain binding selections.
-
-Library cards show `source package · name · signature` metadata, no library implementation body. Consumer scope defaults to the selected file. For ordinary library selections, manual `more: "all"` selects the target's consumers across the selected repo; a manual file selects that file. Counts and incoming metrics cover confirmed uses in scope, including the selecting use when in scope. Supplied `open`/`page` calls preserve candidate selections and scope.
-
-`possible callers` lists possible usages separately from confirmed sites and metrics.
-
-`callers=N files=M` counts production and test sites of all roles; files count by repo+path; `fanIn` and `testCall` count calls only. Querying a variable finds calls through its exact binding; its header supplies that address.
-
-Example logical response excerpt (complete selection; only Baz's source block is shown):
+`callers=N files=M` counts production/test sites of all roles; files are distinct repo+path pairs. Header metrics follow [basics](common.md#call-metrics). A variable selection follows its exact binding, shown in the header. `possible callers` stays separate from confirmed sites/counts.
 
 ```text
-foo a.js:10:10-12 function foo()
-fanIn=5 fanOut=1 testCall=0 fragilityCallers=2
-callers=5 files=2
 b.js 4 call
  bar:4:10-180 function bar()
   5:3 6:3 8:3 foo();
   7:10 return foo(a);
-
-c.js:2:10 call foo baz:1:17-3
-
-[SOURCE] c.js
-1 export function baz(a, b) {
-2   return foo(a, b);
-3 }
 ```
 
-`b.js 4 call` counts four calls; three share a snippet row under bar. Baz's source suppresses its inline snippet.
+This is four calls under one parent. `likely imported` can qualify a parent/group/site without proving runtime cause. Inherited roles can be read/import rather than call; count requested direct calls separately from other roles and tests. `test N call` counts shown calls. On partial pages, use cumulative `categories covered`; unseen tests may remain.
 
-`likely imported` can qualify a parent heading, group or single site; it does not establish runtime cause. Mixed-role file-groups retain read/import leaf roles even within a single-role parent; single-role file-groups can omit leaf roles. Leaf names appear only when different from the card symbol. `12:3 18:7 read value` contains two reads; production/test sections retain their boundaries. Bare locations under `read` are reads, not calls.
+Reexports are indexed file edges with saved export positions, not runtime calls. Export transitions open consumers for read/type/import uses too. Aliases open their original declaration; same-line declarations and renamed chains retain identity. `reexports unresolved` requires reindexing; complete then covers resolved places only.
 
-`test N call` counts shown calls. Missing tests on a partial page do not mean none exist: `categories covered` reports cumulative production/test-role coverage, including categories not yet displayed. `reexport` comes from indexed file edges and exact saved export positions; it is not a runtime call. Same-line declarations, renamed chains and exported arrows remain distinct. A recorded alias opens its original declaration. Legacy/unresolved export positions produce `reexports unresolved`; reindex and treat complete as covering resolved places only until then.
+Symbol cards can supply current enclosing bodies and used bindings; top-level sites may have no callable parent. A supplied body suppresses its inline snippet. Symbol-site snippets are reread when rendered; relationships stay indexed. Similar gives at most six hints without continuation, not complete consumers.
 
-Export transitions open consumers even for read/type/import-only uses. Site order is fixed before rendering, without prioritizing calls over other roles or tests; presentation can still group these categories.
-
-Symbol cards can append source for all selected consumers' parent declarations and discovered used bindings. Top-level sites can have no callable parent. Similar returns up to six hints without continuation, suppressing known declaration addresses. File declaration lists add ranges without bodies.
-
-Symbol-site page snippets are reread from disk when rendered. Matching current declarations can supply ranges/signatures, including defaults. Other tools' snippet freshness can differ.
+Library cards show package/name/signature, not library implementation. Consumer scope defaults to the selected file. Ordinary library `more: "all"` selects consumers across the selected repo; a manual file selects that file. Counts include the selecting use if in scope. Supplied transitions preserve candidate selections/scope.

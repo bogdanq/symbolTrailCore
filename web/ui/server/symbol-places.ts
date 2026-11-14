@@ -4,7 +4,7 @@ import type { SymbolPlace } from "../src/api/symbols/types.ts";
 import type { PageQuery } from "./page.ts";
 import { readSourceBatch } from "./source.ts";
 
-const PLACES_WHERE = `FROM fact WHERE origin_home = :repo AND role = 'call'
+const PLACES_WHERE = `FROM fact WHERE origin_home = :repo
   AND origin_file = :file AND origin_symbol = :symbol`;
 
 type PlaceRow = Omit<SymbolPlace, "args" | "source" | "sourceError"> & {
@@ -30,7 +30,7 @@ export function readPlaces(
     .prepare<typeof args & { limit: number; offset: number }, PlaceRow>(
       `
     WITH places AS (
-      SELECT id, repo, file, line, name, args_json,
+      SELECT id, repo, file, line, role, name, args_json,
         ROW_NUMBER() OVER (PARTITION BY repo, file, line ORDER BY id) - 1 AS position,
         ROW_NUMBER() OVER (PARTITION BY repo, file, line, name ORDER BY id) - 1 AS nth
       ${PLACES_WHERE}

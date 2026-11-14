@@ -6,6 +6,7 @@ import { prepareFileWriters } from "./file-statements.ts";
 
 export function prepareWriters(db: IndexDb, references?: FactReferences) {
   return {
+    db,
     ...prepareFactWriters(db, references),
     ...prepareFileWriters(db),
     insertCommit: db.prepare(

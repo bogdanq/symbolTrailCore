@@ -1,4 +1,5 @@
 import type { Page } from "../common/types";
+import type { ChainRow } from "../chain/types";
 import type { SourceSlice } from "../source/types";
 
 export type SymbolCommit = {
@@ -31,5 +32,6 @@ export type SymbolPlace = {
   file: string;
   line: number;
   name: string;
+  role: ChainRow["role"];
   args: string[];
 };

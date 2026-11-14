@@ -4,6 +4,7 @@ import type { Fact } from "../../code-index/fact-graph";
 import type { GitCommit } from "../../code-index/git";
 import type { DeclRange, RelatedFacts } from "../../sqlite/store";
 import type { DeclRow, GraphData, QuerySource } from "../types";
+import { withLibraryCatalogRead } from "../../sqlite/store";
 
 export type TypeReads = {
   members: DeclRow[];
@@ -29,20 +30,22 @@ const frames = new AsyncLocalStorage<ReadFrame>();
 export function withQueryRead<T>(run: () => T): T {
   if (frames.getStore()) return run();
 
-  return frames.run(
-    {
-      files: new WeakMap(),
-      bindings: new WeakMap(),
-      declFiles: new WeakMap(),
-      declarations: new WeakMap(),
-      named: new WeakMap(),
-      names: new WeakMap(),
-      relations: new WeakMap(),
-      ranges: new WeakMap(),
-      types: new WeakMap(),
-      commits: new WeakMap(),
-    },
-    run,
+  return withLibraryCatalogRead(() =>
+    frames.run(
+      {
+        files: new WeakMap(),
+        bindings: new WeakMap(),
+        declFiles: new WeakMap(),
+        declarations: new WeakMap(),
+        named: new WeakMap(),
+        names: new WeakMap(),
+        relations: new WeakMap(),
+        ranges: new WeakMap(),
+        types: new WeakMap(),
+        commits: new WeakMap(),
+      },
+      run,
+    ),
   );
 }
 

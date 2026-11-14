@@ -86,11 +86,6 @@ async function libraryCards(src: QuerySource) {
     ),
     runCardTool(
       src,
-      "shape",
-      { queries: [{ name: "invoke" }] },
-    ),
-    runCardTool(
-      src,
       "find",
       { queries: [{ name: "target", raw: true }] },
     ),
@@ -105,19 +100,17 @@ async function libraryCards(src: QuerySource) {
 function assertLibrarySources(
   results: Awaited<ReturnType<typeof libraryCards>>,
 ): void {
-  const [callees, shape, read, type] = results;
+  const [callees, read, type] = results;
 
-  for (const text of [callees, shape]) {
-    assert.match(text, /source first · work · export function work\(\): void/);
+  assert.match(callees, /source first · work · export function work\(\): void/);
 
-    assert.match(
-      text,
-      /source first · work · export function work\(value: number\): void/,
-    );
+  assert.match(
+    callees,
+    /source first · work · export function work\(value: number\): void/,
+  );
 
-    assert.match(text, /source second · work/);
-    assert.doesNotMatch(text, /undefined|node_modules/);
-  }
+  assert.match(callees, /source second · work/);
+  assert.doesNotMatch(callees, /undefined|node_modules/);
 
   assert.match(callees, /definitions=1/);
   assert.match(callees, /local function host\.ts:7/);

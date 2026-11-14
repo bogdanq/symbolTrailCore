@@ -35,8 +35,6 @@ export const FORMAT_V3_SCENARIOS = [
   "find-annotated",
   "find-sha",
   "find-occurrence",
-  "shape-selection-pages",
-  "shape-exact",
   "cycles-files",
   "map-section-pages",
   "map-all",
@@ -45,7 +43,6 @@ export const FORMAT_V3_SCENARIOS = [
   "batch-content-pages",
   "callers-batch",
   "find-batch",
-  "shape-batch",
   "cycles-batch",
 ] as const;
 

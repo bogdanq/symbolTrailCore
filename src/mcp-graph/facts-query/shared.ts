@@ -550,7 +550,7 @@ function signatureHasIdent(signature: string, name: string): boolean {
  * После `sitesFile`, до капа. Нет ключа — тот же список.
  * `binding` — `ref` и `access: "read"`. `type` / `import` — эта роль.
  */
-export function excludeSites(
+function excludeSites(
   exclude: SiteExclude[] | undefined,
   sites: FactSite[],
 ): FactSite[] {
@@ -571,7 +571,7 @@ export function excludeSites(
 }
 
 /** `format: "compact"` после сниппетов. `s` есть только если сниппет уже приклеен. */
-export function toCompactSites(sites: FactSite[]): CompactSite[] {
+function toCompactSites(sites: FactSite[]): CompactSite[] {
   return sites.map((site) => {
     const row: CompactSite = { f: site.file, r: site.role };
 

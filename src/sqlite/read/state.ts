@@ -1,7 +1,9 @@
 /** Лёгкое чтение head_sha / content_hash для skip без полного readRepo. */
-import type { OutEdge } from "../../code-index/file-graph/types";
 import type { IndexDb } from "../open";
 import type { StoredRepoState } from "../types";
+import { decodeConfiguration } from "../storage-codec";
+
+export { readOutgoingEdges } from "./file-graph";
 import { PARSE_CACHE_VERSION } from "../../code-index/run/parse/cache.ts";
 
 export function readStoredRepoState(
@@ -53,85 +55,10 @@ export function readStoredRepoState(
     headSha: repo.head_sha,
     parseMissing: rows.filter((row) => row.parsed == null).map((row) => row.id),
     files,
-    ...(watch ? { configuration: JSON.parse(watch.configuration) } : {}),
+    ...(watch
+      ? { configuration: decodeConfiguration(watch.configuration, repoName) }
+      : {}),
   };
-}
-
-type EdgeJoin = {
-  id: number;
-  from_file: string;
-  to_file: string;
-  kind: OutEdge["kind"];
-  line: number | null;
-  to_repo: string | null;
-  side_effect: 1 | null;
-  import_range: string | null;
-  spec_name: string | null;
-  spec_line: number | null;
-};
-
-/** Исходящие рёбра одного репо — сравнить `to` без полного readRepo. */
-export function readOutgoingEdges(
-  db: IndexDb,
-  repoName: string,
-): Record<string, OutEdge[]> {
-  const rows = db
-    .prepare(
-      `SELECT e.id, e.from_file, e.to_file, e.kind, e.line, e.to_repo, e.side_effect, e.import_range,
-              s.name AS spec_name, s.line AS spec_line
-       FROM file_edge e
-       LEFT JOIN edge_specifier s ON s.edge_id = e.id
-       WHERE e.repo = ?
-       ORDER BY e.id, s.ord`,
-    )
-    .all(repoName) as EdgeJoin[];
-
-  const grouped = new Map<
-    number,
-    { row: EdgeJoin; specs: { name: string; line: number | null }[] }
-  >();
-
-  for (const row of rows) {
-    const group = grouped.get(row.id) ?? { row, specs: [] };
-
-    if (row.spec_name != null)
-      group.specs.push({ name: row.spec_name, line: row.spec_line });
-
-    grouped.set(row.id, group);
-  }
-
-  const out: Record<string, OutEdge[]> = {};
-
-  for (const { row, specs } of grouped.values()) {
-    const edge: OutEdge = {
-      to: row.to_file,
-      kind: row.kind,
-      specifiers: specs.map((s) => s.name),
-    };
-
-    if (row.line != null) edge.line = row.line;
-
-    const nameLine: Record<string, number> = {};
-
-    for (const spec of specs) {
-      if (spec.line != null) nameLine[spec.name] = spec.line;
-    }
-
-    if (Object.keys(nameLine).length > 0) edge.nameLine = nameLine;
-
-    if (row.to_repo != null) edge.repo = row.to_repo;
-
-    if (row.side_effect === 1) edge.sideEffect = true;
-
-    if (row.import_range != null)
-      edge.importRange = JSON.parse(row.import_range) as NonNullable<
-        OutEdge["importRange"]
-      >;
-
-    (out[row.from_file] ??= []).push(edge);
-  }
-
-  return out;
 }
 
 /** Строки blame для dirty-проверки sha. Тот же срез, что раньше готовили в пайплайне. */

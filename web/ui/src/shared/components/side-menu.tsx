@@ -1,5 +1,6 @@
 import { Button } from "@base-ui/react/button";
 import { Toolbar } from "@base-ui/react/toolbar";
+import { Tooltip } from "@base-ui/react/tooltip";
 import { useCallback, useId, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
@@ -24,6 +25,7 @@ type SideMenuProps = {
 export function SideMenu({ className }: SideMenuProps) {
   const [collapsed, setCollapsed] = useState(false);
   const menuId = useId();
+  const documentationId = useId();
   const { pathname } = useLocation();
   const inWorlds = pathname === "/" || pathname.startsWith("/w/");
   const inFind = pathname === "/find" || pathname.startsWith("/find/");
@@ -124,17 +126,37 @@ export function SideMenu({ className }: SideMenuProps) {
         >
           <GitHubIcon />
         </Button>
-        <Button
-          type="button"
-          aria-label="Сайт"
-          title="Сайт"
-          className={cn(
-            surface.control,
-            "inline-flex size-8 items-center justify-center border-transparent p-0 text-gray-500",
-          )}
-        >
-          <WebsiteIcon />
-        </Button>
+        <Tooltip.Root>
+          <Tooltip.Trigger
+            delay={0}
+            render={
+              <a
+                href="https://bogdanq.github.io/symbolTrail/"
+                target="_blank"
+                rel="noopener noreferrer"
+              />
+            }
+            aria-label="Документация"
+            aria-describedby={documentationId}
+            className={cn(
+              surface.control,
+              "inline-flex size-8 items-center justify-center border-transparent p-0 text-gray-500",
+            )}
+          >
+            <WebsiteIcon />
+          </Tooltip.Trigger>
+          <Tooltip.Portal>
+            <Tooltip.Positioner side="right" sideOffset={6} className="z-50">
+              <Tooltip.Popup
+                id={documentationId}
+                role="tooltip"
+                className="rounded-md border border-gray-200 bg-white px-2 py-1 text-[13px] text-gray-900 shadow-sm"
+              >
+                Документация
+              </Tooltip.Popup>
+            </Tooltip.Positioner>
+          </Tooltip.Portal>
+        </Tooltip.Root>
       </div>
     </aside>
   );

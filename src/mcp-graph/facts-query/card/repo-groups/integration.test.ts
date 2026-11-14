@@ -38,7 +38,6 @@ for (const extension of ["js", "ts"] as const) {
               CALLEES_LIST: 1,
               DEAD_LIST: 1,
               FIND_NAME: 1,
-              SHAPE_FORM_LINES: 1,
               MAP_DOORS: 1,
               MAP_NEIGHBORS: 1,
               MAP_INSIDE: 1,

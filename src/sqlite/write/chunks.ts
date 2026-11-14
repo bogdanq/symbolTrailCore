@@ -6,30 +6,12 @@ import { withImmediate } from "../tx";
 import { publishIndex } from "../publication";
 import { flushVectorChanges } from "../vec";
 import type { Writers } from "./writers";
-
-/** Размерность модели и таблицы chunk_vec. */
-const EMBED_DIM = 768;
+import { embeddingBlob } from "../vector-codec";
 
 function chunkKey(chunk: Chunk): string {
   return chunk.symbol != null
     ? `${chunk.file}\0${chunk.symbol}`
     : `${chunk.file}\0`;
-}
-
-function embeddingBlob(vec: number[]): Buffer {
-  if (vec.length !== EMBED_DIM) {
-    throw new Error(
-      `chunk embedding length ${vec.length}, expected ${EMBED_DIM}`,
-    );
-  }
-
-  const f32 = Float32Array.from(vec);
-
-  return Buffer.from(
-    f32.buffer,
-    f32.byteOffset,
-    f32.byteLength,
-  );
 }
 
 export function writeChunksForFiles(
@@ -91,8 +73,9 @@ export function writeChunkVectors(
 
   const rows = db
     .prepare("SELECT id, file, symbol FROM chunk WHERE repo = ?")
+    .safeIntegers()
     .all(repoName) as {
-    id: number | bigint;
+    id: bigint;
     file: string;
     symbol: string | null;
   }[];

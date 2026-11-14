@@ -84,18 +84,15 @@ export function takePredicate(
 
 export function parseQuery(text: string): QueryToken[] {
   const tokens: QueryToken[] = [];
+  const parts = text.match(/(?:[^\s"]|"(?:\\.|[^"\\])*"|")+/g) ?? [];
 
-  for (const part of text.trim().split(/\s+/)) {
-    if (!part) {
-      continue;
-    }
-
+  for (const part of parts) {
     const started = takePredicate(part);
 
     if (started?.rest) {
       tokens.push({
         kind: started.kind,
-        value: started.rest,
+        value: parseValue(started.rest),
       });
 
       continue;
@@ -107,7 +104,7 @@ export function parseQuery(text: string): QueryToken[] {
 
     tokens.push({
       kind: "term",
-      value: part,
+      value: parseValue(part),
     });
   }
 
@@ -117,13 +114,36 @@ export function parseQuery(text: string): QueryToken[] {
 export function serializeQuery(tokens: readonly QueryToken[]): string {
   return tokens
     .map((token) => {
+      const quoted =
+        /[\s"\\]/.test(token.value) ||
+        (token.kind === "term" && takePredicate(token.value) !== null);
+
+      const value = quoted ? JSON.stringify(token.value) : token.value;
+
       if (token.kind === "term") {
-        return token.value;
+        return value;
       }
 
-      return `${token.kind}:${token.value}`;
+      return `${token.kind}:${value}`;
     })
     .join(" ");
+}
+
+function parseValue(value: string): string {
+  if (!value.startsWith('"') || !value.endsWith('"')) {
+    return value;
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(value);
+
+    return typeof parsed === "string" ? parsed : value;
+  }
+
+  catch {
+    // Невалидные строки в кавычках ищем буквально.
+    return value;
+  }
 }
 
 export function worldFromQuery(text: string): string {

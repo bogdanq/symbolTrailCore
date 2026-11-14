@@ -42,13 +42,34 @@ describe("main side menu", () => {
       assert.equal(toggle.getAttribute("aria-label"), "Развернуть меню");
       assert.equal(h.container.querySelector("#page-content"), page);
       assert.equal(h.window.document.activeElement, toggle);
-      const links = [...aside.querySelectorAll("a")];
+      const links = [...aside.querySelectorAll('[role="toolbar"] a')];
       assert.equal(links.length, 2);
+
+      const documentation = aside.querySelector('a[aria-label="Документация"]');
+      assert.ok(documentation);
+
+      assert.equal(
+        documentation.getAttribute("href"),
+        "https://bogdanq.github.io/symbolTrail/",
+      );
+
+      assert.equal(documentation.hasAttribute("title"), false);
+      assert.equal(documentation.getAttribute("target"), "_blank");
+      assert.equal(documentation.getAttribute("rel"), "noopener noreferrer");
+
+      await h.React.act(async () => {
+        documentation.dispatchEvent(new h.window.MouseEvent("mouseenter"));
+      });
+
+      const tooltip = h.window.document.querySelector('[role="tooltip"]');
+      assert.ok(tooltip, h.window.document.body.innerHTML);
+      assert.equal(tooltip.textContent, "Документация");
+      assert.equal(documentation.getAttribute("aria-describedby"), tooltip.id);
 
       for (const [index, label] of ["Индексы", "Поиск"].entries()) {
         const link = links[index];
         assert.ok(link);
-        assert.equal(link.title, label);
+        assert.equal(link.getAttribute("title"), label);
         assert.equal(link.textContent, label);
 
         assert.equal(

@@ -8,19 +8,40 @@ describe("mcp-graph leftover", () => {
     const dir = path.join(process.cwd(), "src/mcp-graph");
     assert.equal(fs.existsSync(path.join(dir, "cone.ts")), false);
     const files: string[] = [];
+
     const walk = (d: string) => {
       for (const f of fs.readdirSync(d, { withFileTypes: true })) {
         const p = path.join(d, f.name);
+
         if (f.isDirectory()) walk(p);
-        else if (f.name.endsWith(".ts") && !f.name.endsWith(".test.ts")) files.push(p);
+
+        else if (f.name.endsWith(".ts") && !f.name.endsWith(".test.ts"))
+          files.push(p);
       }
     };
+
     walk(dir);
+
     for (const p of files) {
       const src = fs.readFileSync(p, "utf-8");
-      assert.equal(src.includes("walkCone"), false, p);
-      assert.equal(src.includes("ConePath"), false, p);
-      assert.equal(src.includes("transitiveImportFiles"), false, p);
+
+      assert.equal(
+        src.includes("walkCone"),
+        false,
+        p,
+      );
+
+      assert.equal(
+        src.includes("ConePath"),
+        false,
+        p,
+      );
+
+      assert.equal(
+        src.includes("transitiveImportFiles"),
+        false,
+        p,
+      );
     }
   });
 
@@ -29,22 +50,28 @@ describe("mcp-graph leftover", () => {
       path.join(process.cwd(), "src/mcp-graph/index.ts"),
       "utf-8",
     );
+
     const dispatch = fs.readFileSync(
       path.join(process.cwd(), "src/mcp-graph/dispatch.ts"),
       "utf-8",
     );
+
     for (const tool of [
       "callers",
       "callees",
       "find",
-      "shape",
       "cycles",
       "dead",
       "review",
       "map",
     ]) {
-      assert.equal(src.includes(`"${tool}"`), true, tool);
+      assert.equal(
+        src.includes(`"${tool}"`),
+        true,
+        tool,
+      );
     }
+
     for (const old of [
       '"graph"',
       '"search"',
@@ -58,9 +85,19 @@ describe("mcp-graph leftover", () => {
       '"import_cycles"',
       '"search_calls"',
     ]) {
-      assert.equal(src.includes(`registerTool(\n  ${old}`), false, old);
-      assert.equal(src.includes(`registerTool(${old}`), false, old);
+      assert.equal(
+        src.includes(`registerTool(\n  ${old}`),
+        false,
+        old,
+      );
+
+      assert.equal(
+        src.includes(`registerTool(${old}`),
+        false,
+        old,
+      );
     }
+
     assert.equal(src.includes("JSON.stringify"), false);
     assert.equal(src.includes("StdioServerTransport"), true);
     assert.equal(dispatch.includes("runCardTool"), true);

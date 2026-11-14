@@ -51,9 +51,9 @@ import {
 import type { NotFound } from "./sql-util.ts";
 import { readPlaces } from "./symbol-places.ts";
 import { readWorldSummary, readWorldCounts } from "./world-summary.ts";
-import { readGraph, GraphRequestError } from "./graph.ts";
+import { readGraphJson, GraphRequestError } from "./graph.ts";
 import { readNode, readNodeAt, NodeRequestError } from "./node.ts";
-import type { GraphPage, NodeDetail } from "../src/api/graph/types.ts";
+import type { NodeDetail } from "../src/api/graph/types.ts";
 import type { WorldSummary, RepoCount } from "../src/api/worlds/types.ts";
 import { readCommits, readCommitIssues } from "./symbol-commits.ts";
 import { readSimilar } from "./symbol-similar.ts";
@@ -65,6 +65,7 @@ import type { SymbolCommit } from "../src/api/symbols/types.ts";
 const JSON_TYPE = "application/json; charset=utf-8";
 const GRAPH_GZIP_MIN = 64 * 1024;
 const compressGraph = promisify(gzip);
+const compressedGraphs = new WeakMap<Buffer, Promise<Buffer>>();
 
 type SliceKind =
   | "graph"
@@ -91,7 +92,7 @@ type SliceKind =
   | "decl";
 
 type SliceData =
-  | GraphPage
+  | Buffer
   | NodeDetail
   | WorldSummary
   | Page<RepoCount>
@@ -435,7 +436,7 @@ function readSlice(
   query: URLSearchParams,
   world: string,
 ): SliceData {
-  if (kind === "graph") return readGraph(db, query);
+  if (kind === "graph") return readGraphJson(db, query);
 
   if (kind === "node" && !query.has("id") && query.has("file")) {
     return readNodeAt(
@@ -685,14 +686,35 @@ async function sendGraph(
   res: ServerResponse,
   graph: unknown,
 ): Promise<void> {
-  let body: string | Buffer = JSON.stringify(graph);
+  let body: string | Buffer = Buffer.isBuffer(graph)
+    ? graph
+    : JSON.stringify(graph);
+
   res.setHeader("Vary", "Accept-Encoding");
 
   if (
     body.length >= GRAPH_GZIP_MIN &&
     acceptsGzip(req.headers["accept-encoding"])
   ) {
-    body = await compressGraph(body, { level: constants.Z_BEST_SPEED });
+    let compressed = Buffer.isBuffer(graph)
+      ? compressedGraphs.get(graph)
+      : undefined;
+
+    if (!compressed) {
+      compressed = compressGraph(body, { level: constants.Z_BEST_SPEED });
+
+      if (Buffer.isBuffer(graph)) {
+        compressed = compressed.catch((error: unknown) => {
+          compressedGraphs.delete(graph);
+
+          throw error;
+        });
+
+        compressedGraphs.set(graph, compressed);
+      }
+    }
+
+    body = await compressed;
     res.setHeader("Content-Encoding", "gzip");
   }
 

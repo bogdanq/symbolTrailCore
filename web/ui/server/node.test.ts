@@ -9,6 +9,7 @@ import {
 } from "../../../src/sqlite/store.ts";
 import { readNode, readNodeAt, NodeRequestError } from "./node.ts";
 import { SliceNotFound } from "./sql-util.ts";
+import { readRepoMap } from "./repo-map.ts";
 
 function seed(
   db: IndexDb,
@@ -45,6 +46,158 @@ function seed(
     { root: `/${repo}`, at: "test", configuration: {} },
   );
 }
+
+it("reads directory targets without decoding unrelated facts", () => {
+  const db = openIndex(":memory:");
+
+  try {
+    seed(
+      db,
+      "app",
+      {
+        "src/feature/main.ts": [
+          { role: "decl", name: "main", symbol: "main", line: 1 },
+        ],
+        "src/shared/helper.ts": [],
+        "unrelated.ts": Array.from({ length: 800 }, (_, line) => ({
+          role: "call",
+          name: "other",
+          symbol: `unused-${line}`,
+          line: line + 1,
+          origin: { file: "unrelated.ts", symbol: "other" },
+        })),
+      },
+    );
+
+    seed(
+      db,
+      "ui",
+      { "packages/helper.ts": [], "entry.ts": [] },
+    );
+
+    db.exec(`
+      INSERT INTO file_edge (repo, from_file, to_file, to_repo, kind) VALUES
+        ('app', 'src/feature/main.ts', 'src/shared/helper.ts', NULL, 'import'),
+        ('app', 'src/feature/main.ts', 'packages/helper.ts', 'ui', 'import'),
+        ('app', 'src/feature/main.ts', 'entry.ts', 'ui', 'import');
+    `);
+
+    const definition = db
+      .prepare<[], { sql: string }>(
+        "SELECT sql FROM sqlite_master WHERE type = 'view' AND name = 'fact'",
+      )
+      .get();
+
+    assert.ok(definition);
+    let decoded = 0;
+
+    db.function(
+      "decoded",
+      { varargs: true },
+      () => {
+        decoded += 1;
+
+        return 1;
+      },
+    );
+
+    db.exec(`DROP VIEW fact; ${definition.sql} WHERE decoded()`);
+
+    db.exec(`CREATE TEMP VIEW fact_data AS
+      SELECT * FROM main.fact_data WHERE decoded(id)`);
+
+    for (const [prefix, id, repo, target] of [
+      ["src/feature", "dir/src/shared", "app", "src/shared"],
+      ["src/feature", "dir/ui/packages", "ui", "packages"],
+      ["src/feature", "dir/ui/entry.ts", "ui", "entry.ts"],
+      ["src/feature", "dir/missing", "app", "missing"],
+      ["src/feature-sibling", "dir/ui/packages", "app", "ui/packages"],
+      ["", "dir/ui/packages", "ui", "packages"],
+    ]) {
+      decoded = 0;
+
+      const detail = readNode(
+        db,
+        "app",
+        id,
+        prefix,
+      );
+
+      assert.deepEqual(detail.directory, { repo, path: target });
+      assert.equal(detail.file, null);
+      assert.equal(detail.decl, null);
+      assert.ok(decoded < 20, `декодировано фактов: ${decoded}`);
+    }
+  }
+
+  finally {
+    db.close();
+  }
+});
+
+it("preserves directory collisions, export doors and edge order", () => {
+  const db = openIndex(":memory:");
+
+  try {
+    seed(
+      db,
+      "app",
+      {
+        "ui/packages/a.ts": [{ role: "decl", name: "a", symbol: "a", line: 1 }],
+        "outside.ts": [
+          {
+            role: "call",
+            name: "a",
+            symbol: "call",
+            line: 1,
+            origin: { file: "ui/packages/a.ts", symbol: "" },
+          },
+        ],
+      },
+    );
+
+    seed(
+      db,
+      "ui",
+      { "packages/remote.ts": [] },
+    );
+
+    db.exec(`INSERT INTO file_edge (repo, from_file, to_file, to_repo, kind)
+      VALUES ('app', 'ui/packages/a.ts', 'packages/remote.ts', 'ui', 'import')`);
+
+    for (const exported of [false, true]) {
+      if (exported) {
+        db.exec(`INSERT INTO export (repo, file, name, decl_file, line)
+          VALUES ('app', 'ui/packages/a.ts', 'a', 'ui/packages/a.ts', 1)`);
+      }
+
+      for (const prefix of ["", "ui", "ui/packages", "missing"]) {
+        const expected = readRepoMap(
+          db,
+          "app",
+          prefix,
+          false,
+        );
+
+        for (const [id, directory] of expected.directories ?? []) {
+          assert.deepEqual(
+            readNode(
+              db,
+              "app",
+              id.slice("app:".length),
+              prefix,
+            ).directory,
+            directory,
+          );
+        }
+      }
+    }
+  }
+
+  finally {
+    db.close();
+  }
+});
 
 it("reads symbol metrics without decoding unrelated facts", () => {
   const db = openIndex(":memory:");

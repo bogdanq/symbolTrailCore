@@ -76,7 +76,6 @@ it("gives every source card a 16000-character response budget, shared by batch s
       ["callers", { file: "a.js", symbol: "leaf" }],
       ["callees", { file: "a.js", symbol: "selected" }],
       ["find", { file: "a.js", line: 69 }],
-      ["shape", { name: "leaf", more: "all" }],
       ["dead", { src: "dead.js", more: "all" }],
     ] as const) {
       await checkBudget(

@@ -18,13 +18,13 @@ import {
   cycleView,
 } from "../src/pages/world/utils/view.ts";
 import { cycleComponentCount } from "../src/shared/utils/cycles.ts";
-import { readChain } from "./chain.ts";
 import { readFiles } from "./files.ts";
 import { readHeat } from "./heat.ts";
 import { readRepos } from "./repos.ts";
 import { SliceNotFound } from "./sql-util.ts";
 import { readRepoMap } from "./repo-map.ts";
-import { cachedGraph } from "./graph-cache.ts";
+import { cachedGraph, cachedGraphJson } from "./graph-cache.ts";
+import { readSymbolGraphRows } from "./symbol-graph.ts";
 
 const GRAPH_KINDS = new Set([
   "world-repos",
@@ -49,6 +49,22 @@ type GraphData = {
 };
 
 export function readGraph(db: IndexDb, query: URLSearchParams): GraphPage {
+  return cachedGraph(
+    db,
+    query,
+    graphReader(db, query),
+  );
+}
+
+export function readGraphJson(db: IndexDb, query: URLSearchParams): Buffer {
+  return cachedGraphJson(
+    db,
+    query,
+    graphReader(db, query),
+  );
+}
+
+function graphReader(db: IndexDb, query: URLSearchParams): () => GraphPage {
   const kind = query.get("kind") ?? "world-repos";
 
   if (!GRAPH_KINDS.has(kind))
@@ -60,27 +76,23 @@ export function readGraph(db: IndexDb, query: URLSearchParams): GraphPage {
   const prefix = query.get("prefix") ?? "";
   const hidden = query.get("test") === "0";
 
-  return cachedGraph(
-    db,
-    query,
-    () => {
-      const graph = buildGraph(
-        db,
-        kind,
-        repo,
-        file,
-        symbol,
-        prefix,
-        hidden,
-      );
+  return () => {
+    const graph = buildGraph(
+      db,
+      kind,
+      repo,
+      file,
+      symbol,
+      prefix,
+      hidden,
+    );
 
-      return {
-        ...graph,
-        totalNodes: graph.nodes.length,
-        totalEdges: graph.edges.length,
-      };
-    },
-  );
+    return {
+      ...graph,
+      totalNodes: graph.nodes.length,
+      totalEdges: graph.edges.length,
+    };
+  };
 }
 
 function buildGraph(
@@ -119,7 +131,7 @@ function buildGraph(
   }
 
   if (kind === "symbol") {
-    const rows = readChain(db, repo);
+    const rows = readSymbolGraphRows(db, repo);
 
     const view = symbolGraph(
       repo,

@@ -92,16 +92,6 @@ export const SCENARIOS: Scenario[] = [
     { file: "area/use.js", line: 3, column: 3, repo: "alpha", raw: true },
   ),
   scenario(
-    "shape-selection-pages",
-    "shape",
-    { name: "target", argsCount: 0 },
-  ),
-  scenario(
-    "shape-exact",
-    "shape",
-    { name: "target", form: "target(value)", repo: "alpha" },
-  ),
-  scenario(
     "dead-catalog-pages",
     "dead",
     { repo: "alpha" },
@@ -170,7 +160,6 @@ export const SCENARIOS: Scenario[] = [
     ["callers", { file: "missing.js", symbol: "missing", repo: "alpha" }],
     ["callees", { file: "area/api.js", symbol: "missing", repo: "alpha" }],
     ["find", { name: "missing" }],
-    ["shape", { name: "missing" }],
     ["dead", { file: "missing.js", repo: "alpha" }],
     ["cycles", { file: "area/api.js", repo: "alpha" }],
     ["map", { prefix: "missing" }],
@@ -182,20 +171,13 @@ export const SCENARIOS: Scenario[] = [
       query as Record<string, unknown>,
     ),
   ),
-  ...[
-    "callers",
-    "callees",
-    "find",
-    "shape",
-    "dead",
-    "cycles",
-    "map",
-    "review",
-  ].map((tool) => ({
-    name: `${tool}-validation`,
-    tool,
-    args: { queries: [] },
-  })),
+  ...["callers", "callees", "find", "dead", "cycles", "map", "review"].map(
+    (tool) => ({
+      name: `${tool}-validation`,
+      tool,
+      args: { queries: [] },
+    }),
+  ),
   {
     name: "batch-content-pages",
     tool: "callees",
@@ -210,7 +192,6 @@ export const SCENARIOS: Scenario[] = [
   ...[
     ["callers", selected],
     ["find", { name: "helper", raw: true }],
-    ["shape", { name: "target", argsCount: 1, repo: "alpha" }],
     ["dead", { ...selected, symbol: "unused" }],
     ["cycles", { file: "cycle-a.js", repo: "alpha" }],
     ["map", { prefix: "cycle", repo: "alpha" }],
@@ -224,7 +205,6 @@ export const SCENARIOS: Scenario[] = [
     ["callers", selected],
     ["callees", selected],
     ["find", { name: "target" }],
-    ["shape", { name: "target" }],
     ["dead", selected],
     ["cycles", {}],
     ["map", { prefix: "area" }],

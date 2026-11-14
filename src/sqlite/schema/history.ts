@@ -1,4 +1,9 @@
 /** История изменений, авторство и связи с задачами. */
+export const DECL_LINE_FILE_INDEX = {
+  name: "decl_line_file",
+  sql: "CREATE INDEX decl_line_file ON decl_line(repo, file)",
+} as const;
+
 export const HISTORY_SCHEMA_SQL = `
 CREATE TABLE "commit" (
   repo TEXT NOT NULL,
@@ -58,6 +63,7 @@ CREATE TABLE commit_issue (
 ) STRICT;
 
 CREATE INDEX blame_sha ON blame(repo, sha);
+${DECL_LINE_FILE_INDEX.sql};
 CREATE INDEX sha_point_file_symbol ON sha_point(repo, file, symbol);
 CREATE INDEX commit_issue_issue ON commit_issue(repo, issue_id);
 

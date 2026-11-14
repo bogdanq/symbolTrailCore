@@ -30,3 +30,64 @@ button {
 button:disabled {
   cursor: not-allowed;
 }
+
+.search-loading {
+  animation: search-loading-reveal 180ms ease-out 120ms both;
+}
+
+.search-loading::before {
+  position: absolute;
+  inset: auto 0 0;
+  height: 100%;
+  content: "";
+  background: var(--color-blue-100);
+}
+
+.search-loading::after {
+  position: absolute;
+  inset: auto auto 0 0;
+  width: 40%;
+  height: 100%;
+  border-radius: inherit;
+  content: "";
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--color-blue-400),
+    var(--color-blue-600),
+    var(--color-sky-400),
+    transparent
+  );
+  animation: search-loading-sweep 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes search-loading-reveal {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes search-loading-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(250%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-loading,
+  .search-loading::after {
+    animation: none;
+  }
+
+  .search-loading::after {
+    transform: translateX(75%);
+  }
+}

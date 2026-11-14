@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import fs from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { after, before, describe, it } from "node:test";
+import { after, before, describe, it, mock } from "node:test";
 
 import { openIndex } from "../../../src/sqlite/open.ts";
 import type { SearchPage, SuggestResult } from "../src/api/search/types.ts";
@@ -122,6 +124,21 @@ describe("search HTTP → SQLite → source → JSON", () => {
     );
   });
 
+  it("searches a submitted phrase as one literal substring", async () => {
+    const page = await search('world:alpha repo:web file:a.js "const привет"');
+    assert.equal(page.total, 1);
+
+    assert.deepEqual(
+      page.groups[0]?.hits.map((hit) => [hit.line, hit.text]),
+      [[4, "const привет = 1;"]],
+    );
+
+    assert.equal(
+      (await search('world:alpha repo:web file:a.js "foo привет"')).total,
+      0,
+    );
+  });
+
   it("matches partial paths, aliases and Unicode while keeping drafts out of search", async () => {
     const page = await search("индекс:ALPHA репо:web файл:a. foo");
     assert.equal(page.total, 3);
@@ -192,6 +209,47 @@ describe("search HTTP → SQLite → source → JSON", () => {
     assert.equal(second.groups[4]?.path, "file54.js");
   });
 
+  it("reuses source matches across pages and equivalent literal queries", async () => {
+    const file = path.join(root, "alpha-web-many.ts");
+    const spy = mock.method(fs, "readFile");
+    syncBuiltinESMExports();
+
+    try {
+      const query = "world:alpha repo:web file:many.ts needle cacheQueryMarker";
+      const first = await search(query);
+
+      const reads = () =>
+        spy.mock.calls.filter((call) => call.arguments[0] === file).length;
+
+      assert.equal(reads(), 1);
+      const second = await search(query, { page: "1" });
+
+      const equivalent = await search(
+        "world:alpha repo:web file:many.ts CACHEQUERYMARKER NEEDLE needle",
+        { page: "2" },
+      );
+
+      assert.deepEqual(
+        [first.total, second.total, equivalent.total],
+        [120, 120, 120],
+      );
+
+      assert.equal(second.groups[0]?.hits[0]?.line, 51);
+      assert.equal(equivalent.groups[0]?.hits[0]?.line, 101);
+
+      assert.equal(
+        reads(),
+        1,
+        "неизменённый исходник прочитан повторно",
+      );
+    }
+
+    finally {
+      spy.mock.restore();
+      syncBuiltinESMExports();
+    }
+  });
+
   it("keeps ordered pages across read batches, mixed line endings and a large source", async () => {
     const hits: [string, number, string][] = [];
 
@@ -258,6 +316,141 @@ describe("search HTTP → SQLite → source → JSON", () => {
         file,
         "batchNeedle 0 first\n\nBATCHNEEDLE 0 middle\nbatchNeedle 0 last\n",
       );
+    }
+  });
+
+  it("invalidates positive and negative matches after a same-size edit with restored mtime", async () => {
+    const file = path.join(root, "alpha-web-cached.ts");
+    const original = await fs.readFile(file, "utf8");
+    const timestamp = 1_700_000_000;
+
+    await fs.utimes(
+      file,
+      timestamp,
+      timestamp,
+    );
+
+    const before = await fs.stat(file, { bigint: true });
+    const oldQuery = "world:alpha repo:web file:cached.ts oldNeedle";
+    const newQuery = "world:alpha repo:web file:cached.ts newNeedle";
+
+    try {
+      assert.equal((await search(oldQuery)).total, 1);
+      assert.equal((await search(newQuery)).total, 0);
+      await writeFile(file, "newNeedle();\n");
+
+      await fs.utimes(
+        file,
+        timestamp,
+        timestamp,
+      );
+
+      const after = await fs.stat(file, { bigint: true });
+      assert.equal(after.size, before.size);
+      assert.equal(after.ino, before.ino);
+      assert.equal(after.mtimeNs, before.mtimeNs);
+      assert.notEqual(after.ctimeNs, before.ctimeNs);
+      assert.equal((await search(oldQuery)).total, 0);
+      const result = await search(newQuery);
+      assert.equal(result.total, 1);
+      assert.equal(result.groups[0]?.hits[0]?.text, "newNeedle();");
+    }
+
+    finally {
+      await writeFile(file, original);
+    }
+  });
+
+  it("invalidates matches after replacing a file and reports deletion instead of cached hits", async () => {
+    const file = path.join(root, "alpha-web-cached.ts");
+    const replacement = `${file}.replacement`;
+    const original = await fs.readFile(file, "utf8");
+    const query = "world:alpha repo:web file:cached.ts oldNeedle";
+
+    try {
+      assert.equal((await search(query)).total, 1);
+      const before = await fs.stat(file, { bigint: true });
+      await writeFile(replacement, "newNeedle();\n");
+      await fs.rename(replacement, file);
+      const after = await fs.stat(file, { bigint: true });
+      assert.notEqual(after.ino, before.ino);
+      assert.equal((await search(query)).total, 0);
+      await rm(file);
+
+      const response = await fetch(
+        `${origin}/api/search?${new URLSearchParams({ q: query })}`,
+      );
+
+      assert.equal(response.status, 500);
+      await writeFile(file, original);
+      assert.equal((await search(query)).total, 1);
+    }
+
+    finally {
+      await writeFile(file, original);
+      await rm(replacement, { force: true });
+    }
+  });
+
+  it("keeps complete pages when a small file has too many matches to cache", async () => {
+    const query = "world:alpha repo:web file:cache-overflow.ts capNeedle";
+    const first = await search(query);
+    const last = await search(query, { page: "599" });
+    const past = await search(query, { page: "600" });
+    assert.equal(first.total, 30_000);
+    assert.equal(last.total, 30_000);
+    assert.equal(last.groups[0]?.hits.length, 50);
+    assert.equal(last.groups[0]?.hits[49]?.line, 30_000);
+    assert.equal(past.total, 30_000);
+    assert.deepEqual(past.groups, []);
+  });
+
+  it("does not cache source content that changes while it is being read", async () => {
+    const file = path.join(root, "alpha-web-cached.ts");
+    const original = await fs.readFile(file, "utf8");
+    const readFile = fs.readFile;
+    let changed = false;
+
+    const spy = mock.method(
+      fs,
+      "readFile",
+      async (...args: Parameters<typeof fs.readFile>) => {
+        const text: unknown = await Reflect.apply(
+          readFile,
+          fs,
+          args,
+        );
+
+        if (args[0] === file && !changed) {
+          changed = true;
+          await writeFile(file, "newNeedle();\n");
+        }
+
+        if (typeof text === "string" || Buffer.isBuffer(text)) return text;
+
+        throw new Error("неожиданный результат чтения");
+      },
+    );
+
+    syncBuiltinESMExports();
+
+    try {
+      const query =
+        "world:alpha repo:web file:cached.ts oldNeedle readRaceMarker";
+
+      assert.equal((await search(query)).total, 1);
+      assert.equal((await search(query)).total, 0);
+
+      assert.equal(
+        spy.mock.calls.filter((call) => call.arguments[0] === file).length,
+        2,
+      );
+    }
+
+    finally {
+      spy.mock.restore();
+      syncBuiltinESMExports();
+      await writeFile(file, original);
     }
   });
 
@@ -531,6 +724,8 @@ async function seed(root: string): Promise<void> {
                 null,
               ],
               ["web", "empty.js", "", null],
+              ["web", "cached.ts", "oldNeedle();\n", null],
+              ["web", "cache-overflow.ts", "capNeedle\n".repeat(30_000), null],
               ["web", "Файл.ts", "const значение = 1;", null],
               ["ui", "b.js", "foo();", null],
               ["web", "a.test.js", "testOnly();", "test"],

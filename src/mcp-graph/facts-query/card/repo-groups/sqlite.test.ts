@@ -10,7 +10,7 @@ import {
 import { withFiles } from "../fixture.ts";
 import { usageGraph, mapGraph } from "./fixture.ts";
 
-it("repository grouping matches SQLite output for usage cards, shape and all map sections", () =>
+it("repository grouping matches SQLite output for usage cards and all map sections", () =>
   withFiles({}, async (root) => {
     const graphs = ["one", "two"].map((repo) => {
       const usage = usageGraph(repo);
@@ -54,15 +54,13 @@ it("repository grouping matches SQLite output for usage cards, shape and all map
       const maps = indexFromMaps(graphs, { root: "/fixture" });
       const sql = { ...indexFromMaps(sqlGraphs, { root: "/fixture" }), db };
 
-      for (const tool of ["callers", "dead", "shape", "map"] as const) {
+      for (const tool of ["callers", "dead", "map"] as const) {
         const query =
           tool === "map"
             ? { prefix: "src/area" }
-            : tool === "shape"
-              ? { name: "foo" }
-              : tool === "dead"
-                ? { src: "a.js", repo: "one" }
-                : { file: "a.js", symbol: "foo", repo: "one" };
+            : tool === "dead"
+              ? { src: "a.js", repo: "one" }
+              : { file: "a.js", symbol: "foo", repo: "one" };
 
         const args = { queries: [query] };
 

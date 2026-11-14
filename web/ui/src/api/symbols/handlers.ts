@@ -103,6 +103,12 @@ export function isSymbolPlace(value: unknown): value is SymbolPlace {
     return false;
   }
 
+  const role = readKey(value, "role");
+
+  if (role !== "decl" && role !== "call" && role !== "ref" && role !== "type") {
+    return false;
+  }
+
   if (!isStringList(readKey(value, "args"))) {
     return false;
   }

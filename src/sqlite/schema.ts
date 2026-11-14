@@ -10,7 +10,7 @@ import {
 } from "./schema/fact-indexes.ts";
 import { FACT_REFCOUNTS_SQL } from "./schema/fact-refcounts.ts";
 import { FACT_VIEW_SQL } from "./schema/fact-view.ts";
-import { HISTORY_SCHEMA_SQL } from "./schema/history.ts";
+import { HISTORY_SCHEMA_SQL, DECL_LINE_FILE_INDEX } from "./schema/history.ts";
 import { CHUNK_SCHEMA_SQL } from "./schema/chunks.ts";
 import { CACHE_SCHEMA_SQL } from "./schema/cache.ts";
 
@@ -63,7 +63,11 @@ function hasLegacyChunkSearch(db: IndexDb): boolean {
 }
 
 function missingMaintenanceIndexes(db: IndexDb) {
-  const indexes = [FACT_LIBRARY_INDEX, ...FACT_CONTEXT_INDEXES];
+  const indexes = [
+    FACT_LIBRARY_INDEX,
+    ...FACT_CONTEXT_INDEXES,
+    DECL_LINE_FILE_INDEX,
+  ];
 
   const names = db
     .prepare<[], { name: string }>(

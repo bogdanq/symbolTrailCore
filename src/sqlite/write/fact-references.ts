@@ -6,7 +6,7 @@ export type FactReferences = ReturnType<typeof deferFactReferences>;
 
 /** Вызывается внутри транзакции полной записи: откат восстанавливает триггер. */
 export function deferFactReferences(db: IndexDb) {
-  const counts = new Map<number, { count: number; fact: number }>();
+  const counts = new Map<bigint, { count: number; fact: number }>();
   let fact = 0;
 
   const update = db.prepare(
@@ -19,7 +19,7 @@ export function deferFactReferences(db: IndexDb) {
     beginFact(): void {
       fact += 1;
     },
-    record(id: number): void {
+    record(id: bigint): void {
       const entry = counts.get(id);
 
       if (!entry) {

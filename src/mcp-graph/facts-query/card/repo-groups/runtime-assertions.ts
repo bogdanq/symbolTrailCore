@@ -203,12 +203,6 @@ export function assertFixtureCounts(
     );
   }
 
-  if (tool === "shape") {
-    assert.match(text, /^target calls=9 files=6$/m);
-    assert.equal((text.match(/^ target\(\) 3$/gm) ?? []).length, 3);
-    assert.equal((text.match(/^  src\/host\.[jt]s 2$/gm) ?? []).length, 3);
-  }
-
   if (tool === "callees") {
     assert.match(text, /^calls=3$/m);
     assert.match(text, /^definitions=2 new=2 prior=0 \(page targets\)$/m);

@@ -224,7 +224,7 @@ it("handles empty, exact, last and exhausted pages and rejects obsolete cursors"
   assert.match(changed, /^invalid-input:.*Unsupported continuation format/);
 });
 
-it("continues find, dead, callees and a shape form with disjoint places", async () => {
+it("continues find, dead and callees with disjoint places", async () => {
   const files = Object.fromEntries(
     Array.from({ length: 5 }, (_, index) => [
       `b${index}.js`,
@@ -263,27 +263,6 @@ it("continues find, dead, callees and a shape form with disjoint places", async 
     assert.deepEqual(consumers(rest), ["b2.js", "b3.js", "b4.js"]);
     assert.doesNotMatch(rest, /^page /m);
   }
-
-  const shape = callersFixture();
-
-  setCardLimits(shape, { SHAPE_FORM_LINES: 2 });
-
-  const first = await runCardTool(
-    shape,
-    "shape",
-    { queries: [{ name: "foo" }] },
-  );
-
-  const next = continuation(first);
-
-  const rest = await runCardTool(
-    shape,
-    next.tool,
-    next.args,
-  );
-
-  assert.deepEqual(consumers(first), ["b0.js", "b1.js"]);
-  assert.deepEqual(consumers(rest), ["b2.js", "b3.js", "b4.js"]);
 
   const host = decl(
     "host.js",

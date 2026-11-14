@@ -1,6 +1,7 @@
 /** Адрес кандидата хранится один раз; места использования содержат только его ID. */
 import type { Fact } from "../../code-index/fact-graph";
 import type { IndexDb } from "../open";
+import { prepareCandidateTargetWriters } from "./candidate-target-statements";
 
 type IndexedCandidate = Extract<
   NonNullable<Fact["targetCandidates"]>["targets"][number],
@@ -19,34 +20,10 @@ export function pruneCandidateTargets(db: IndexDb): void {
 }
 
 export function createCandidateTargets(db: IndexDb) {
-  const insert = db
-    .prepare(
-      `
-    INSERT INTO candidate_target (
-      kind, target_repo, target_file, target_symbol, target_category, lib_id
-    ) VALUES (?, ?, ?, ?, ?, ?)
-    ON CONFLICT DO NOTHING RETURNING id
-  `,
-    )
-    .safeIntegers();
+  const { insert, selectIndexed, selectLibrary } =
+    prepareCandidateTargetWriters(db);
 
   const ids = new Map<string, bigint>();
-
-  const selectIndexed = db
-    .prepare(
-      `
-    SELECT id FROM candidate_target WHERE kind = 'indexed'
-      AND target_repo = ? AND target_file = ?
-      AND target_symbol = ? AND target_category = ?
-  `,
-    )
-    .safeIntegers();
-
-  const selectLibrary = db
-    .prepare(
-      "SELECT id FROM candidate_target WHERE kind = 'library' AND lib_id = ?",
-    )
-    .safeIntegers();
 
   const remember = (
     key: string,

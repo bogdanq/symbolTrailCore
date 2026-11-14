@@ -1,18 +1,33 @@
 import { createReadStream } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import type { IndexDb } from "../../../src/sqlite/open.ts";
 import type { SearchHit, SearchPage } from "../src/api/search/types.ts";
 import { activeTerms, valuesOf } from "../src/shared/search/model.ts";
 import type { EditorState } from "../src/shared/types/search.ts";
+import {
+  MAX_MATCH_CACHE_BYTES,
+  readSearchSource,
+  rememberSearchMatches,
+} from "./source-search-cache.ts";
+import type {
+  BufferedSearchSource,
+  SearchSource,
+  SourceMatch,
+} from "./source-search-cache.ts";
 
 const PREVIEW_LINES = 6;
 const SOURCE_READ_CONCURRENCY = 16;
-const MAX_BUFFERED_SOURCE_BYTES = 1024 * 1024;
+const CACHED_MATCH_OVERHEAD_BYTES = 32;
 
 type FileRow = { repo: string; path: string; absPath: string };
 
-type DeclRow = { repo: string; path: string; line: number; text: string };
+type DeclRow = {
+  total: number;
+  repo: string | null;
+  path: string | null;
+  line: number | null;
+  text: string | null;
+};
 
 type SearchCollector = {
   total: number;
@@ -117,6 +132,8 @@ export async function collectSourceHits(
 ): Promise<void> {
   const terms = activeTerms(state).map((term) => term.toLowerCase());
 
+  const query = JSON.stringify([...new Set(terms)].sort());
+
   let batch: FileRow[] = [];
 
   for (const file of fileSelection(db, state)) {
@@ -147,6 +164,7 @@ export async function collectSourceHits(
         batch,
         world,
         terms,
+        query,
         collector,
         signal,
       );
@@ -160,6 +178,7 @@ export async function collectSourceHits(
       batch,
       world,
       terms,
+      query,
       collector,
       signal,
     );
@@ -170,21 +189,19 @@ async function collectSourceBatch(
   files: readonly FileRow[],
   world: string,
   terms: readonly string[],
+  query: string,
   collector: SearchCollector,
   signal: AbortSignal,
 ): Promise<void> {
   // Читаем параллельно, но собираем страницу в исходном порядке файлов.
   const sources = await Promise.allSettled(
-    files.map(async (file) => {
-      const info = await stat(file.absPath);
-      signal.throwIfAborted();
-
-      if (info.size > MAX_BUFFERED_SOURCE_BYTES) {
-        return undefined;
-      }
-
-      return readFile(file.absPath, { encoding: "utf8", signal });
-    }),
+    files.map((file) =>
+      readSearchSource(
+        file.absPath,
+        query,
+        signal,
+      ),
+    ),
   );
 
   for (const [index, source] of sources.entries()) {
@@ -194,14 +211,52 @@ async function collectSourceBatch(
       throw source.reason;
     }
 
+    if (source.value.kind === "cached") {
+      collectCachedSource(
+        files[index],
+        world,
+        source.value,
+        collector,
+      );
+
+      continue;
+    }
+
     await collectSourceFile(
       files[index],
       world,
       terms,
       collector,
       signal,
-      source.value,
+      source.value.kind === "buffered" ? source.value : undefined,
     );
+  }
+}
+
+function collectCachedSource(
+  file: FileRow,
+  world: string,
+  source: Extract<SearchSource, { kind: "cached" }>,
+  collector: SearchCollector,
+): void {
+  const start = Math.max(0, collector.start - collector.total);
+  const end = Math.min(source.count, collector.end - collector.total);
+  collector.total += source.count;
+
+  if (start >= end) return;
+
+  const matches = JSON.parse(source.hits.toString("utf8")) as SourceMatch[];
+
+  for (let index = start; index < end; index += 1) {
+    const [line, text] = matches[index];
+
+    appendHit(collector, {
+      world,
+      repo: file.repo,
+      path: file.path,
+      line,
+      text,
+    });
   }
 }
 
@@ -211,9 +266,12 @@ async function collectSourceFile(
   terms: readonly string[],
   collector: SearchCollector,
   signal: AbortSignal,
-  source?: string,
+  source?: BufferedSearchSource,
 ): Promise<void> {
   let line = 0;
+  let cachedBytes = 0;
+  let cacheable = source !== undefined && source.key !== null;
+  const matches: SourceMatch[] = [];
 
   function collectLine(text: string): void {
     line += 1;
@@ -223,6 +281,20 @@ async function collectSourceFile(
 
       if (!terms.some((term) => lower.includes(term))) {
         return;
+      }
+
+      if (cacheable) {
+        cachedBytes +=
+          Buffer.byteLength(text, "utf8") + CACHED_MATCH_OVERHEAD_BYTES;
+
+        if (cachedBytes > MAX_MATCH_CACHE_BYTES) {
+          cacheable = false;
+          matches.length = 0;
+        }
+
+        else {
+          matches.push([line, text]);
+        }
       }
 
       const position = collector.total++;
@@ -242,12 +314,15 @@ async function collectSourceFile(
   }
 
   if (source !== undefined) {
-    const texts = source.split(/\r\n|\r|\n/);
+    const texts = source.text.split(/\r\n|\r|\n/);
     const count = texts.length - (texts[texts.length - 1] === "" ? 1 : 0);
 
     for (let index = 0; index < count; index += 1) {
+      signal.throwIfAborted();
       collectLine(texts[index]);
     }
+
+    if (cacheable) rememberSearchMatches(source, matches);
 
     return;
   }
@@ -289,33 +364,63 @@ export function collectUnusedHits(
   collector: SearchCollector,
 ): void {
   const repo = state.tokens.find((token) => token.kind === "repo")?.value ?? "";
+  const offset = Math.max(0, collector.start - collector.total);
+
+  const limit = Math.max(
+    0,
+    collector.end - Math.max(collector.start, collector.total),
+  );
 
   const rows = db
-    .prepare<[string], DeclRow>(
+    .prepare<{ repo: string; offset: number; limit: number }, DeclRow>(
       `
-    SELECT f.repo, f.file AS path, f.line,
+    WITH called AS MATERIALIZED (
+      SELECT c.origin_symbol_id FROM file caller
+      CROSS JOIN fact_file cf CROSS JOIN fact_data c
+      JOIN fact_string symbol ON symbol.id = c.origin_symbol_id
+      WHERE caller.repo = :repo AND caller.tag IS NULL
+        AND cf.repo = caller.repo AND cf.file = caller.id
+        AND c.repo = cf.repo AND c.file_id = cf.id AND c.role = 'call'
+        AND symbol.value <> ''
+      GROUP BY c.origin_symbol_id
+    ), unused AS MATERIALIZED (
+      SELECT f.id, ff.file, f.line FROM fact_file ff CROSS JOIN fact_data f
+      WHERE ff.repo = :repo AND f.repo = ff.repo AND f.file_id = ff.id
+        AND f.role = 'decl'
+        AND f.symbol_id NOT IN (SELECT origin_symbol_id FROM called)
+    ), page AS MATERIALIZED (
+      SELECT id FROM unused ORDER BY file, line, id LIMIT :limit OFFSET :offset
+    )
+    SELECT totals.total, f.repo, ff.file AS path, f.line,
       CASE WHEN d.signature IS NOT NULL AND d.signature <> ''
         THEN f.name || ' ' || d.signature ELSE f.name END AS text
-    FROM fact f
+    FROM (SELECT COUNT(*) AS total FROM unused) totals
+    LEFT JOIN page ON 1
+    LEFT JOIN fact_data f ON f.id = page.id
+    LEFT JOIN fact_file ff ON ff.repo = f.repo AND ff.id = f.file_id
     LEFT JOIN decl d ON d.fact_id = f.id
-    WHERE f.repo = ? AND f.role = 'decl'
-      AND NOT EXISTS (
-        SELECT 1 FROM fact c
-        JOIN file caller ON caller.repo = c.repo AND caller.id = c.file
-        WHERE c.repo = f.repo AND c.role = 'call'
-          AND c.origin_symbol = f.symbol AND c.origin_symbol <> ''
-          AND caller.tag IS NULL
-      )
-    ORDER BY f.repo, f.file, f.line, f.id
+    ORDER BY ff.file, f.line, f.id
   `,
     )
-    .iterate(repo);
+    .all({ repo, offset, limit });
+
+  collector.total += rows[0]?.total ?? 0;
 
   for (const row of rows) {
-    const position = collector.total++;
+    if (
+      row.repo === null ||
+      row.path === null ||
+      row.line === null ||
+      row.text === null
+    )
+      continue;
 
-    if (position >= collector.start && position < collector.end) {
-      appendHit(collector, { world, ...row });
-    }
+    appendHit(collector, {
+      world,
+      repo: row.repo,
+      path: row.path,
+      line: row.line,
+      text: row.text,
+    });
   }
 }

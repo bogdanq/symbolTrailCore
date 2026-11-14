@@ -4,6 +4,7 @@ import {
   requiredString,
   requiredNumber,
   requiredBoolean,
+  optionalString,
   isItemList,
 } from "../common/handlers";
 import { isFileHead } from "../files/handlers";
@@ -21,6 +22,7 @@ function isNode(value: unknown): value is CanvasNode {
     isObject(value) &&
     requiredString(value, "id") &&
     requiredString(value, "label") &&
+    ["file", "repo", "folder"].every((key) => optionalString(value, key)) &&
     ["repo", "file", "symbol"].includes(String(readKey(value, "type")))
   );
 }

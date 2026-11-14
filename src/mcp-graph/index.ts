@@ -1,4 +1,4 @@
-/** Восемь карточек SymbolTrail. Консоль — cli/. */
+/** Семь карточек SymbolTrail. Консоль — cli/. */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { toolInputSchemas } from "./tool-input";
@@ -67,16 +67,6 @@ server.registerTool(
 );
 
 server.registerTool(
-  "shape",
-  {
-    description:
-      "Name/form inventory of recorded calls, not consumers of one resolved declaration. Includes site snippets, no enclosing bodies. Use callers for declaration-specific usages. argsCount counts recorded args entries, not runtime arity. Text card; follow supplied continuations.",
-    inputSchema: toolInputSchemas.shape,
-  },
-  async (args) => cardResult("shape", args as Record<string, unknown>),
-);
-
-server.registerTool(
   "cycles",
   {
     description:
@@ -121,7 +111,7 @@ async function main() {
   await server.connect(transport);
 
   console.error(
-    "SymbolTrail MCP: callers / callees / find / shape / cycles / dead / review / map",
+    "SymbolTrail MCP: callers / callees / find / cycles / dead / review / map",
   );
 }
 

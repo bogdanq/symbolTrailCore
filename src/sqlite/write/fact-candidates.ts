@@ -15,13 +15,11 @@ export function writeFactCandidates(
 
   if (targets.length === 0 && !previous?.length) return;
 
-  const ids = targets.map((target) =>
-    candidateId(
-      writers,
-      repo,
-      target,
-      resolveLib,
-    ),
+  const ids = factCandidateIds(
+    writers,
+    repo,
+    fact,
+    resolveLib,
   );
 
   if (
@@ -40,6 +38,22 @@ export function writeFactCandidates(
       id,
     );
   }
+}
+
+export function factCandidateIds(
+  writers: Writers,
+  repo: string,
+  fact: Fact,
+  resolveLib: (fact: Pick<Fact, "lib">) => bigint | null,
+): bigint[] {
+  return (fact.targetCandidates?.targets ?? []).map((target) =>
+    candidateId(
+      writers,
+      repo,
+      target,
+      resolveLib,
+    ),
+  );
 }
 
 function candidateId(

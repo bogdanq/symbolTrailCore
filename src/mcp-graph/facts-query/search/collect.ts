@@ -32,10 +32,17 @@ export function collectFactHits(
   graph: GraphData,
   seen: Set<string>,
   match: (file: string, fact: { name: string }) => boolean,
-  opts?: { name?: string },
+  opts?: { name?: string; fileId?: string },
 ): SearchHit[] {
   const hits: SearchHit[] = [];
-  const rows = opts?.name ? factsByName(graph, opts.name) : allFacts(graph);
+
+  const rows = opts?.name
+    ? factsByName(
+        graph,
+        opts.name,
+        opts.fileId,
+      )
+    : allFacts(graph);
 
   for (const { file, fact } of rows) {
     if (!match(file, fact)) continue;

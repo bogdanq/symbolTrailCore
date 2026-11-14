@@ -1,5 +1,5 @@
 /** SQL-условия использования объявлений, включая точные позиции экспортов. */
-import { FACT_SELECT } from "./fact-row";
+import { FACT_COLUMNS, FACT_JOINS } from "./fact-row";
 
 /**
  * Имена, до которых доходит prod/test import, включая цепочку reexport
@@ -11,8 +11,8 @@ import { FACT_SELECT } from "./fact-row";
  */
 function importedNameCte(placeholders: string): string {
   return `
-WITH RECURSIVE selected(repo, file) AS (
-  SELECT repo, file FROM fact_file
+WITH RECURSIVE selected(repo, file, file_id) AS (
+  SELECT repo, file, id FROM fact_file
   WHERE repo = ? AND file IN (${placeholders})
 ), relevant(repo, file) AS (
   SELECT repo, file FROM selected
@@ -89,10 +89,12 @@ WITH RECURSIVE selected(repo, file) AS (
 
 export function unusedDeclarationsQuery(placeholders: string): string {
   return `${importedNameCte(placeholders)}
-       ${FACT_SELECT}
-       JOIN selected t ON t.repo = f.repo AND t.file = f.file
+       SELECT ${FACT_COLUMNS}
+       FROM selected t CROSS JOIN fact_data hit INDEXED BY fact_file_line
+       JOIN fact f ON f.id = hit.id ${FACT_JOINS}
        JOIN file fl ON fl.repo = f.repo AND fl.id = f.file
-       WHERE f.role = 'decl'
+       WHERE hit.repo = t.repo AND hit.file_id = t.file_id
+         AND hit.role = 'decl' AND f.role = 'decl'
          AND NOT (f.decl_kind = 'method' AND f.name = 'constructor')
          AND NOT (f.decl_kind IN ('function', 'class', 'type', 'object') AND f.name = 'anonymous')
          AND NOT (

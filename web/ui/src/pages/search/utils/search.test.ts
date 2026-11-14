@@ -53,7 +53,7 @@ describe("search editor and query state", () => {
   it("keeps pending filters local and restores only the submitted query from a URL", () => {
     const state = applyDraft(
       { tokens: [], pending: null, draft: "" },
-      "индекс:alpha репо:web файл:src/a",
+      "индекс:alpha  репо:web  файл:src/a",
     );
 
     const restored = editorFromParams(editorParams(state));
@@ -81,6 +81,107 @@ describe("search editor and query state", () => {
     assert.deepEqual(activeTerms(committed), ["foo", "bar"]);
     assert.equal(editorParams(committed).get("q"), "world:alpha foo bar");
     assert.equal(editorParams(committed).has("draft"), false);
+  });
+
+  it("pastes phrases and filter values using two spaces as tag separators", () => {
+    const state = applyDraft(
+      { tokens: [], pending: null, draft: "" },
+      "hello world  репо:my repo  файл:src/my file.ts  next phrase",
+    );
+
+    assert.deepEqual(state, {
+      tokens: [
+        { kind: "term", value: "hello world" },
+        { kind: "repo", value: "my repo" },
+        { kind: "file", value: "src/my file.ts" },
+      ],
+      pending: null,
+      draft: "next phrase",
+    });
+
+    const submitted = submitEditor(state);
+    const restored = editorFromParams(editorParams(submitted));
+    assert.deepEqual(restored, submitted);
+    assert.deepEqual(activeTerms(restored), ["hello world", "next phrase"]);
+  });
+
+  it("keeps spaces in a pending filter and commits it before the next phrase", () => {
+    const pending = applyDraft(
+      { tokens: [], pending: null, draft: "" },
+      "репо:",
+    );
+
+    const typed = applyDraft(pending, "my repo ");
+
+    assert.deepEqual(typed, {
+      tokens: [],
+      pending: "repo",
+      draft: "my repo ",
+    });
+
+    const separated = applyDraft(typed, "my repo  hello world  ");
+
+    assert.deepEqual(separated, {
+      tokens: [
+        { kind: "repo", value: "my repo" },
+        { kind: "term", value: "hello world" },
+      ],
+      pending: null,
+      draft: "",
+    });
+
+    assert.deepEqual(applyDraft(separated, "    "), separated);
+  });
+
+  it("preserves quotes, backslashes and predicate text inside submitted phrases", () => {
+    for (const phrase of [
+      'say "hello world"',
+      "C:\\my folder\\file.ts",
+      "hello repo:web world",
+    ]) {
+      const submitted = submitEditor(
+        applyDraft({ tokens: [], pending: null, draft: "" }, phrase),
+      );
+
+      const restored = editorFromParams(editorParams(submitted));
+      assert.deepEqual(restored.tokens, [{ kind: "term", value: phrase }]);
+
+      const href = hrefForHit(submitted.tokens, {
+        world: "alpha",
+        repo: "web",
+        path: "my folder/a.ts",
+        line: 1,
+      });
+
+      const opened = editorFromParams(
+        new URL(href, "http://local").searchParams,
+      );
+
+      assert.deepEqual(activeTerms(opened), [phrase]);
+
+      assert.ok(
+        opened.tokens.some(
+          (token) => token.kind === "file" && token.value === "my folder/a.ts",
+        ),
+      );
+    }
+  });
+
+  it("keeps legacy query words and malformed quoted text usable", () => {
+    const legacy = editorFromParams(
+      new URLSearchParams({ q: "world:alpha foo bar" }),
+    );
+
+    assert.deepEqual(legacy.tokens, [
+      { kind: "world", value: "alpha" },
+      { kind: "term", value: "foo" },
+      { kind: "term", value: "bar" },
+    ]);
+
+    for (const text of ['"unfinished', '"invalid\\q"']) {
+      const restored = editorFromParams(new URLSearchParams({ q: text }));
+      assert.deepEqual(activeTerms(restored), [text]);
+    }
   });
 
   it("handles words and predicate names locally; remote hints contain only filter context", () => {

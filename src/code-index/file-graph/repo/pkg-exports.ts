@@ -8,6 +8,10 @@ type PackageJson = { name?: unknown; exports?: unknown; type?: unknown };
 
 const EXPORT_CONDITIONS = ["import", "default", "require", "node", "browser"];
 
+function isPackageJson(value: unknown): value is PackageJson {
+  return value !== null && typeof value === "object";
+}
+
 export function readPackageJson(
   rootPath: string,
   sources?: FileSystem,
@@ -35,9 +39,9 @@ export function readPackageJson(
           ).toString("utf8")
         : fs.readFileSync(file, "utf-8"));
 
-    const json = JSON.parse(raw) as PackageJson | null;
+    const json: unknown = JSON.parse(raw);
 
-    if (!json || typeof json !== "object") return undefined;
+    if (!isPackageJson(json)) return undefined;
 
     return json;
   }

@@ -1,6 +1,6 @@
 {
   "format": "grouped-file-ranges-v2",
-  "mapsDigest": "8fd6c2e77124803d372488ab98ae3be484cc61698b6149d4e4a5111060345926",
+  "mapsDigest": "e51cef23a4c8cfb66a930bf62dbd8a5899018cbbb4215c32182b0000db9e2cd0",
   "provenance": {
     "date": "2026-11-10",
     "change": "Согласованная группировка исходников и объявлений по файлам, диапазоны map и именованных родительских групп find; исходные frozen-эталоны сохранены."

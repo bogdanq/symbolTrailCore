@@ -248,20 +248,6 @@ it(
 
     maps.factsMap["same-barrel.js"] = { facts: [] };
 
-    maps.fileMap["shape.js"] = file("shape.js");
-
-    maps.factsMap["shape.js"] = {
-      facts: Array.from({ length: 40 }, (_, index) => ({
-        role: "call",
-        name: "shaped",
-        symbol: `shape.js///shaped/call${index}`,
-        line: index + 1,
-        args: [index < 20 ? "a" : "b"],
-        object: "api",
-        isNew: false,
-      })),
-    };
-
     maps.fileMap["oversized.js"] = file("oversized.js");
 
     maps.factsMap["oversized.js"] = {
@@ -822,70 +808,6 @@ it(
       assert.equal(malformedMapCli.status, 1);
       assert.match(malformedMapCli.stdout, /^invalid-input:/);
 
-      const shapeQuery = {
-        name: "shaped",
-        argsCount: 1,
-        object: "api",
-        isNew: false,
-        file: "shape.js",
-        repo: "fixture",
-      };
-
-      const shapeFirst = await card("shape", { queries: [shapeQuery] });
-      assert.match(shapeFirst, /selection\b 0\+32\/40 partial/m);
-
-      const shapePage = shapeFirst
-        .split("\n")
-        .find((line) => line.startsWith("page "));
-
-      assert.ok(shapePage, shapeFirst);
-      assert.equal((shapeFirst.match(/^\s*page /gm) ?? []).length, 1);
-      const shapeNext = parseMcpCall(shapePage.slice(5));
-      assert.ok(!("error" in shapeNext));
-      const shapeRest = await card(shapeNext.tool, shapeNext.args);
-
-      assert.doesNotMatch(shapeRest, /^selection\b/m);
-
-      assert.doesNotMatch(shapeRest, /^\s*page /m);
-
-      const shapeLines = [
-        ...(shapeFirst + "\n" + shapeRest).matchAll(/^\s+(\d+(?: \d+)*)$/gm),
-      ].flatMap((match) => match[1]!.split(" ").map(Number));
-
-      assert.deepEqual(
-        shapeLines.sort((left, right) => left - right),
-        Array.from({ length: 40 }, (_, index) => index + 1),
-      );
-
-      const shapeCli = cli(shapePage.slice(5));
-
-      assert.equal(
-        shapeCli.status,
-        0,
-        shapeCli.stderr,
-      );
-
-      assert.equal(shapeCli.stdout.trimEnd(), shapeRest);
-      assert.equal(await card(shapeNext.tool, shapeNext.args), shapeRest);
-
-      const invalidShapeArgs = {
-        queries: [{ name: "shaped", more: "page:invalid" }],
-      };
-
-      const invalidShape = await client.callTool({
-        name: "shape",
-        arguments: invalidShapeArgs,
-      });
-
-      assert.equal(invalidShape.isError, true);
-
-      const invalidShapeCli = cli(
-        JSON.stringify({ name: "shape", arguments: invalidShapeArgs }),
-      );
-
-      assert.equal(invalidShapeCli.status, 1);
-      assert.match(invalidShapeCli.stdout, /^invalid-input:/);
-
       const deadTails: string[] = [];
 
       for (const [query, total] of [
@@ -1001,7 +923,6 @@ it(
           ],
         ],
         ["find", [{ name: "foo" }, { name: "missing" }]],
-        ["shape", [{ name: "foo", argsCount: 0 }, { name: "missing" }]],
         ["map", [{ prefix: "a" }, { prefix: "missing" }]],
         ["dead", [{ src: "a.js" }, { src: "c.js" }]],
         ["cycles", [{}, { scope: "repo" }]],
@@ -1410,12 +1331,6 @@ it(
         maps,
         { root, at: "second" },
       );
-
-      const staleShape = await card(shapeNext.tool, shapeNext.args);
-      assert.match(staleShape, /^view-changed:.*\nrestart shape/);
-      const staleShapeCli = cli(shapePage.slice(5));
-      assert.equal(staleShapeCli.status, 0);
-      assert.equal(staleShapeCli.stdout.trimEnd(), staleShape);
 
       const staleMap = await card(mapNext.tool, mapNext.args);
       assert.match(staleMap, /^view-changed:.*\nrestart map/);

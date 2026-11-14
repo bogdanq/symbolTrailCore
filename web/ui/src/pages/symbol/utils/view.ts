@@ -4,6 +4,7 @@ import type { CanvasEdge, CanvasNode } from "@/shared/components/graph-canvas";
 import { nodeId } from "@/shared/utils/node-id";
 import { buildChain } from "./chain";
 import type { ChainNode } from "./chain";
+import { indexOrigins, symbolLocation } from "./origins";
 
 export type SymbolGraph = {
   nodes: CanvasNode[];
@@ -68,13 +69,9 @@ export function symbolGraph(
 
   const names = declNames(rows);
   const nodes: CanvasNode[] = [];
+  const origins = indexOrigins(rows);
 
   for (const item of built.nodes) {
-    const path =
-      item.originRepo && item.file !== ""
-        ? `${item.originRepo}/${item.file}`
-        : item.file;
-
     const node: CanvasNode = {
       id: nodeId(repo, item.symbol),
       label: chainLabel(item, names.get(item.symbol)),
@@ -82,9 +79,13 @@ export function symbolGraph(
       depth: item.depth,
     };
 
-    if (path !== "") {
-      node.file = path;
-    }
+    const location = symbolLocation(
+      item,
+      names.has(item.symbol),
+      origins,
+    );
+
+    Object.assign(node, location);
 
     nodes.push(node);
   }
@@ -106,7 +107,11 @@ export function groupPlaces(places: readonly SymbolPlace[]): PlaceGroup[] {
   const grouped = new Map<string, SymbolPlace[]>();
 
   for (const place of places) {
-    const form = `${place.name}(${place.args.join(", ")})`;
+    const form =
+      place.role === "call"
+        ? `${place.name}(${place.args.join(", ")})`
+        : place.name;
+
     const list = grouped.get(form);
 
     if (list) {

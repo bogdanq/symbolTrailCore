@@ -3,7 +3,7 @@ import type { IssueTemplate } from "../../git/git-types.ts";
 import type { IndexRoot, Node } from "../types.ts";
 import type { ParsedFile } from "../../run/parse/parse-pool.ts";
 import type { RepoWritePlan } from "../../../sqlite/store.ts";
-import { foldRepoOut } from "./cross-repo.ts";
+import { foldRepoOut } from "./repo-edges.ts";
 
 export type RootInput = {
   name?: string;

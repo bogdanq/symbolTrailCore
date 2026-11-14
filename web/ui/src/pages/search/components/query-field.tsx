@@ -57,7 +57,7 @@ export function QueryField({
         ref={field.fieldRef}
         className={cn(
           surface.panel,
-          "flex flex-wrap items-center gap-2 p-2",
+          "relative flex flex-wrap items-center gap-2 p-2",
           "focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20",
           className,
         )}
@@ -130,12 +130,8 @@ export function QueryField({
           <span
             role="status"
             aria-label="Выполняется поиск"
-            className="flex shrink-0 items-center"
+            className="search-loading pointer-events-none absolute inset-x-2 top-full mt-1 h-1 overflow-hidden rounded-full"
           >
-            <span
-              aria-hidden="true"
-              className="size-4 animate-spin rounded-full border-2 border-gray-200 border-t-blue-600 motion-reduce:animate-none"
-            />
             <span className="sr-only">Выполняется поиск…</span>
           </span>
         ) : null}

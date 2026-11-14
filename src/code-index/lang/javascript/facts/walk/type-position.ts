@@ -7,7 +7,11 @@ import {
   type WalkContext,
 } from "./context.ts";
 import { emitDecl } from "./fact-emission.ts";
-import { takeIdent } from "./taken.ts";
+import {
+  walkTypeParameter,
+  walkMappedType,
+  walkInferType,
+} from "./type-bindings.ts";
 import { emitType } from "./type-emission.ts";
 import {
   visitMethodSignature,
@@ -58,87 +62,6 @@ export function visitTypeDecl(ctx: WalkContext, node: AstNode) {
       );
     },
   );
-}
-
-function walkTypeParameter(ctx: WalkContext, node: AstNode) {
-  const name = node.childForFieldName("name") ?? node.namedChildren[0];
-
-  if (name) {
-    emitDecl(
-      ctx,
-      node,
-      name,
-      {
-        name: name.text,
-        declKind: "type-parameter",
-        signature: signatureOf(node, ctx.source),
-      },
-    );
-  }
-
-  for (const child of node.namedChildren) {
-    if (name && sameSpan(child, name)) continue;
-
-    walkType(ctx, child);
-  }
-}
-
-function walkMappedType(ctx: WalkContext, node: AstNode) {
-  const name = node.childForFieldName("name");
-  const source = node.childForFieldName("type");
-  const owner = node.parent;
-
-  if (name) {
-    takeIdent(ctx, name);
-
-    if (source && owner)
-      ctx.unindexedBindings.push({
-        name: name.text,
-        start: source.endIndex,
-        end: owner.endIndex,
-        space: "type",
-      });
-  }
-
-  for (const child of node.namedChildren) {
-    if (name && sameSpan(child, name)) continue;
-
-    walkType(ctx, child);
-  }
-}
-
-function walkInferType(ctx: WalkContext, node: AstNode) {
-  const name = childOfType(node, "type_identifier");
-
-  if (name) {
-    takeIdent(ctx, name);
-
-    let owner = node.parent;
-
-    while (owner && owner.type !== "conditional_type") owner = owner.parent;
-
-    const right = owner?.childForFieldName("right");
-    const consequence = owner?.childForFieldName("consequence");
-
-    if (
-      right &&
-      consequence &&
-      right.startIndex <= node.startIndex &&
-      node.endIndex <= right.endIndex
-    )
-      ctx.unindexedBindings.push({
-        name: name.text,
-        start: consequence.startIndex,
-        end: consequence.endIndex,
-        space: "type",
-      });
-  }
-
-  for (const child of node.namedChildren) {
-    if (name && sameSpan(child, name)) continue;
-
-    walkType(ctx, child);
-  }
 }
 
 function walkGenericType(ctx: WalkContext, node: AstNode) {
@@ -215,9 +138,24 @@ const TYPE_VISITORS: Partial<Record<string, VisitFn>> = {
   predefined_type: () => {},
   this_type: () => {},
   literal_type: () => {},
-  type_parameter: walkTypeParameter,
-  mapped_type_clause: walkMappedType,
-  infer_type: walkInferType,
+  type_parameter: (ctx, node) =>
+    walkTypeParameter(
+      ctx,
+      node,
+      walkType,
+    ),
+  mapped_type_clause: (ctx, node) =>
+    walkMappedType(
+      ctx,
+      node,
+      walkType,
+    ),
+  infer_type: (ctx, node) =>
+    walkInferType(
+      ctx,
+      node,
+      walkType,
+    ),
   generic_type: walkGenericType,
   nested_type_identifier: walkNestedType,
   type_query: walkTypeQuery,
