@@ -1,5 +1,5 @@
 /** CPU и RSS процесса за время запроса; параллельные подписки не суммируются. */
-export type IndexResourceProfile = {
+type IndexResourceProfile = {
   wallMs: number;
   userCpuMs: number;
   systemCpuMs: number;

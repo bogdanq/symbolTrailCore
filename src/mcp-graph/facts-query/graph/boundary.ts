@@ -59,11 +59,8 @@ export function boundaryEnvelope(
   src: QuerySource,
   filled: FactsQuery,
 ): FactsEnvelope {
-  const file = filled.file ?? filled.files?.[0];
-
   const query: FactsQuery = {
     ...filled,
-    file,
     via: undefined,
     view: "depends",
     filter: "outbound",

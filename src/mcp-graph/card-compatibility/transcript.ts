@@ -10,7 +10,7 @@ export type Runner = (
   args: Record<string, unknown>,
 ) => Promise<string>;
 
-export type Exchange = Request & { response: string; parent?: number };
+type Exchange = Request & { response: string; parent?: number };
 export type Transcript = { name: string; exchanges: Exchange[] };
 
 export function pages(text: string): Request[] {

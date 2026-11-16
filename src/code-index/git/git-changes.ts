@@ -4,7 +4,7 @@ import { runGit as gitRun } from "./git-run.ts";
 import { sharedGitFiles, sharedGitPaths } from "./read-session.ts";
 import { consume, keptIds, type GitPathBucket } from "./git-path-status.ts";
 
-export type GitPathList = {
+type GitPathList = {
   head: string;
   touch: string[];
   gone: string[];

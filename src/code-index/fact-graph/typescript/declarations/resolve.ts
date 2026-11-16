@@ -37,6 +37,7 @@ export function stampPropertyConsensus(
     factsMap,
     symbol,
     fact.role === "call",
+    fact.access,
   );
 
   if (!consensus) return false;

@@ -1,7 +1,10 @@
 /** Текущая схема index.sqlite; несовместимые базы требуют создания индекса заново. */
 import type { IndexDb } from "./open";
 import { withImmediate } from "./tx";
-import { REPOSITORY_SCHEMA_SQL } from "./schema/repository.ts";
+import {
+  REPOSITORY_SCHEMA_SQL,
+  REPOSITORY_READ_INDEXES,
+} from "./schema/repository.ts";
 import { FACT_TABLES_SQL } from "./schema/fact-tables.ts";
 import {
   FACT_INDEXES,
@@ -22,6 +25,7 @@ CREATE TABLE schema_meta (
 ) STRICT;
 
 ${REPOSITORY_SCHEMA_SQL}
+${REPOSITORY_READ_INDEXES.map((index) => `${index.sql};`).join("\n")}
 ${FACT_TABLES_SQL}
 ${FACT_INDEXES.map((index) => `${index.sql};`).join("\n")}
 ${FACT_REFCOUNTS_SQL}
@@ -64,6 +68,7 @@ function hasLegacyChunkSearch(db: IndexDb): boolean {
 
 function missingMaintenanceIndexes(db: IndexDb) {
   const indexes = [
+    ...REPOSITORY_READ_INDEXES,
     FACT_LIBRARY_INDEX,
     ...FACT_CONTEXT_INDEXES,
     DECL_LINE_FILE_INDEX,

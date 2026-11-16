@@ -11,7 +11,9 @@ import { openIndex, readFileSkeleton, writeRepo } from "../sqlite/store";
 import { withFixture, withRepoFixtures } from "../test/pipeline.ts";
 import { graphQuery, resolveQuery, resolvePointsQuery } from "./facts-query";
 import { findCard } from "./facts-query/card/find/index.ts";
-import { graphFromMaps, indexFromMaps } from "./load";
+import { asIndex, graphFromMaps, indexFromMaps } from "./load";
+import { collectUnusedCatalog } from "./facts-query/sites/unused/model";
+import { withQueryRead } from "./store";
 import type { GraphData, QuerySource } from "./types";
 
 function graphOf(files: Record<string, string>) {
@@ -276,7 +278,8 @@ for (const extension of ["js", "ts"]) {
     );
 
     assert.equal(
-      graphQuery(sideOnly, { file: target, view: "unused" }).hits?.[0]?.name,
+      collectUnusedCatalog(sideOnly, [{ id: target, graph: sideOnly }]).hits[0]
+        ?.name,
       "foo",
     );
   });
@@ -300,10 +303,19 @@ for (const extension of ["js", "ts"]) {
       for (const query of [
         { file: target, view: "import" as const },
         { file: target, symbol: "foo" },
-        { file: target, view: "unused" as const },
       ]) {
         assert.deepEqual(graphQuery(index, query), graphQuery(graph, query));
       }
+
+      const catalog = (source: QuerySource) =>
+        withQueryRead(() =>
+          collectUnusedCatalog(
+            source,
+            asIndex(source).graphs.map((graph) => ({ id: target, graph })),
+          ),
+        );
+
+      assert.deepEqual(catalog(index), catalog(graph));
     });
   });
 

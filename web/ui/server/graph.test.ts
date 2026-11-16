@@ -3,11 +3,11 @@ import { it } from "node:test";
 import Database from "better-sqlite3";
 import * as sqliteVec from "sqlite-vec";
 import { applySchema } from "../../../src/sqlite/schema.ts";
-import { readGraph } from "./graph.ts";
+import { readGraph } from "./test/graph.ts";
 import { readNode } from "./node.ts";
 import { readChain } from "./chain.ts";
 import {
-  externalFileFanIn,
+  externalFanInByFile,
   symbolFanIn,
   symbolFanOut,
   prodCallMissing,
@@ -245,7 +245,7 @@ it("reads node metrics without loading unrelated declaration snippets", () => {
     );
 
     assert.equal(file.fanIn, 3);
-    assert.equal(file.fanIn, externalFileFanIn(rows, "a.js"));
+    assert.equal(file.fanIn, externalFanInByFile(rows).get("a.js") ?? 0);
 
     assert.equal(
       statements.some((sql) => /JOIN chunk/.test(sql)),

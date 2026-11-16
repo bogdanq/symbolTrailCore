@@ -73,7 +73,7 @@ export const FACT_JOINS = `
   LEFT JOIN lib l ON l.id = f.lib_id
 `;
 
-export const FACT_FROM = `FROM fact f ${FACT_JOINS}`;
+const FACT_FROM = `FROM fact f ${FACT_JOINS}`;
 
 export const FACT_SELECT = `SELECT ${FACT_COLUMNS} ${FACT_FROM}`;
 

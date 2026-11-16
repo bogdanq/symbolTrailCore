@@ -14,7 +14,7 @@ import {
 
 export type { PreparsedFile } from "./extract.ts";
 
-export type BuildFactsOptions = {
+type BuildFactsOptions = {
   /** Воркеры многокорневой сборки оставляют TSC родителю с полным каталогом. */
   deferTypes?: boolean;
   /** Run передаёт только сохранённые факты с допустимым для этого прогона разрешением. */

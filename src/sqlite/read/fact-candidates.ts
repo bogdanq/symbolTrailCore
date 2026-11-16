@@ -9,7 +9,7 @@ import type { FactSqlRow } from "./fact-row";
 import { readStatement } from "./statement";
 import type { LibraryReference } from "./library-catalog";
 
-export type CandidateSqlRow = { fact_id: number } & (
+type CandidateSqlRow = { fact_id: number } & (
   | {
       kind: "indexed";
       target_file: string;

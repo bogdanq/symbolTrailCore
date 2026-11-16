@@ -48,7 +48,7 @@ async function checkBudget(
   assert.doesNotMatch(batch, /response-too-large|view-changed|invalid-input/);
 }
 
-it("gives every source card a 16000-character response budget, shared by batch selections", () => {
+it("gives cards a 16000-character response budget, shared by batch selections", () => {
   const source = [
     "function selected() {",
     "  leaf();",
@@ -65,7 +65,7 @@ it("gives every source card a 16000-character response budget, shared by batch s
     "a.js": source,
     "dead.js": Array.from(
       { length: 64 },
-      (_, index) => `const candidate${index} = '${"x".repeat(600)}';`,
+      (_, index) => `const candidate${index}${"x".repeat(600)} = 1;`,
     ).join("\n"),
   };
 

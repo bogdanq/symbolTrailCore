@@ -18,20 +18,11 @@ export type { GitCommit, GitMap, IssueMap } from "../code-index/git";
 
 export type FileMap = Record<string, Node>;
 
-export type Via =
-  "import" | "calls" | "binds" | "references" | "return" | "use";
+type Via = "import" | "calls" | "binds" | "references" | "return" | "use";
 
-export type View =
-  | "impact"
-  | "file"
-  | "depends"
-  | "neighbors"
-  | "find"
-  | "import"
-  | "unused"
-  | "hierarchy";
+type View = "impact" | "file" | "depends" | "find" | "import";
 
-export type PointQuery = {
+type PointQuery = {
   file?: string;
   symbol?: string;
   id?: string;
@@ -42,10 +33,9 @@ export type PointQuery = {
   repo?: string;
 };
 
-export type WhyReason =
-  "no-edge" | "no-name" | "cycle" | "no-issue" | "no-semantic";
+type WhyReason = "no-edge" | "no-name" | "cycle" | "no-issue" | "no-semantic";
 
-export type Why = {
+type Why = {
   reason: WhyReason;
 };
 
@@ -60,7 +50,7 @@ export type CompactSite = {
   s?: string;
 };
 
-export type SearchRole = FactRole | "export" | "file" | "import";
+type SearchRole = FactRole | "export" | "file" | "import";
 
 export type SearchHit = Pick<
   Fact,
@@ -217,7 +207,6 @@ export type FactsEnvelope = {
   of?: FactPoint;
   count: number;
   sites: FactSite[];
-  callees?: FactSite[];
   hits?: SearchHit[];
   files?: string[];
   why?: Why;
@@ -233,14 +222,10 @@ export type FactsEnvelope = {
   git?: GitCard & { history?: GitCard[] };
   issue?: { id: string; title: string; status?: string; url?: string };
   similar?: SimilarHit[];
-  /** unused: сайты (file+symbol) или число мёртвых decl (каталог) */
-  counts?: { prod: number; test: number };
   /** `format: "summary"`: уникальные sites до среза 40 */
   total?: number;
   /** `format: "summary"`: по файлу, sort по `file`; `calls` — `role: "call"` */
   byFile?: { file: string; count: number; calls: number }[];
-  /** `format: "skeleton"` + `view: "file"`: заголовки decl, без тела и без ref/call/type */
-  decls?: { name: string; line: number; signature?: string }[];
   /**
    * `format: "metric"`: числа decl. Суммы этих чисел в конверте нет.
    * `sites` пустые. Не процент покрытия.
@@ -258,15 +243,14 @@ export type FactsEnvelope = {
 };
 
 export type FactsQuery = PointQuery & {
-  files?: string[];
   view?: View;
   via?: Via;
   include?: string[];
   limit?: number;
   cap?: number;
   countsOnly?: boolean;
-  /** graph: `page` (дефолт), `summary`, `compact`, `skeleton`, `boundary` или `metric` */
-  format?: "page" | "summary" | "compact" | "skeleton" | "boundary" | "metric";
+  /** graph: `page` (дефолт), `summary`, `compact`, `boundary` или `metric` */
+  format?: "page" | "summary" | "compact" | "boundary" | "metric";
   /**
    * Только страница, после `sitesFile`, до капа.
    * `binding` — `ref` и `access: "read"`. `type` / `import` — эта роль.
@@ -303,7 +287,7 @@ export type FactsQuery = PointQuery & {
 };
 
 /** Live MCP: открытая readonly база + имя строки repo. Тесты — без ключа. */
-export type GraphSql = {
+type GraphSql = {
   db: IndexDb;
   repo: string;
 };
@@ -344,7 +328,6 @@ export type QuerySource = GraphData | LoadedIndex;
 export type DeclRow = { file: string; fact: Fact; repo?: string };
 
 export const FACTS_CAP = 40;
-export const FRAME_CAP = 20;
 
 export function factsFail(
   error: string,

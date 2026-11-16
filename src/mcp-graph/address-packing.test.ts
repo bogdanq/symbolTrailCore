@@ -90,7 +90,10 @@ it("dead retains each candidate name and address in the selected file", async ()
   assert.doesNotMatch(text, /outside/);
 
   for (const line of [2, 3, 4]) {
-    assert.match(text, new RegExp(`\\n\\s+${line} unused${line}(?:\\n|$)`));
+    assert.match(
+      text,
+      new RegExp(`\\n\\s+${line} unused${line} no-usages(?:\\n|$)`),
+    );
   }
 });
 

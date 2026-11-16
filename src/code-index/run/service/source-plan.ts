@@ -7,7 +7,7 @@ import {
   type SharedSourceReader,
 } from "../../ts-runtime/shared-files.ts";
 
-export type ResolvedPlan = {
+type ResolvedPlan = {
   aliases: [string, string][];
   hashes: Map<string, string>;
   captures: Map<string, SharedSourceCapture>;

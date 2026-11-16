@@ -11,7 +11,7 @@ import type { Node } from "../file-graph/types.ts";
 
 export { collectBlame, type BlameCollect } from "./collect-blame.ts";
 
-export type BuildGitMapArgs = {
+type BuildGitMapArgs = {
   fileMap: Record<string, Node>;
   factsMap: FactsMap;
   gitCwd: string;

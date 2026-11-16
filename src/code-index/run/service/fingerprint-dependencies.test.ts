@@ -9,10 +9,7 @@ import {
   publishIndex,
 } from "../../../sqlite/store.ts";
 import { fixture } from "./fingerprint-fixture.ts";
-import {
-  indexRequestFingerprint,
-  requestInputFingerprint,
-} from "./fingerprint.ts";
+import { captureIndexRequest, captureIndexInputs } from "./fingerprint.ts";
 import type { IndexRequest } from "./types.ts";
 
 it("includes inherited external configuration and dependency lock bytes", async (test) => {
@@ -28,14 +25,14 @@ it("includes inherited external configuration and dependency lock bytes", async 
     JSON.stringify({ extends: "../base.json", include: ["*.ts"] }),
   );
 
-  const initial = await indexRequestFingerprint(request);
+  const initial = (await captureIndexRequest(request)).fingerprint;
 
   fs.writeFileSync(
     path.join(request.cwd, "base.json"),
     JSON.stringify({ compilerOptions: { target: "ESNext" } }),
   );
 
-  const configured = await indexRequestFingerprint(request);
+  const configured = (await captureIndexRequest(request)).fingerprint;
   assert.notEqual(configured, initial);
 
   fs.writeFileSync(
@@ -43,19 +40,19 @@ it("includes inherited external configuration and dependency lock bytes", async 
     '{"version":1}',
   );
 
-  assert.notEqual(await indexRequestFingerprint(request), configured);
+  assert.notEqual((await captureIndexRequest(request)).fingerprint, configured);
 });
 
 it("includes runtime and catalog bytes in the input fingerprint", async (test) => {
   const request = fixture(test);
-  const initial = await requestInputFingerprint(request);
+  const initial = (await captureIndexInputs(request)).fingerprint;
 
   fs.writeFileSync(
     path.join(request.cwd, "runtime.mjs"),
     "export const runtime = 2;\n",
   );
 
-  const runtime = await requestInputFingerprint(request);
+  const runtime = (await captureIndexInputs(request)).fingerprint;
   assert.notEqual(runtime, initial);
   fs.mkdirSync(path.join(request.cwd, ".SymbolTrail"));
 
@@ -64,23 +61,23 @@ it("includes runtime and catalog bytes in the input fingerprint", async (test) =
     '{"active":"app","db":[]}',
   );
 
-  assert.notEqual(await requestInputFingerprint(request), runtime);
+  assert.notEqual((await captureIndexInputs(request)).fingerprint, runtime);
 });
 
 it("uses publication revision instead of SQLite initialization and WAL bytes", async (test) => {
   const request = fixture(test);
-  const initial = await indexRequestFingerprint(request);
-  const inputs = await requestInputFingerprint(request);
+  const initial = (await captureIndexRequest(request)).fingerprint;
+  const inputs = (await captureIndexInputs(request)).fingerprint;
 
   const db = openIndex(
     path.resolve(request.cwd, indexDbRelative(request.world)),
   );
 
   try {
-    assert.equal(await indexRequestFingerprint(request), initial);
+    assert.equal((await captureIndexRequest(request)).fingerprint, initial);
     publishIndex(db);
-    assert.notEqual(await indexRequestFingerprint(request), initial);
-    assert.equal(await requestInputFingerprint(request), inputs);
+    assert.notEqual((await captureIndexRequest(request)).fingerprint, initial);
+    assert.equal((await captureIndexInputs(request)).fingerprint, inputs);
   }
 
   finally {
@@ -114,12 +111,12 @@ it("changes blame compatibility when HEAD changes without changing source text",
   ];
 
   git([...identity, "commit", "-qm", "initial"]);
-  const withoutBlame = await indexRequestFingerprint(request);
+  const withoutBlame = (await captureIndexRequest(request)).fingerprint;
   const blame = { ...request, options: { blame: true } };
-  const initial = await indexRequestFingerprint(blame);
+  const initial = (await captureIndexRequest(blame)).fingerprint;
   git([...identity, "commit", "--allow-empty", "-qm", "next"]);
-  assert.notEqual(await indexRequestFingerprint(blame), initial);
-  assert.equal(await indexRequestFingerprint(request), withoutBlame);
+  assert.notEqual((await captureIndexRequest(blame)).fingerprint, initial);
+  assert.equal((await captureIndexRequest(request)).fingerprint, withoutBlame);
 });
 
 it("tracks the canonical target of indexed symlinks", async (test) => {
@@ -130,10 +127,10 @@ it("tracks the canonical target of indexed symlinks", async (test) => {
   fs.writeFileSync(second, "export const shared = 1;");
   const link = path.join(request.cwd, "a/linked.ts");
   fs.symlinkSync(first, link);
-  const initial = await indexRequestFingerprint(request);
+  const initial = (await captureIndexRequest(request)).fingerprint;
   fs.unlinkSync(link);
   fs.symlinkSync(second, link);
-  assert.notEqual(await indexRequestFingerprint(request), initial);
+  assert.notEqual((await captureIndexRequest(request)).fingerprint, initial);
 });
 
 it("uses request TS configuration instead of an invalid process configuration", async (test) => {
@@ -156,14 +153,14 @@ it("uses request TS configuration instead of an invalid process configuration", 
     JSON.stringify({ compilerOptions: { target: "ES5" } }),
   );
 
-  const automatic = await indexRequestFingerprint(request);
+  const automatic = (await captureIndexRequest(request)).fingerprint;
 
   const explicit: IndexRequest = {
     ...request,
     environment: { FILEGRAPH_TSC_CONFIG: "../request-config.json" },
   };
 
-  const initial = await indexRequestFingerprint(explicit);
+  const initial = (await captureIndexRequest(explicit)).fingerprint;
   assert.notEqual(initial, automatic);
 
   fs.writeFileSync(
@@ -171,5 +168,5 @@ it("uses request TS configuration instead of an invalid process configuration", 
     JSON.stringify({ compilerOptions: { target: "ESNext" } }),
   );
 
-  assert.notEqual(await indexRequestFingerprint(explicit), initial);
+  assert.notEqual((await captureIndexRequest(explicit)).fingerprint, initial);
 });

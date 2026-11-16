@@ -5,7 +5,9 @@ import * as os from "os";
 import * as path from "path";
 import { deadCard } from "../card/dead/index.ts";
 import { graphQuery } from "../index.ts";
-import { graphFromMaps, indexFromMaps } from "../../load";
+import { asIndex, graphFromMaps, indexFromMaps } from "../../load";
+import { withQueryRead } from "../../store";
+import { collectUnusedCatalog } from "./unused/model";
 import { readFileSkeleton } from "../../../sqlite/store";
 import { file } from "../fixtures.ts";
 import {
@@ -14,41 +16,20 @@ import {
   writeRepo,
   type RepoMaps,
 } from "../../../sqlite/store.ts";
-import type { FactsEnvelope } from "../../types";
+import type { FactsEnvelope, QuerySource } from "../../types";
+
+function unusedForFile(src: QuerySource, fileId = "a.js") {
+  const files = asIndex(src)
+    .graphs.filter((graph) => graph.fileMap[fileId])
+    .map((graph) => ({ id: fileId, graph }));
+
+  assert.ok(files.length > 0);
+
+  return withQueryRead(() => collectUnusedCatalog(src, files));
+}
 
 describe("unused / implementations", () => {
-  it("view unused: decl with no call/ref/import is of + count 0 + sites []", () => {
-    const g = graphFromMaps(
-      {
-        "a.js": file("a.js", { exports: { bar: { file: "a.js", line: 1 } } }),
-      },
-      {
-        "a.js": {
-          facts: [
-            {
-              role: "decl",
-              name: "bar",
-              symbol: "a.js///bar/function",
-              line: 1,
-              declKind: "function",
-            },
-          ],
-        },
-      },
-      { root: "/proj" },
-    );
-
-    const env = graphQuery(g, { file: "a.js", symbol: "bar", view: "unused" });
-    assert.equal(env.of?.file, "a.js");
-    assert.equal(env.of?.name, "bar");
-    assert.equal(env.of?.role, "decl");
-    assert.equal(env.count, 0);
-    assert.deepEqual(env.sites, []);
-    assert.deepEqual(env.counts, { prod: 0, test: 0 });
-    assert.equal(env.why, undefined);
-  });
-
-  it("view unused on file: hits unused export bar, not live foo() from b.js", () => {
+  it("catalog includes unused export bar and local, not live foo() from b.js", () => {
     const g = graphFromMaps(
       {
         "a.js": file("a.js", {
@@ -103,11 +84,8 @@ describe("unused / implementations", () => {
       { root: "/proj" },
     );
 
-    const env = graphQuery(g, { file: "a.js", view: "unused" });
-    assert.equal(env.of?.file, "a.js");
-    assert.equal(env.of?.role, "file");
-    assert.equal(env.count, 2);
-    assert.deepEqual(env.sites, []);
+    const env = unusedForFile(g);
+    assert.equal(env.hits.length, 2);
     assert.deepEqual(env.counts, { prod: 2, test: 0 });
 
     assert.deepEqual((env.hits ?? []).map((h) => h.name).sort(), [
@@ -119,25 +97,9 @@ describe("unused / implementations", () => {
       env.hits?.some((h) => h.name === "foo"),
       false,
     );
-
-    const repo = graphQuery(g, { view: "unused" });
-    assert.equal(repo.of, undefined);
-
-    assert.deepEqual((repo.hits ?? []).map((h) => h.name).sort(), [
-      "bar",
-      "local",
-    ]);
-
-    const one = graphQuery(g, { files: ["a.js"], view: "unused" });
-    assert.equal(one.of?.file, "a.js");
-
-    assert.deepEqual((one.hits ?? []).map((h) => h.name).sort(), [
-      "bar",
-      "local",
-    ]);
   });
 
-  it("impact hides test sites unless include test; unused counts prod 0", () => {
+  it("impact hides test sites while the catalog keeps test-only declarations", () => {
     const g = graphFromMaps(
       {
         "a.js": file("a.js", {
@@ -193,16 +155,14 @@ describe("unused / implementations", () => {
       true,
     );
 
-    const unused = graphQuery(g, {
-      file: "a.js",
-      symbol: "foo",
-      view: "unused",
-    });
+    const unused = unusedForFile(g);
 
-    assert.equal(unused.count, 0);
-    assert.deepEqual(unused.sites, []);
-    assert.equal(unused.counts?.prod, 0);
-    assert.ok((unused.counts?.test ?? 0) > 0);
+    assert.deepEqual(
+      unused.hits.map((hit) => hit.name),
+      ["foo"],
+    );
+
+    assert.deepEqual(unused.counts, { prod: 1, test: 0 });
   });
 
   it("unused catalog skips constructor, includes unused parameter", () => {
@@ -242,7 +202,7 @@ describe("unused / implementations", () => {
       { root: "/proj" },
     );
 
-    const env = graphQuery(g, { file: "a.js", view: "unused" });
+    const env = unusedForFile(g);
 
     assert.equal(
       env.hits?.some((h) => h.name === "C"),
@@ -289,7 +249,7 @@ describe("unused / implementations", () => {
       { root: "/proj" },
     );
 
-    const unusedEnv = graphQuery(unusedH, { file: "a.js", view: "unused" });
+    const unusedEnv = unusedForFile(unusedH);
 
     assert.ok(
       unusedEnv.hits?.some(
@@ -335,7 +295,7 @@ describe("unused / implementations", () => {
       { root: "/proj" },
     );
 
-    const calledEnv = graphQuery(calledH, { file: "a.js", view: "unused" });
+    const calledEnv = unusedForFile(calledH);
 
     assert.equal(
       calledEnv.hits?.some((h) => h.name === "h"),
@@ -354,7 +314,6 @@ describe("unused / implementations", () => {
     const symbol = graphQuery(g, {
       file: "a.js",
       symbol: "foo",
-      view: "unused",
     });
 
     assert.ok((symbol.count ?? 0) > 0);
@@ -366,7 +325,7 @@ describe("unused / implementations", () => {
       true,
     );
 
-    const catalog = graphQuery(g, { file: "a.js", view: "unused" });
+    const catalog = unusedForFile(g);
 
     assert.equal(
       (catalog.hits ?? []).some((h) => h.name === "foo"),
@@ -384,7 +343,6 @@ describe("unused / implementations", () => {
     const dead = graphQuery(alone, {
       file: "a.js",
       symbol: "foo",
-      view: "unused",
     });
 
     assert.equal(dead.count, 0);
@@ -417,31 +375,6 @@ describe("unused / implementations", () => {
     assert.equal(alone.catalog.counts?.prod, 1);
   });
 
-  it("unused catalog keeps full counts when limit slices hits", () => {
-    const facts = [];
-
-    for (let i = 0; i < 11; i++) {
-      facts.push({
-        role: "decl" as const,
-        name: `f${i}`,
-        symbol: `a.js///f${i}/function`,
-        line: i + 1,
-        declKind: "function" as const,
-      });
-    }
-
-    const g = graphFromMaps(
-      { "a.js": file("a.js") },
-      { "a.js": { facts } },
-      { root: "/proj" },
-    );
-
-    const env = graphQuery(g, { file: "a.js", view: "unused", limit: 10 });
-    assert.equal(env.hits?.length, 10);
-    assert.equal(env.counts?.prod, 11);
-    assert.equal(env.truncated, true);
-  });
-
   it("unused catalog skips anonymous and type field, keeps parameter c", () => {
     const maps = anonymousMaps();
 
@@ -451,7 +384,7 @@ describe("unused / implementations", () => {
       { root: "/proj" },
     );
 
-    const env = graphQuery(g, { file: "a.js", view: "unused" });
+    const env = unusedForFile(g);
 
     const names = (env.hits ?? []).map((h) => h.name);
 
@@ -540,7 +473,7 @@ function anonymousMaps(): RepoMaps {
   };
 }
 
-function sqlCatalog(maps: RepoMaps): FactsEnvelope {
+function sqlCatalog(maps: RepoMaps): ReturnType<typeof unusedForFile> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "unused-anon-"));
   const dbPath = path.join(dir, "index.sqlite");
   const writeDb = openIndex(dbPath);
@@ -579,7 +512,7 @@ function sqlCatalog(maps: RepoMaps): FactsEnvelope {
 
     index.db = db;
 
-    return graphQuery(index, { file: "a.js", view: "unused" });
+    return unusedForFile(index);
   }
 
   finally {
@@ -664,7 +597,7 @@ function barrelMaps(withImporter: boolean): RepoMaps {
 
 function sqlUnused(maps: RepoMaps): {
   symbol: FactsEnvelope;
-  catalog: FactsEnvelope;
+  catalog: ReturnType<typeof unusedForFile>;
 } {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "unused-barrel-"));
   const dbPath = path.join(dir, "index.sqlite");
@@ -708,9 +641,8 @@ function sqlUnused(maps: RepoMaps): {
       symbol: graphQuery(index, {
         file: "a.js",
         symbol: "foo",
-        view: "unused",
       }),
-      catalog: graphQuery(index, { file: "a.js", view: "unused" }),
+      catalog: unusedForFile(index),
     };
   }
 

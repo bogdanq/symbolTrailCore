@@ -1,21 +1,8 @@
-/** Исходящие связи, иерархия и граница объявления. */
+/** Исходящие связи и граница объявления. */
 import { asIndex } from "../../load";
-import type {
-  FactSite,
-  FactsEnvelope,
-  FactsQuery,
-  QuerySource,
-} from "../../types";
-import { impactSites, importSites, parentSites } from "../sites";
-import {
-  attachSnippetsIndex,
-  attachLib,
-  capSites,
-  filterTestFiles,
-  finish,
-  graphForRow,
-  queryCap,
-} from "../shared";
+import type { FactsEnvelope, FactsQuery, QuerySource } from "../../types";
+import { importSites, parentSites } from "../sites";
+import { filterTestFiles, finish, graphForRow, queryCap } from "../shared";
 import { withLocated } from "./located";
 
 export function usesQuery(src: QuerySource, q: FactsQuery): FactsEnvelope {
@@ -77,72 +64,6 @@ export function importEnvelope(src: QuerySource, q: FactsQuery): FactsEnvelope {
         of,
         sites,
         queryCap(q),
-      );
-    },
-  );
-}
-
-function withCallees(
-  src: QuerySource,
-  q: FactsQuery,
-  env: FactsEnvelope,
-  raw: FactSite[],
-  cap: number,
-): FactsEnvelope {
-  const { sites, truncated } = capSites(raw, cap);
-
-  attachSnippetsIndex(
-    src,
-    sites,
-    q.include,
-  );
-
-  attachLib(src, sites);
-
-  if (sites.length) env.callees = sites;
-
-  if (truncated) env.truncated = true;
-
-  return env;
-}
-
-export function hierarchyQuery(src: QuerySource, q: FactsQuery): FactsEnvelope {
-  return withLocated(
-    src,
-    q,
-    (located, of) => {
-      const cap = queryCap(q);
-
-      const env = finish(
-        src,
-        q,
-        of,
-        filterTestFiles(
-          src,
-          q,
-          impactSites(
-            src,
-            q,
-            located,
-          ),
-        ),
-        cap,
-      );
-
-      const callees = located.fact?.symbol
-        ? parentSites(
-            src,
-            located.fact.symbol,
-            located.repo ?? q.repo,
-          )
-        : [];
-
-      return withCallees(
-        src,
-        q,
-        env,
-        callees,
-        cap,
       );
     },
   );

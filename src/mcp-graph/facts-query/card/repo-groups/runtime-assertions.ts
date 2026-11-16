@@ -76,17 +76,26 @@ export async function assertRuntimeCard(
     queries.length > 1 ? text.split(/^\[\d+\]\n/gm).slice(1) : [text];
 
   assert.equal(blocks.length, queries.length);
+  const complete: string[] = [];
 
-  for (const card of blocks) {
+  for (const block of blocks) {
+    const card = await readRuntimeDelivery(fixture, block);
+
     assertUniqueRepositories(card, fixture.names);
 
     assert.doesNotMatch(
       card,
       /^(?:invalid-input|review-error|response-too-large):/m,
     );
+
+    complete.push(card);
   }
 
-  return text;
+  return complete
+    .map((card, index) =>
+      queries.length > 1 ? `[${index + 1}]\n${card}` : card,
+    )
+    .join("\n\n");
 }
 
 /** Полный пакет вынуждает доставку частями; CLI продолжает токен нового MCP. */
@@ -116,7 +125,16 @@ export async function assertRuntimeDelivery(
   for (const value of blocks.slice(1))
     assert.match(value, /context already delivered/);
 
-  let text = blocks[0]!;
+  assert.equal(await readRuntimeDelivery(fixture, blocks[0] ?? ""), expected);
+}
+
+async function readRuntimeDelivery(
+  fixture: RuntimeFixture,
+  initial: string,
+): Promise<string> {
+  if (!initial.startsWith("delivery · ")) return initial.trimEnd();
+
+  let text = initial;
   let collected = "";
 
   while (text.startsWith("delivery · ")) {
@@ -170,7 +188,7 @@ export async function assertRuntimeDelivery(
     assert.equal(cli.stdout.trimEnd(), text);
   }
 
-  assert.equal(collected, expected);
+  return collected;
 }
 
 /** Числа выведены из исходников трёх репозиториев, а не из ответа карточки. */
@@ -194,13 +212,12 @@ export function assertFixtureCounts(
   }
 
   if (tool === "dead") {
-    assert.match(text, /^dead prod=11 test=0$/m);
+    assert.match(text, /^dead prod=33 test=0$/m);
+    assert.match(text, /^kinds file=11 export=11 import=0 decl=11$/m);
     assert.equal((text.match(/\bdecl host\b/g) ?? []).length, 3);
 
-    assert.equal(
-      (text.match(/\bunused\b/g) ?? []).length,
-      includesSource ? 6 : 3,
-    );
+    assert.equal((text.match(/unused no-usages/g) ?? []).length, 3);
+    assert.equal((text.match(/unused unused-export/g) ?? []).length, 3);
   }
 
   if (tool === "callees") {
@@ -300,11 +317,7 @@ export function assertFixtureCounts(
     const file = headers[0]!.trim().slice("[SOURCE] ".length);
 
     assert.deepEqual(
-      sourceRanges(
-        text,
-        file,
-        " ",
-      ),
+      sourceRanges(text, file),
       Array.from({ length: 3 }, () => [`source ${file}:1-7`]).flat(),
     );
   }

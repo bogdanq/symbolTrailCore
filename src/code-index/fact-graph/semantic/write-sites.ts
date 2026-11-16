@@ -2,7 +2,7 @@
 import type { Node } from "../../file-graph/types.ts";
 import type { Fact, FactsMap } from "../model/types.ts";
 
-export type WriteSite = { file: string; position?: number };
+type WriteSite = { file: string; position?: number };
 export type WriteSites = Map<string, WriteSite[]>;
 
 export function appendWriteSite(

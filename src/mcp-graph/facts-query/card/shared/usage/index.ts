@@ -9,7 +9,7 @@ import type { UsageContext } from "./rows.ts";
 
 /** Разделение мест одного снимка по ролям без промежуточных копий. */
 
-export type UsageSites = {
+type UsageSites = {
   calls: FactSite[];
   others: FactSite[];
   tests: FactSite[];
@@ -18,7 +18,7 @@ export type UsageSites = {
 type UsageGroup = UsageSites & { repo?: string; testCalls: number };
 
 /** Группировка не создаёт промежуточный объект для каждого места. */
-export function usageGroups(sites: UsageSites): UsageGroup[] {
+function usageGroups(sites: UsageSites): UsageGroup[] {
   const groups = new Map<string, UsageGroup>();
 
   for (const kind of ["calls", "others", "tests"] as const) {

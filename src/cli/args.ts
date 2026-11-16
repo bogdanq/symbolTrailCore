@@ -15,13 +15,13 @@ import {
 
 export type IndexRun = { world: string; roots: RootInput[] };
 
-export function resolvePath(raw: string): string {
+function resolvePath(raw: string): string {
   const trimmed = raw.trim();
 
   return path.isAbsolute(trimmed) ? trimmed : path.resolve(trimmed);
 }
 
-export function splitRootsEnv(raw: string): string[] {
+function splitRootsEnv(raw: string): string[] {
   return raw
     .split(path.delimiter)
     .map((s) => s.trim())

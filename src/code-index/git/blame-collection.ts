@@ -1,7 +1,7 @@
 /** Агрегация диапазонов и уникальных коммитов без запуска Git-команд. */
 import type { BlameRange, GitMap } from "./git-types.ts";
 
-export const COMMIT_BATCH_SIZE = 128;
+const COMMIT_BATCH_SIZE = 128;
 
 export type BlameCollect = {
   blame: GitMap["blame"];

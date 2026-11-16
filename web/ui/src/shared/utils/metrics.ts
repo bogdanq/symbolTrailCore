@@ -58,13 +58,6 @@ export function externalFanInByFile(
   return totals;
 }
 
-export function externalFileFanIn(
-  rows: readonly ChainRow[],
-  fileId: string,
-): number {
-  return externalFanInByFile(rows).get(fileId) ?? 0;
-}
-
 export function symbolFanIn(rows: readonly ChainRow[], symbol: string): number {
   let count = 0;
 

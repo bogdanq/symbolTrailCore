@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import path from "node:path";
 import { describe, it } from "node:test";
 import { buildFactsMaps } from "../../../src/code-index/fact-graph";
 import { buildRepoIndex } from "../../../src/code-index/file-graph/repo";

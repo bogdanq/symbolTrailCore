@@ -60,3 +60,18 @@ CREATE INDEX file_edge_in_same ON file_edge(repo, to_file) WHERE to_repo IS NULL
 CREATE INDEX file_edge_in_other ON file_edge(to_repo, to_file) WHERE to_repo IS NOT NULL;
 CREATE INDEX edge_specifier_name ON edge_specifier(name);
 `;
+
+/** Адресные чтения dead; CAST сохраняет текстовый тип составного адреса ребра. */
+export const REPOSITORY_READ_INDEXES = [
+  {
+    name: "file_edge_target",
+    sql: `CREATE INDEX file_edge_target ON file_edge(
+      CAST(COALESCE(to_repo, repo) AS TEXT), to_file, kind
+    )`,
+  },
+  {
+    name: "export_decl_target",
+    sql: `CREATE INDEX export_decl_target ON export(decl_file, repo)
+      WHERE decl_offset IS NOT NULL`,
+  },
+] as const;

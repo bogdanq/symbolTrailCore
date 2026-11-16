@@ -69,10 +69,7 @@ export function observeResolvers(
   );
 }
 
-export function assertBarriers(
-  input: StageInput,
-  state: StageObservation,
-): void {
+function assertBarriers(input: StageInput, state: StageObservation): void {
   assert.equal(
     state.parsed,
     2,

@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { openIndex, writeRepo } from "../../../sqlite/store.ts";
-import { graphQuery } from "../index.ts";
+import { asIndex } from "../../load";
+import { withQueryRead } from "../../store";
+import { usageCounts } from "../shared";
+import { usedBySites } from "./used-by";
+import { collectUnusedCatalog } from "./unused/model";
 import { decl, fact, project } from "../card/fixture.ts";
 import { mapsOf, sqlIndex } from "../card/callers/sql-fixture.ts";
 
-it("keeps full prod/test usage counts across symbol selection limits for calls, reads and types", () => {
+it("keeps prod/test counts for calls, reads and types in maps and SQLite", () => {
   const target = decl(
     "target.js",
     "target",
@@ -98,39 +102,36 @@ it("keeps full prod/test usage counts across symbol selection limits for calls, 
     const sql = sqlIndex(db, graph.meta.root);
 
     for (const source of [graph, sql]) {
-      for (const limit of [1, 80]) {
-        const env = graphQuery(source, {
+      withQueryRead(() => {
+        const sites = usedBySites(source, {
           file: "target.js",
-          symbol: "target",
-          view: "unused",
-          include: ["test"],
-          limit,
+          name: target.name,
+          symbol: target.symbol,
         });
 
-        assert.deepEqual(env.counts, { prod: 3, test: 3 });
-        assert.equal(env.count, Math.min(limit, 6));
-        assert.equal(env.sites.length, Math.min(limit, 6));
-      }
+        assert.deepEqual(usageCounts(source, sites), { prod: 3, test: 3 });
+        assert.equal(sites.length, 6);
 
-      const onlyTest = graphQuery(source, {
-        file: "target.js",
-        symbol: "testOnly",
-        view: "unused",
-        include: ["test"],
+        const onlyTest = usedBySites(source, {
+          file: "target.js",
+          name: testOnly.name,
+          symbol: testOnly.symbol,
+        });
+
+        assert.deepEqual(usageCounts(source, onlyTest), { prod: 0, test: 1 });
+        assert.equal(onlyTest.length, 1);
+        assert.equal(onlyTest[0]?.role, "type");
+
+        const catalog = collectUnusedCatalog(
+          source,
+          asIndex(source).graphs.map((graph) => ({ id: "target.js", graph })),
+        );
+
+        assert.deepEqual(
+          catalog.hits.map((hit) => hit.name),
+          ["testOnly"],
+        );
       });
-
-      assert.deepEqual(onlyTest.counts, { prod: 0, test: 1 });
-      assert.equal(onlyTest.sites[0]?.role, "type");
-
-      const catalog = graphQuery(source, {
-        file: "target.js",
-        view: "unused",
-      });
-
-      assert.deepEqual(
-        catalog.hits?.map((hit) => hit.name),
-        ["testOnly"],
-      );
     }
   }
 

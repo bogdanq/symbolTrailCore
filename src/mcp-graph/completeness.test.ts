@@ -262,7 +262,9 @@ it("find and dead preserve full multi-repository selections across hidden-reposi
 
     assert.match(
       first,
-      /selection\b 0\+2\/6 partial.*repos covered "A" 2\/3, "B" 0\/3/m,
+      method === "dead"
+        ? /selection\b 0\+2\/12 partial.*repos covered "A" 2\/6, "B" 0\/6/m
+        : /selection\b 0\+2\/6 partial.*repos covered "A" 2\/3, "B" 0\/3/m,
     );
 
     const next = pages(first)[0];

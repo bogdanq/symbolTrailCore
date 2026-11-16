@@ -4,7 +4,7 @@ import type { CanvasEdge, CanvasNode } from "@/shared/components/graph-canvas";
 import { cycleComponentCount, cycleEdgeKeys } from "@/shared/utils/cycles";
 import { nodeId } from "@/shared/utils/node-id";
 
-export type GraphView = {
+type GraphView = {
   layout: "graph" | "folders";
   nodes: CanvasNode[];
   edges: CanvasEdge[];
@@ -89,7 +89,7 @@ function fileLabel(file: string): string {
   return file.slice(index + 1);
 }
 
-export function visibleFiles(
+function visibleFiles(
   files: readonly FileSlice[],
   hideTest: boolean,
 ): FileSlice[] {

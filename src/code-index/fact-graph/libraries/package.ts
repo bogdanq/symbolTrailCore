@@ -11,8 +11,6 @@ type PackageMetadata =
 
 export type PackageIdentities = Map<string, PackageMetadata>;
 
-const PACKAGE_JSON_HOPS = 8;
-
 function readPackage(directory: string): PackageMetadata {
   let metadata: unknown;
 
@@ -62,9 +60,8 @@ function readPackage(directory: string): PackageMetadata {
 function nearestPackage(
   directory: string,
   read: (directory: string) => PackageMetadata,
-  maxHops = Infinity,
 ): PackageIdentity | undefined {
-  for (let hop = 0; hop < maxHops; hop++) {
+  while (true) {
     const metadata = read(directory);
 
     if (metadata.kind === "package") return metadata.identity;
@@ -77,8 +74,6 @@ function nearestPackage(
 
     directory = parent;
   }
-
-  return undefined;
 }
 
 export function packageIdentity(
@@ -91,38 +86,4 @@ export function packageIdentity(
 
     return metadata;
   });
-}
-
-/** Совместимый поиск имени не кэширует ошибки чтения и сохраняет предел глубины. */
-export function packageName(
-  absFile: string,
-  directories?: Map<string, string | undefined>,
-): string | undefined {
-  try {
-    return nearestPackage(
-      path.dirname(absFile),
-      (directory) => {
-        if (directories?.has(directory)) {
-          const name = directories.get(directory);
-
-          return name
-            ? { kind: "package", identity: { root: directory, name } }
-            : { kind: "invalid" };
-        }
-
-        const metadata = readPackage(directory);
-
-        if (metadata.kind === "package")
-          directories?.set(directory, metadata.identity.name);
-
-        return metadata;
-      },
-      PACKAGE_JSON_HOPS,
-    )?.name;
-  }
-
-  catch {
-    // Публичный необязательный поиск имени исторически возвращает отсутствие при I/O-ошибке.
-    return undefined;
-  }
 }

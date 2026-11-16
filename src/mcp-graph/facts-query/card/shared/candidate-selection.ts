@@ -19,7 +19,7 @@ const selectionSchema = z.strictObject({
     .optional(),
 });
 
-export type CandidateSelection = z.infer<typeof selectionSchema>;
+type CandidateSelection = z.infer<typeof selectionSchema>;
 
 export function candidateMore(selection: CandidateSelection): string {
   const value = selectionSchema.parse(selection);

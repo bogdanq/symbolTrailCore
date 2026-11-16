@@ -20,7 +20,7 @@ export function dedupeLines(lines: string[]): string[] {
 }
 
 /** Строка списка карточки. `text` — хвост после локации, без ведущего пробела. `repo` — шапка снимка, не хвост. */
-export type CardSiteRow = {
+type CardSiteRow = {
   file: string;
   line?: number | string;
   column?: number;
@@ -92,7 +92,7 @@ function fileLines(rows: CardSiteRow[]): string[] {
 }
 
 /** Файлы одного снимка вместе. Имя снимка один раз над ними. */
-export function cardSiteLines(rows: CardSiteRow[]): string[] {
+function cardSiteLines(rows: CardSiteRow[]): string[] {
   const out: string[] = [];
 
   for (const bucket of groupsByRepo(rows)) {
@@ -185,7 +185,7 @@ export function packItems(
   return lines;
 }
 
-export type NamedHit = { file: string; line: number; name: string };
+type NamedHit = { file: string; line: number; name: string };
 
 /** Шапка ошибки и кандидаты точки, каждый hit — строка списка. */
 export function errorCard(message: string, hits?: NamedHit[]): string {

@@ -225,13 +225,29 @@ export class InputFiles {
     let captured = this.files.get(target);
 
     if (!captured) {
-      captured = this.capture(
-        await readInputVersionAsync(
-          file,
-          target,
-          this.statistics,
-        ),
-      );
+      try {
+        captured = this.capture(
+          await readInputVersionAsync(
+            file,
+            target,
+            this.statistics,
+          ),
+        );
+      }
+
+      catch (error: unknown) {
+        if (
+          !optional ||
+          !(error instanceof Error) ||
+          !("code" in error) ||
+          error.code !== "EISDIR"
+        )
+          throw error;
+
+        this.aliases.set(alias, null);
+
+        return null;
+      }
     }
 
     else this.statistics.reusedFiles += 1;

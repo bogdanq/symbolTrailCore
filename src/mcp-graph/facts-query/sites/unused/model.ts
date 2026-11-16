@@ -1,35 +1,20 @@
 /** Сбор неиспользуемых объявлений из карт или SQL без подготовки ответа. */
 import { asIndex } from "../../../load";
 import { unusedCatalog as sqlUnusedCatalog, usesSql } from "../../../store";
-import type {
-  FactPoint,
-  FactsQuery,
-  GraphData,
-  QuerySource,
-  SearchHit,
-} from "../../../types";
-import {
-  factsOf,
-  hitFromFact,
-  isTestFile,
-  stampRepo,
-  usageCounts,
-  wantTestSites,
-} from "../../shared";
+import type { GraphData, QuerySource, SearchHit } from "../../../types";
+import { factsOf, hitFromFact, isTestFile, usageCounts } from "../../shared";
 import { usedBySites } from "../used-by";
 import { unusedDeclarationFilter } from "./declarations";
 
 type UnusedCatalog = {
   hits: SearchHit[];
   counts: { prod: number; test: number };
-  of?: FactPoint;
 };
 
-/** Prod-мёртвые decl (тест не спасает). Decl в test-файле — только при include test, если и test пуст. */
+/** Тестовые использования не исключают prod-кандидатов; мёртвые test-decl входят только в счётчик. */
 function unusedCatalogHitsMaps(
   src: QuerySource,
   fileIds: string[],
-  includeTestDecls: boolean,
   graph: GraphData,
 ): { hits: SearchHit[]; counts: { prod: number; test: number } } {
   const hits: SearchHit[] = [];
@@ -62,12 +47,10 @@ function unusedCatalogHitsMaps(
       if (inTestFile) {
         test += 1;
 
-        if (!includeTestDecls) continue;
+        continue;
       }
 
-      else {
-        prod += 1;
-      }
+      prod += 1;
 
       hits.push(
         hitFromFact(
@@ -85,28 +68,25 @@ function unusedCatalogHitsMaps(
 function unusedCatalogHits(
   src: QuerySource,
   fileIds: string[],
-  includeTestDecls: boolean,
   graph: GraphData,
 ): { hits: SearchHit[]; counts: { prod: number; test: number } } {
   if (usesSql(graph) && asIndex(src).db) {
     return sqlUnusedCatalog(
       graph,
       fileIds,
-      includeTestDecls,
+      false,
     );
   }
 
   return unusedCatalogHitsMaps(
     src,
     fileIds,
-    includeTestDecls,
     graph,
   );
 }
 
 export function collectUnusedCatalog(
   src: QuerySource,
-  q: FactsQuery,
   files: { id: string; graph: GraphData }[],
 ): UnusedCatalog {
   const hits: SearchHit[] = [];
@@ -123,7 +103,6 @@ export function collectUnusedCatalog(
     const part = unusedCatalogHits(
       src,
       ids,
-      wantTestSites(q),
       graph,
     );
 
@@ -133,20 +112,6 @@ export function collectUnusedCatalog(
   }
 
   hits.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
-  const single = files.length === 1 ? files[0]! : undefined;
 
-  const of =
-    single && (q.file != null || q.files?.length === 1)
-      ? stampRepo(
-          {
-            file: single.id,
-            name: single.id,
-            role: "file" as const,
-            line: 0,
-          },
-          single.graph.repo,
-        )
-      : undefined;
-
-  return { hits, counts, ...(of ? { of } : {}) };
+  return { hits, counts };
 }

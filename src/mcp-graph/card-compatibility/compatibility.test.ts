@@ -147,13 +147,16 @@ it("preserves every dead src page on maps and SQLite", async () => {
       const first = expected.exchanges[0];
 
       assert.ok(first, "Missing first dead page");
-      assert.match(first.response, /selection\b 0\+80\/85 partial/m);
+      assert.match(first.response, /selection\b 0\+80\/171 partial/m);
+      assert.match(first.response, /kinds file=1 export=85 import=0 decl=85/);
 
       const complete = expected.exchanges
         .map((entry) => entry.response)
         .join("\n");
 
       assert.equal(new Set(complete.match(/\borphan\d+\b/g)).size, 85);
+      assert.equal(complete.match(/\borphan\d+ no-usages/g)?.length, 85);
+      assert.equal(complete.match(/\borphan\d+ unused-export/g)?.length, 85);
     }),
   );
 });
@@ -180,7 +183,8 @@ it("preserves empty and missing dead src selections on maps and SQLite", async (
 
         assert.equal(stored, before);
 
-        if (query.src === "neighbor0") assert.match(before, /dead prod=0/);
+        if (query.src === "neighbor0")
+          assert.match(before, /kinds file=1 export=0 import=0 decl=0/);
 
         else assert.match(before, /не найден/);
       }

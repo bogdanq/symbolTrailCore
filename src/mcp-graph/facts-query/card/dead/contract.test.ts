@@ -124,9 +124,12 @@ it("keeps the 80-item catalog overview and delivers every remaining declaration 
           { queries: [query] },
         );
 
-        assertSelection(first, { total: count, shown: Math.min(count, 80) });
+        assertSelection(first, {
+          total: count + 1,
+          shown: Math.min(count + 1, 80),
+        });
 
-        if (count <= 80) {
+        if (count + 1 <= 80) {
           assert.doesNotMatch(first, /^page /m);
 
           continue;
@@ -369,7 +372,8 @@ it("keeps test-only production candidates and excludes service declarations", as
         { queries: [{ src: "." }] },
       );
 
-      assert.match(catalog, /dead prod=3 test=1/);
+      assert.match(catalog, /dead prod=4 test=1/);
+      assert.match(catalog, /kinds file=1 export=0 import=0 decl=3/);
       assert.match(catalog, /target/);
       assert.match(catalog, /parameter/);
       assert.doesNotMatch(catalog, /anonymous|constructor|field|testCandidate/);

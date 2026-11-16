@@ -2,11 +2,7 @@
 import { asIndex } from "../../../load.ts";
 import { absOf } from "../../../point.ts";
 import { identColumn } from "../../../snippet.ts";
-import {
-  prefetchDeclarations,
-  type DeclarationAddress,
-} from "../../../store/index.ts";
-import type { QuerySource, SearchHit } from "../../../types.ts";
+import type { QuerySource } from "../../../types.ts";
 import { graphForRow } from "../../shared.ts";
 import {
   columnOf,
@@ -15,29 +11,18 @@ import {
   type HoistKey,
   type SitePrint,
 } from "../shared/index.ts";
-import { declarationEnd, indexedDeclaration } from "../shared/source.ts";
-import type { DeadContext } from "./context.ts";
+import { declarationEnd } from "../shared/source.ts";
+import { catalogDeclarations } from "./declarations.ts";
+import { DEAD_KIND, DEAD_UNCERTAINTY, type DeadHit } from "./types.ts";
 
-export function printDeadCatalog(
-  src: QuerySource,
-  hits: SearchHit[],
-  context: DeadContext,
-): string[] {
-  const targets: DeclarationAddress[] = [];
-
-  for (const hit of hits) {
-    if (hit.symbol) {
-      targets.push({ file: hit.file, symbol: hit.symbol, repo: hit.repo });
-    }
-  }
-
-  prefetchDeclarations(src, targets);
+export function printDeadCatalog(src: QuerySource, hits: DeadHit[]): string[] {
+  const declarationOf = catalogDeclarations(src, hits);
 
   const rows = hits.map((hit) =>
     catalogPlace(
       src,
       hit,
-      context,
+      declarationOf,
     ),
   );
 
@@ -51,31 +36,24 @@ export function printDeadCatalog(
     leaf: (site, up: ReadonlySet<HoistKey>) => {
       const role = up.has("role") ? "" : `${site.role} `;
       const mark = site.mark ? ` ${site.mark}` : "";
-      const snippet = site.snippet ? ` ${site.snippet}` : "";
 
-      return `${role}${site.name}${mark}${snippet}`.trim();
+      return `${role}${site.name}${mark}`.trim();
     },
   });
 }
 
 function catalogPlace(
   src: QuerySource,
-  hit: SearchHit,
-  context: DeadContext,
+  hit: DeadHit,
+  declarationOf: ReturnType<typeof catalogDeclarations>,
 ): SitePrint {
-  const declaration = hit.symbol
-    ? indexedDeclaration(src, {
-        file: hit.file,
-        symbol: hit.symbol,
-        repo: hit.repo,
-      })
-    : undefined;
+  const declaration = declarationOf(hit);
 
   const column = declaration
     ? (identColumn(
         absOf(graphForRow(asIndex(src), hit).fileMap, hit.file),
         declaration.fact.span_start,
-        hit.name,
+        hit.role === DEAD_KIND.export ? declaration.fact.name : hit.name,
         hit.line,
       ) ?? columnOf(src, hit))
     : columnOf(src, hit);
@@ -90,14 +68,18 @@ function catalogPlace(
   const mark =
     [
       range,
+      hit.reason,
+      hit.uncertainty === DEAD_UNCERTAINTY.entryPoint
+        ? "uncertain · possible entry point"
+        : hit.uncertainty === DEAD_UNCERTAINTY.exportResolution
+          ? "uncertain · unresolved export"
+          : undefined,
       hit.possibleUsageCount
         ? `uncertain · possible ${hit.possibleUsageCount}`
         : undefined,
     ]
       .filter(Boolean)
       .join(" ") || undefined;
-
-  const snippet = context.snippet(hit)?.trim();
 
   return {
     repo: hit.repo,
@@ -109,7 +91,6 @@ function catalogPlace(
     role: hit.role,
     name: hit.name,
     mark,
-    snippet,
-    single: `${hit.role} ${hit.name}${mark ? ` ${mark}` : ""}${snippet ? ` ${snippet}` : ""}`,
+    single: `${hit.role} ${hit.name}${mark ? ` ${mark}` : ""}`,
   };
 }

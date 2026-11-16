@@ -3,7 +3,7 @@ import type { Node } from "../../file-graph/types.ts";
 import type { ParsedFile } from "./parse-pool.ts";
 
 /** Смена версии пересчитывает синтаксис и сохранённые результаты разрешения. */
-export const PARSE_CACHE_VERSION = 37;
+export const PARSE_CACHE_VERSION = 40;
 
 const parsedByMap = new WeakMap<object, Map<string, ParsedFile>>();
 const resolutionByMap = new WeakMap<object, ReadonlySet<string>>();

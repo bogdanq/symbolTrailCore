@@ -2,7 +2,7 @@
 export type EdgeKind = "import" | "reexport";
 
 /** Диапазон import-объявления: строки и столбцы с 1, конец не включён. */
-export type ImportRange = {
+type ImportRange = {
   line: number;
   column: number;
   endLine: number;

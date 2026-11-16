@@ -135,8 +135,7 @@ export function wrapExtraResolve(
 ): (importerDir: string, source: string, importerFile?: string) => string[] {
   const index = indexPrefixes(snapshots, modules);
 
-  const base =
-    pack.extraResolve ?? ((_directory: string, _source: string) => []);
+  const base = pack.extraResolve ?? (() => []);
 
   return (importerDir, source, importerFile) => {
     const fromPack = base(

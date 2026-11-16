@@ -5,17 +5,14 @@ import { cycleComponentGroups } from "../src/shared/utils/cycles.ts";
 import { nodeId } from "../src/shared/utils/node-id.ts";
 import type { PageQuery } from "./page.ts";
 
-export type FileGraphEdge = {
+type FileGraphEdge = {
   repo: string;
   file: string;
   toRepo: string;
   toFile: string;
 };
 
-export function readGraphEdges(
-  db: IndexDb,
-  hideTest: boolean,
-): FileGraphEdge[] {
+function readGraphEdges(db: IndexDb, hideTest: boolean): FileGraphEdge[] {
   return db
     .prepare<[number], FileGraphEdge>(
       `
@@ -29,7 +26,7 @@ export function readGraphEdges(
     .all(Number(hideTest));
 }
 
-export function readCycleCounts(db: IndexDb, hideTest: boolean) {
+function readCycleCounts(db: IndexDb, hideTest: boolean) {
   const edges = readGraphEdges(db, hideTest);
   const local = new Map<string, { from: string; to: string }[]>();
 

@@ -6,7 +6,6 @@ import { fileKey } from "../../ts-runtime/file-key.ts";
 import { fixture } from "./fingerprint-fixture.ts";
 import {
   captureIndexRequest,
-  indexRequestFingerprint,
   normalizeIndexRequest,
   validateIndexInputs,
 } from "./fingerprint.ts";
@@ -15,7 +14,7 @@ import type { IndexRequest } from "./types.ts";
 it("hashes source bytes even when size and mtime match, and includes the file list", async (test) => {
   const request = fixture(test);
   const file = path.join(request.cwd, "a/index.ts");
-  const initial = await indexRequestFingerprint(request);
+  const initial = (await captureIndexRequest(request)).fingerprint;
   const stat = fs.statSync(file);
   fs.writeFileSync(file, "export const value = 2;\n");
 
@@ -25,18 +24,18 @@ it("hashes source bytes even when size and mtime match, and includes the file li
     stat.mtime,
   );
 
-  assert.notEqual(await indexRequestFingerprint(request), initial);
+  assert.notEqual((await captureIndexRequest(request)).fingerprint, initial);
   fs.writeFileSync(file, "export const value = 1;\n");
-  assert.equal(await indexRequestFingerprint(request), initial);
+  assert.equal((await captureIndexRequest(request)).fingerprint, initial);
 
   fs.writeFileSync(
     path.join(request.cwd, "a/added.ts"),
     "export const added = 1;",
   );
 
-  assert.notEqual(await indexRequestFingerprint(request), initial);
+  assert.notEqual((await captureIndexRequest(request)).fingerprint, initial);
   fs.unlinkSync(path.join(request.cwd, "a/added.ts"));
-  assert.equal(await indexRequestFingerprint(request), initial);
+  assert.equal((await captureIndexRequest(request)).fingerprint, initial);
 });
 
 it("deduplicates physical source reads across overlapping roots and symlink aliases in both phases", async (test) => {
@@ -129,27 +128,31 @@ it("normalizes object order and changed paths while preserving root order and en
   };
 
   assert.deepEqual(normalizeIndexRequest(first), normalizeIndexRequest(second));
-  const version = await indexRequestFingerprint(first);
-  assert.equal(await indexRequestFingerprint(second), version);
+  const version = (await captureIndexRequest(first)).fingerprint;
+  assert.equal((await captureIndexRequest(second)).fingerprint, version);
 
   assert.notEqual(
-    await indexRequestFingerprint({
-      ...first,
-      roots: [...first.roots].reverse(),
-    }),
+    (
+      await captureIndexRequest({
+        ...first,
+        roots: [...first.roots].reverse(),
+      })
+    ).fingerprint,
     version,
   );
 
   assert.notEqual(
-    await indexRequestFingerprint({
-      ...first,
-      environment: { ...first.environment, A_VALUE: "changed" },
-    }),
+    (
+      await captureIndexRequest({
+        ...first,
+        environment: { ...first.environment, A_VALUE: "changed" },
+      })
+    ).fingerprint,
     version,
   );
 
   assert.notEqual(
-    await indexRequestFingerprint({ ...first, world: "other" }),
+    (await captureIndexRequest({ ...first, world: "other" })).fingerprint,
     version,
   );
 

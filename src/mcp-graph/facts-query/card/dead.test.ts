@@ -58,8 +58,9 @@ describe("dead", () => {
 
       const text = deadCard(src, { src: "." });
 
-      assert.ok(text.includes("dead . 1"), text);
-      assert.ok(text.includes("dead prod=1 test=1"), text);
+      assert.ok(text.includes("dead . 2"), text);
+      assert.ok(text.includes("dead prod=2 test=1"), text);
+      assert.match(text, /kinds file=1 export=0 import=0 decl=1/);
       assert.ok(text.includes("bar"), text);
 
       assert.equal(
@@ -83,7 +84,7 @@ describe("dead", () => {
 
       const text = deadCard(src, { src: "." });
 
-      assert.match(text, /b\.js:3 decl qux/);
+      assert.match(text, /b\.js\n[\s\S]*3 decl qux no-usages/);
     });
 
     it("several decls hoist the role and keep each name", () => {
@@ -158,11 +159,12 @@ describe("dead", () => {
     it("full catalog, no next", () => {
       const src = deadDecls(3);
 
-      setCardLimits(src, { DEAD_LIST: 3 });
+      setCardLimits(src, { DEAD_LIST: 4 });
 
       const text = deadCard(src, { src: "." });
 
       assert.equal(nextCount(text, "dead"), 0);
+      assert.match(text, /kinds file=1 export=0 import=0 decl=3/);
       assert.ok(text.includes("n2"), text);
     });
   });
@@ -177,8 +179,8 @@ describe("dead", () => {
 
       assert.equal(nextCount(text, "dead"), 1);
       assert.ok(text.includes('next dead({ src: ".", more: "page:'), text);
-      assert.ok(text.includes("dead . 4"), text);
-      assert.ok(text.includes("dead prod=4 test=0"), text);
+      assert.ok(text.includes("dead . 5"), text);
+      assert.ok(text.includes("dead prod=5 test=0"), text);
     });
 
     it("manual more all starts from the beginning without a second next", () => {

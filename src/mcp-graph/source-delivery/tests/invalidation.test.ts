@@ -25,7 +25,7 @@ it("resends only the changed file after its fingerprint changes", () => {
   );
 });
 
-it("retains projected continuations after computational cache eviction and rejects changed source", () => {
+it("retains projected continuations after prepared cache eviction and rejects changed source", () => {
   const source = `function selected() {\n  return '${"x".repeat(24_000)}OLD_END';\n}`;
 
   return withSourceSession(
@@ -36,7 +36,7 @@ it("retains projected continuations after computational cache eviction and rejec
 
       const projected = nextRequest(await request("callees", query));
       const expected = await replay(projected);
-      cardCache.clear();
+      cardCache.clear("prepared-cards");
 
       assert.equal(await replay(projected), expected);
 

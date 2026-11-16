@@ -1,9 +1,10 @@
 /** Кэш принадлежит одному чтению снимка; следующая публикация его не наследует. */
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { Fact } from "../../code-index/fact-graph";
+import type { Node } from "../../code-index/file-graph";
 import type { GitCommit } from "../../code-index/git";
 import type { DeclRange, RelatedFacts } from "../../sqlite/store";
-import type { DeclRow, GraphData, QuerySource } from "../types";
+import type { DeclRow, FileMap, GraphData, QuerySource } from "../types";
 import { withLibraryCatalogRead } from "../../sqlite/store";
 
 export type TypeReads = {
@@ -23,6 +24,7 @@ type ReadFrame = {
   ranges: WeakMap<GraphData, Map<string, ReadonlyMap<string, DeclRange>>>;
   types: WeakMap<QuerySource, Map<string, TypeReads>>;
   commits: WeakMap<GraphData, Map<string, GitCommit | undefined>>;
+  exporters: WeakMap<FileMap, Map<string, Node[]>>;
 };
 
 const frames = new AsyncLocalStorage<ReadFrame>();
@@ -43,6 +45,7 @@ export function withQueryRead<T>(run: () => T): T {
         ranges: new WeakMap(),
         types: new WeakMap(),
         commits: new WeakMap(),
+        exporters: new WeakMap(),
       },
       run,
     ),
@@ -112,4 +115,9 @@ export function commitReads(
   graph: GraphData,
 ): Map<string, GitCommit | undefined> | undefined {
   return readCache(frames.getStore()?.commits, graph);
+}
+
+export function exporterReads():
+  WeakMap<FileMap, Map<string, Node[]>> | undefined {
+  return frames.getStore()?.exporters;
 }

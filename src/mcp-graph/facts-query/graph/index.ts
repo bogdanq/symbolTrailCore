@@ -1,5 +1,5 @@
-/** Публичный фасад запросов графа; пути и сигнатуры сохранены. */
-export { graphQuery, frameQuery } from "./query";
+/** Публичный фасад запросов графа. */
+export { graphQuery } from "./query";
 export { resolveQuery } from "./located";
-export { usesQuery, hierarchyQuery } from "./dependencies";
+export { usesQuery } from "./dependencies";
 export { importCyclesQuery, repoCyclesQuery } from "../../import-cycles/query";

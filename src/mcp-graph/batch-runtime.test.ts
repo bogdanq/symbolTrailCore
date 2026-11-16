@@ -811,8 +811,8 @@ it(
       const deadTails: string[] = [];
 
       for (const [query, total] of [
-        [{ src: "src/dead/candidates.js", repo: "fixture" }, 81],
-        [{ src: "src/dead/", repo: "fixture" }, 81],
+        [{ src: "src/dead/candidates.js", repo: "fixture" }, 82],
+        [{ src: "src/dead/", repo: "fixture" }, 82],
       ] as const) {
         const first = await card("dead", { queries: [query] });
 
@@ -852,8 +852,9 @@ it(
           ...(first + "\n" + rest).matchAll(/\bdeadCandidate\d+\b/g),
         ].map((match) => match[0]);
 
-        assert.equal(names.length, total);
-        assert.equal(new Set(names).size, total);
+        assert.equal(names.length, total - 1);
+        assert.equal(new Set(names).size, total - 1);
+        assert.match(full, /kinds file=1 export=0 import=0 decl=81/);
         assert.doesNotMatch(full, /outsideDeadFolder/);
       }
 

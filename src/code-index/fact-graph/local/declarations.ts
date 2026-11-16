@@ -6,7 +6,7 @@ import type { BindingScope } from "../../lang/javascript/binding-scopes.ts";
 
 type LocalFactIndex = ReturnType<LocalFactIndexes["of"]>;
 
-export function findDecl(
+function findDecl(
   facts: LocalFactIndex,
   name: string,
   match: (fact: Fact) => boolean,

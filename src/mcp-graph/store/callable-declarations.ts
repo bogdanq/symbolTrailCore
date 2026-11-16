@@ -4,23 +4,6 @@ import { graphsForRepo } from "../load";
 import type { DeclRow, QuerySource } from "../types";
 import { asIndex, mapFacts, publishRepo, repoHome } from "./context";
 
-export function callableDeclsBySymbols(
-  src: QuerySource,
-  symbols: string[],
-): DeclRow[] {
-  const index = asIndex(src);
-
-  return callableDeclsByTargets(
-    src,
-    index.graphs.flatMap((graph) =>
-      symbols.map((symbol) => ({
-        symbol,
-        repo: graph.repo ?? graph.sql?.repo,
-      })),
-    ),
-  );
-}
-
 export function callableDeclsByTargets(
   src: QuerySource,
   targets: readonly { symbol: string; repo?: string }[],

@@ -1,6 +1,5 @@
 /** Живой API принадлежит одному исполнителю; внешний scope задаёт время его удержания. */
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { Node } from "../../file-graph/types.ts";
 import type { TscWorld } from "./world.ts";
 import type { TscProjectScope } from "./persistent-session/entry.ts";
 import { PersistentTscSessions } from "./persistent-session/pool.ts";
@@ -43,7 +42,6 @@ export function preparePersistentTscRun(
 
 export function persistentSession(
   root: string,
-  _fileMap: Record<string, Node>,
   world?: TscWorld,
   scope?: TscProjectScope,
 ) {

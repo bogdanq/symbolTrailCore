@@ -159,7 +159,8 @@ it("selects exact files and nested folders without neighboring prefixes in maps 
       assert.match(text, /appDirect/);
       assert.match(text, /appNested/);
       assert.doesNotMatch(text, /appNeighbor|usedOutside/);
-      assert.match(text, /dead prod=2 test=0/);
+      assert.match(text, /dead prod=4 test=0/);
+      assert.match(text, /kinds file=2 export=0 import=0 decl=2/);
     }
 
     const file = await runCardTool(
@@ -191,7 +192,8 @@ it("selects exact files and nested folders without neighboring prefixes in maps 
       },
     );
 
-    assert.match(empty, /dead prod=0 test=0/);
+    assert.match(empty, /dead prod=1 test=0/);
+    assert.match(empty, /kinds file=1 export=0 import=0 decl=0/);
   });
 });
 

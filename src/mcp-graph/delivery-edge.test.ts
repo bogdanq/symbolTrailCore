@@ -148,7 +148,7 @@ it("preserves page-looking and directive-looking raw diff lines in their origina
 
 it("splits a long Unicode source line without losing or breaking a code point", () => {
   const payload = "🙂Ж\u0301".repeat(10_000);
-  const source = `const candidate = '${payload}END';`;
+  const source = `function candidate() {\n  return '${payload}END';\n}`;
 
   return withFiles({ "a.js": source }, async (root, abs) => {
     const graph = project(
@@ -162,8 +162,8 @@ it("splits a long Unicode source line without losing or breaking a code point", 
     );
 
     const parts = await chain(graph, {
-      tool: "dead",
-      args: { queries: [{ src: "a.js" }] },
+      tool: "callees",
+      args: { queries: [{ file: "a.js", symbol: "candidate" }] },
     });
 
     assert.ok(parts.length >= 3);
@@ -171,13 +171,13 @@ it("splits a long Unicode source line without losing or breaking a code point", 
     const combined = parts.join("");
 
     assert.equal(combined.split(payload).length, 2);
-    assert.match(combined, /END';$/);
+    assert.match(combined, /END';$/m);
     assert.doesNotMatch(combined, /truncated|context limited/);
   });
 });
 
 it("replays a batch delivery tail alone or in a different batch without changing its remaining content", () => {
-  const source = `const candidate = '${"tail-payload-".repeat(2000)}END';`;
+  const source = `function candidate() {\n  return '${"tail-payload-".repeat(2000)}END';\n}`;
 
   return withFiles({ "a.js": source, "empty.js": "" }, async (root, abs) => {
     const graph = project(
@@ -191,11 +191,11 @@ it("replays a batch delivery tail alone or in a different batch without changing
       root,
     );
 
-    const query = { src: "a.js" };
+    const query = { file: "a.js", symbol: "candidate" };
 
     const batch = await runCardTool(
       graph,
-      "dead",
+      "callees",
       {
         queries: Array.from({ length: 8 }, () => query),
       },
@@ -219,7 +219,7 @@ it("replays a batch delivery tail alone or in a different batch without changing
 
     const expected = await collectDelivery(
       graph,
-      "dead",
+      "callees",
       { queries: [query] },
     );
 
@@ -246,9 +246,9 @@ it("replays a batch delivery tail alone or in a different batch without changing
 
     const resumedBatch = await collectDelivery(
       graph,
-      "dead",
+      "callees",
       {
-        queries: [resumedQuery, { src: "empty.js" }],
+        queries: [resumedQuery, { file: "empty.js", symbol: "candidate" }],
       },
     );
 
@@ -263,7 +263,7 @@ it("replays a batch delivery tail alone or in a different batch without changing
 });
 
 it("rejects malformed and nested delivery cursors and restarts a tail used for another selection", () => {
-  const source = `const candidate = '${"x".repeat(16_000)}';`;
+  const source = `function candidate() {\n  return '${"x".repeat(16_000)}';\n}`;
 
   return withFiles({ "a.js": source, "other.js": "" }, async (root, abs) => {
     const graph = project(
@@ -279,8 +279,8 @@ it("rejects malformed and nested delivery cursors and restarts a tail used for a
 
     const first = await runCardTool(
       graph,
-      "dead",
-      { queries: [{ src: "a.js" }] },
+      "callees",
+      { queries: [{ file: "a.js", symbol: "candidate" }] },
     );
 
     const request = next(delivery(first).tail);
@@ -307,7 +307,7 @@ it("rejects malformed and nested delivery cursors and restarts a tail used for a
     ]) {
       const result = await runCardTool(
         graph,
-        "dead",
+        "callees",
         {
           queries: [{ ...query, more }],
         },
@@ -322,13 +322,13 @@ it("rejects malformed and nested delivery cursors and restarts a tail used for a
 
     const changed = await runCardTool(
       graph,
-      "dead",
+      "callees",
       {
-        queries: [{ ...query, src: "other.js" }],
+        queries: [{ ...query, file: "other.js" }],
       },
     );
 
-    assert.match(changed, /^view-changed:.*\nrestart dead/);
+    assert.match(changed, /^view-changed:.*\nrestart callees/);
     assert.doesNotMatch(changed, /page:3\./);
   });
 });

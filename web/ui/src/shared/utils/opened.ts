@@ -1,9 +1,13 @@
-export type Opened = {
+type Opened = {
   column: number;
   span: number;
 };
 
-export function openedOnLine(text: string, name: string, nth = 0): Opened | undefined {
+export function openedOnLine(
+  text: string,
+  name: string,
+  nth = 0,
+): Opened | undefined {
   if (name === "") {
     return undefined;
   }
@@ -22,7 +26,11 @@ export function openedOnLine(text: string, name: string, nth = 0): Opened | unde
 }
 
 function identColumns(text: string, name: string): number[] {
-  const expression = new RegExp(`(?<![\\w$])${escapeRegExp(name)}(?![\\w$])`, "g");
+  const expression = new RegExp(
+    `(?<![\\w$])${escapeRegExp(name)}(?![\\w$])`,
+    "g",
+  );
+
   const columns: number[] = [];
 
   for (const match of text.matchAll(expression)) {

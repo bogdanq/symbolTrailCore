@@ -1,5 +1,5 @@
 /** Блоки шаблона сохраняют порядок, отступы и пустые строки публичной карточки. */
-export type CardBlock = string | readonly string[] | undefined;
+type CardBlock = string | readonly string[] | undefined;
 
 export type CardTemplate<Input> = {
   render: (input: Input) => readonly CardBlock[];
@@ -21,7 +21,7 @@ export function cardLines(...blocks: readonly CardBlock[]): string[] {
   return lines;
 }
 
-export function cardText(...blocks: readonly CardBlock[]): string {
+function cardText(...blocks: readonly CardBlock[]): string {
   return cardLines(...blocks).join("\n");
 }
 

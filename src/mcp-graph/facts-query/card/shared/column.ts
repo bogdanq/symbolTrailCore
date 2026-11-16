@@ -117,7 +117,7 @@ function identColumns(line: string, name: string): number[] {
  * `object` задан и имён несколько — `.name`, слева от точки текст без `()` кончается на `object`.
  * Иначе первое вхождение.
  */
-export function identColumnOnLine(
+function identColumnOnLine(
   line: string,
   name: string,
   object?: string,

@@ -1,14 +1,11 @@
-export { CARD_ALL, limitOf, setCardLimits, type CardLimit } from "./limits.ts";
+export { CARD_ALL, limitOf, setCardLimits } from "./limits.ts";
 
 export {
   oneLine,
   dedupeLines,
-  cardSiteLines,
   roleWord,
   errorCard,
   calleeText,
-  type NamedHit,
-  type CardSiteRow,
 } from "./lines.ts";
 
 export { groupsByRepo, repoSectionLines, type RepoSection } from "./repo.ts";
@@ -23,14 +20,8 @@ export {
   type HoistKey,
 } from "./group.ts";
 
-export { parentLabel, expandSnippet, cardSnippet } from "./snippet.ts";
+export { parentLabel, cardSnippet } from "./snippet.ts";
 
-export {
-  columnOf,
-  positionOf,
-  formatLine,
-  formatLoc,
-  identColumnOnLine,
-} from "./column.ts";
+export { columnOf, positionOf, formatLine, formatLoc } from "./column.ts";
 
-export { cardMore, type CardMore } from "./continuation.ts";
+export { cardMore } from "./continuation.ts";

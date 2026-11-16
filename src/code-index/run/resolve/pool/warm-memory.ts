@@ -94,7 +94,7 @@ export function* sourceBuffers(
   }
 }
 
-export function sourceBytes(
+function sourceBytes(
   slots: Iterable<WarmSlot>,
   retained: Iterable<SharedFiles>,
   active?: SemanticContext,

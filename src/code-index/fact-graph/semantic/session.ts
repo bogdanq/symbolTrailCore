@@ -43,7 +43,6 @@ export function openTscSession(
 
   const connection = openSessionConnection({
     root,
-    fileMap,
     world,
     scope,
     projectFiles,
@@ -64,10 +63,7 @@ export function openTscSession(
   });
 }
 
-export function fileIdOfAbs(
-  session: TscSession,
-  absPath: string,
-): string | undefined {
+function fileIdOfAbs(session: TscSession, absPath: string): string | undefined {
   absPath = session.world?.physicalPath(absPath) ?? absPath;
   const normalized = normPath(absPath);
 

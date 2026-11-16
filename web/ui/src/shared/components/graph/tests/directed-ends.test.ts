@@ -1,15 +1,10 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { directedEnds, shiftLine } from "../../graph-layout";
+import { clipDirectedEdge, shiftLine } from "../routing/geometry";
 
-it("preserves positional clipping and handles coincident or overlapping endpoints", () => {
-  const clipped = directedEnds(
-    0,
-    0,
-    4,
-    0,
-    0.5,
-    0.5,
+it("clips directed edges and handles coincident or overlapping endpoints", () => {
+  const clipped = clipDirectedEdge(
+    { fromX: 0, fromY: 0, toX: 4, toY: 0, fromHalf: 0.5, toHalf: 0.5 },
     0,
     0.4,
   );
@@ -21,13 +16,8 @@ it("preserves positional clipping and handles coincident or overlapping endpoint
   assert.equal(clipped.head, 0.4);
 
   assert.equal(
-    directedEnds(
-      0,
-      0,
-      0,
-      0,
-      0.5,
-      0.5,
+    clipDirectedEdge(
+      { fromX: 0, fromY: 0, toX: 0, toY: 0, fromHalf: 0.5, toHalf: 0.5 },
       0,
       0.4,
     ),
@@ -35,13 +25,8 @@ it("preserves positional clipping and handles coincident or overlapping endpoint
   );
 
   assert.equal(
-    directedEnds(
-      0,
-      0,
-      0.5,
-      0,
-      0.5,
-      0.5,
+    clipDirectedEdge(
+      { fromX: 0, fromY: 0, toX: 0.5, toY: 0, fromHalf: 0.5, toHalf: 0.5 },
       0,
       0.4,
     ),

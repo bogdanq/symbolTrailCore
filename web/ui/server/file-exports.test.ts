@@ -6,9 +6,6 @@ import { before, after, describe, it } from "node:test";
 import { openIndex, type IndexDb } from "../../../src/sqlite/open.ts";
 import type { Page } from "../src/api/common/types.ts";
 import type { FileExport, ExportRef } from "../src/api/exports/types.ts";
-import { exportRefs } from "../src/shared/utils/refs.ts";
-import { readChain } from "./chain.ts";
-import { readFiles } from "./files.ts";
 import { slicesMiddleware } from "./slices.ts";
 import { repoRoot } from "./sql-util.ts";
 
@@ -118,26 +115,48 @@ describe("export pages HTTP → SQLite → JSON", () => {
     );
   });
 
-  it("matches existing fact and barrel semantics before deduplication and LIMIT", async () => {
-    const rows = [...readChain(db, "app"), ...readChain(db, "other")];
-    const files = readFiles(db);
+  it("pages exact fact and barrel references after deduplication", async () => {
+    const calls: ExportRef[] = Array.from({ length: 121 }, (_, index) => ({
+      repo: "app",
+      file: "caller.js",
+      line: index + 1,
+      role: "call",
+    }));
 
-    const showcase = files.find(
-      (item) => item.repo === "app" && item.id === "showcase.js",
-    );
+    const facts: ExportRef[] = [
+      ...calls,
+      { repo: "app", file: "caller.js", line: 10, role: "read" },
+      { repo: "app", file: "caller.js", line: 10, role: "type" },
+      { repo: "app", file: "caller.js", line: 10, role: "write" },
+      { repo: "other", file: "caller.js", line: 1, role: "call" },
+    ];
 
-    assert.ok(showcase);
+    const wildcardImports: ExportRef[] = [
+      { repo: "app", file: "empty-import.js", line: 40, role: "import" },
+      { repo: "app", file: "star.js", line: 30, role: "import" },
+    ];
 
-    for (const name of ["foo", "alias", "fallback", "ghost"]) {
-      const site = showcase.exports[name];
-      assert.ok(site);
+    const expectedByName: Record<string, ExportRef[]> = {
+      foo: [
+        ...facts,
+        ...wildcardImports,
+        { repo: "app", file: "cycle-user.js", line: 50, role: "import" },
+        { repo: "app", file: "detached-user.js", line: 60, role: "import" },
+        { repo: "app", file: "direct.js", line: 21, role: "import" },
+        { repo: "other", file: "direct.js", line: 20, role: "import" },
+      ],
+      alias: [...facts, ...wildcardImports],
+      fallback: [...wildcardImports],
+      ghost: [{ repo: "app", file: "ghost-user.js", line: 80, role: "import" }],
+    };
 
-      const expected = exportRefs(
-        rows,
-        "app",
-        site,
-        name,
-        files,
+    for (const [name, expected] of Object.entries(expectedByName)) {
+      expected.sort(
+        (a, b) =>
+          a.repo.localeCompare(b.repo) ||
+          a.file.localeCompare(b.file) ||
+          a.line - b.line ||
+          a.role.localeCompare(b.role),
       );
 
       const collected: ExportRef[] = [];
@@ -295,16 +314,15 @@ describe("export pages HTTP → SQLite → JSON", () => {
   });
 
   it("falls back to the named declaration when the showcase line is not a declaration", async () => {
-    const rows = [...readChain(db, "app"), ...readChain(db, "other")];
-    const files = readFiles(db);
-
-    const expected = exportRefs(
-      rows,
-      "app",
-      { file: "decl.js", line: 99 },
-      "foo",
-      files,
-    );
+    const expected: ExportRef[] = [
+      { repo: "app", file: "caller.js", line: 998, role: "call" },
+      { repo: "app", file: "cycle-user.js", line: 50, role: "import" },
+      { repo: "app", file: "detached-user.js", line: 60, role: "import" },
+      { repo: "app", file: "direct.js", line: 21, role: "import" },
+      { repo: "app", file: "empty-import.js", line: 40, role: "import" },
+      { repo: "app", file: "star.js", line: 30, role: "import" },
+      { repo: "other", file: "direct.js", line: 20, role: "import" },
+    ];
 
     const result = await page<ExportRef>("export-refs", {
       file: "detached.js",

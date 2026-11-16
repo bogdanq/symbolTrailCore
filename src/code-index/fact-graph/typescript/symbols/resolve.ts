@@ -8,6 +8,8 @@ import { assignmentValue } from "../declarations/assignment-value.ts";
 import { unwrittenSymbol } from "./writes.ts";
 import { canFollowSymbol, stampable } from "./kinds.ts";
 import { propertySymbolOrigin } from "./property.ts";
+import { declarationsForAccess } from "../declarations/property-symbol.ts";
+import { hitForHandle } from "../declarations/handle.ts";
 
 export type SymbolOrigin = { symbol: Symbol; hit?: OriginHit };
 
@@ -17,6 +19,25 @@ function resolvedSymbolOrigin(
   symbol: Symbol,
   followPropertyValues: boolean,
 ): SymbolOrigin | undefined {
+  if (symbol.flags & SymbolFlags.Accessor) {
+    const handle = declarationsForAccess(
+      symbol,
+      followPropertyValues ? "read" : "write",
+    )[0];
+
+    if (!handle) return undefined;
+
+    return {
+      symbol,
+      hit: hitForHandle(
+        session,
+        factsMap,
+        symbol,
+        handle,
+      ),
+    };
+  }
+
   if (!followPropertyValues) {
     const handle = symbol.valueDeclaration ?? symbol.declarations[0];
     const declaration = handle?.resolve(session.project);

@@ -14,12 +14,7 @@ import type { BindingScopes } from "./binding-scopes.ts";
 
 export { emptyDraft, exportDraftFromRoot } from "./export-draft.ts";
 
-export type {
-  DraftBinding,
-  NamedExportDraft,
-  FromExportDraft,
-  ExportDraft,
-} from "./export-draft.ts";
+export type { ExportDraft } from "./export-draft.ts";
 
 export type ModuleParse = {
   imports: RawImport[];

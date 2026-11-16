@@ -4,6 +4,8 @@ import { it } from "node:test";
 import {
   openIndex,
   sqlAreaFacts,
+  sqlBindingDeclarations,
+  sqlFileDeclarations,
   sqlUnusedDecls,
   writeRepo,
   type IndexDb,
@@ -34,6 +36,39 @@ function observePlans(db: IndexDb): string[][] {
   return plans;
 }
 
+it("читает пакет объявлений по file_id до декодирования fact", (t) => {
+  const db = openIndex(":memory:");
+  t.after(() => db.close());
+
+  writeRepo(
+    db,
+    "app",
+    planFixture().maps,
+    { root: "/app", at: "one" },
+  );
+
+  const plans = observePlans(db);
+
+  const files = [
+    { repo: "app", file: "a.ts" },
+    { repo: "app", file: "missing.ts" },
+  ];
+
+  assert.ok(sqlFileDeclarations(db, files).length > 0);
+  sqlBindingDeclarations(db, files);
+
+  for (const plan of plans.slice(0, 2)) {
+    assert.ok(
+      plan.some((step) =>
+        step.includes(
+          "SEARCH hit USING INDEX fact_file_line (repo=? AND file_id=?)",
+        ),
+      ),
+      plan.join("\n"),
+    );
+  }
+});
+
 it("ищет dead внутри выбранных file_id до коррелированных проверок использования", (t) => {
   const db = openIndex(":memory:");
   t.after(() => db.close());
@@ -60,7 +95,7 @@ it("ищет dead внутри выбранных file_id до коррелир�
   assert.ok(
     plan.some((step) =>
       step.includes(
-        "SEARCH hit USING INDEX fact_file_line (repo=? AND file_id=?)",
+        "SEARCH f USING INDEX fact_file_line (repo=? AND file_id=?)",
       ),
     ),
     plan.join("\n"),

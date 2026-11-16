@@ -1,4 +1,7 @@
-import { createElement, type SyntaxHighlighterProps } from "react-syntax-highlighter";
+import {
+  createElement,
+  type SyntaxHighlighterProps,
+} from "react-syntax-highlighter";
 
 type HighlightRows = Parameters<
   NonNullable<SyntaxHighlighterProps["renderer"]>
@@ -6,12 +9,12 @@ type HighlightRows = Parameters<
 
 type HighlightNode = HighlightRows[number];
 
-export type SourceLine = {
+type SourceLine = {
   line: number;
   text: string;
 };
 
-export type TextRange = {
+type TextRange = {
   start: number;
   end: number;
 };
@@ -85,7 +88,9 @@ export function lineDomId(path: string, lineNumber: number): string {
 }
 
 export function termPattern(terms: readonly string[]): RegExp | null {
-  const needles = terms.map((term) => term.trim()).filter((term) => term.length > 0);
+  const needles = terms
+    .map((term) => term.trim())
+    .filter((term) => term.length > 0);
 
   if (needles.length === 0) {
     return null;
@@ -101,7 +106,12 @@ export function renderMarked(
 ) {
   return props.rows.map((row, index) => {
     return createElement({
-      node: markNode(row, pattern, range, 0).node,
+      node: markNode(
+        row,
+        pattern,
+        range,
+        0,
+      ).node,
       stylesheet: props.stylesheet,
       useInlineStyles: props.useInlineStyles,
       key: `code-segment-${index}`,
@@ -119,7 +129,12 @@ function markNode(
     return { node, offset };
   }
 
-  const marked = markChildren(node.children, pattern, range, offset);
+  const marked = markChildren(
+    node.children,
+    pattern,
+    range,
+    offset,
+  );
 
   return {
     node: {
@@ -147,13 +162,26 @@ function markChildren(
     }
 
     if (child.type === "text" && typeof child.value === "string") {
-      next.push(...cutText(child.value, cursor, range, pattern));
+      next.push(
+        ...cutText(
+          child.value,
+          cursor,
+          range,
+          pattern,
+        ),
+      );
+
       cursor += child.value.length;
 
       continue;
     }
 
-    const marked = markNode(child, pattern, range, cursor);
+    const marked = markNode(
+      child,
+      pattern,
+      range,
+      cursor,
+    );
 
     next.push(marked.node);
     cursor = marked.offset;
@@ -168,7 +196,12 @@ function cutText(
   range: TextRange | null,
   pattern: RegExp | null,
 ): HighlightNode[] {
-  const pieces = rangePieces(value, offset, range);
+  const pieces = rangePieces(
+    value,
+    offset,
+    range,
+  );
+
   const nodes: HighlightNode[] = [];
 
   for (const piece of pieces) {
@@ -271,6 +304,7 @@ function splitText(value: string, pattern: RegExp): HighlightNode[] {
         },
       ],
     });
+
     last = index + match[0].length;
   }
 

@@ -11,7 +11,7 @@ import { withFiles } from "../fixture.ts";
 
 for (const extension of ["js", "ts"]) {
   for (const kind of ["named", "namespace", "default"]) {
-    it(`keeps an import-only declaration live in maps and SQLite (${extension}, ${kind})`, () => {
+    it(`does not keep a declaration live through an unused import (${extension}, ${kind})`, () => {
       const leaf = `a.${extension}`;
 
       return withFiles(
@@ -74,10 +74,12 @@ for (const extension of ["js", "ts"]) {
             );
 
             assert.equal(stored, memory);
-            assert.match(stored, /^dead .* 2$/m);
+            assert.match(stored, /^dead .* 5$/m);
+            assert.match(stored, /kinds file=0 export=2 import=0 decl=3/);
             assert.match(stored, /unused/);
             assert.match(stored, /renamed/);
-            assert.doesNotMatch(stored, /\btarget\b/);
+            assert.match(stored, /target unused-export/);
+            assert.match(stored, /target no-usages/);
           }
 
           finally {

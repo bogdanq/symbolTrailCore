@@ -8,6 +8,7 @@ import { graphFromMaps } from "../../load";
 import { file, sample, sampleTestTag } from "../fixtures.ts";
 import type { FactsMap } from "../../../code-index/fact-graph/index";
 import type { FileMap } from "../../types";
+import { collectUnusedCatalog } from "./unused/model";
 
 describe("graph", () => {
   it("sites are call/ref/import of the name", () => {
@@ -589,7 +590,7 @@ describe("graph", () => {
     assert.equal(find?.lib, undefined);
   });
 
-  it("hierarchy callee shows the lib card", () => {
+  it("callee shows the lib card", () => {
     const g = graphFromMaps(
       { "a.js": file("a.js") },
       {
@@ -628,10 +629,10 @@ describe("graph", () => {
     const env = graphQuery(g, {
       file: "a.js",
       symbol: "run",
-      view: "hierarchy",
+      view: "depends",
     });
 
-    const foo = env.callees?.find((s) => s.name === "foo");
+    const foo = env.sites.find((s) => s.name === "foo");
 
     assert.deepEqual(foo?.lib, {
       pkg: "left",
@@ -909,22 +910,7 @@ describe("unused / implementations", () => {
 
     assert.ok(!env.sites.some((s) => s.symbol === "c.js/E//meth/method"));
 
-    const unused = graphQuery(g, {
-      file: "a.js",
-      symbol: "meth",
-      view: "unused",
-    });
-
-    assert.ok((unused.count ?? 0) > 0);
-    assert.ok((unused.counts?.prod ?? 0) > 0);
-
-    assert.ok(
-      unused.sites.some(
-        (s) => s.role === "decl" && s.symbol === "b.js/D//meth/method",
-      ),
-    );
-
-    const catalog = graphQuery(g, { file: "a.js", view: "unused" });
+    const catalog = collectUnusedCatalog(g, [{ id: "a.js", graph: g }]);
 
     assert.equal(
       catalog.hits?.some((h) => h.symbol === "a.js/C//meth/method"),
@@ -954,104 +940,5 @@ describe("file impact / view file / cursor", () => {
     assert.ok(!env.sites.some((s) => s.role === "decl"));
     const viaImpact = graphQuery(sample(), { file: "a.js", view: "impact" });
     assert.deepEqual(viaImpact.sites, env.sites);
-  });
-
-  it("graph files without symbol unions usedBy of each file", () => {
-    const g = graphFromMaps(
-      {
-        "a.js": file("a.js", {
-          exports: { foo: { file: "a.js", line: 1 } },
-          in: [{ from: "b.js", kind: "import", specifiers: ["foo"], line: 1 }],
-        }),
-        "b.js": file("b.js", {
-          out: [{ to: "a.js", kind: "import", specifiers: ["foo"] }],
-        }),
-        "c.js": file("c.js", {
-          exports: { bar: { file: "c.js", line: 1 } },
-          in: [{ from: "d.js", kind: "import", specifiers: ["bar"], line: 1 }],
-        }),
-        "d.js": file("d.js", {
-          out: [{ to: "c.js", kind: "import", specifiers: ["bar"] }],
-        }),
-      },
-      {
-        "a.js": {
-          facts: [
-            {
-              role: "decl",
-              name: "foo",
-              symbol: "a.js///foo/function",
-              line: 1,
-              declKind: "function",
-            },
-          ],
-        },
-        "b.js": {
-          facts: [
-            {
-              role: "call",
-              name: "foo",
-              symbol: "b.js//x/foo/call",
-              line: 2,
-              origin: { file: "a.js", symbol: "a.js///foo/function" },
-            },
-          ],
-        },
-        "c.js": {
-          facts: [
-            {
-              role: "decl",
-              name: "bar",
-              symbol: "c.js///bar/function",
-              line: 1,
-              declKind: "function",
-            },
-          ],
-        },
-        "d.js": {
-          facts: [
-            {
-              role: "call",
-              name: "bar",
-              symbol: "d.js//x/bar/call",
-              line: 2,
-              origin: { file: "c.js", symbol: "c.js///bar/function" },
-            },
-          ],
-        },
-      },
-      { root: "/proj" },
-    );
-
-    const env = graphQuery(g, { files: ["a.js", "c.js"] });
-    assert.equal(env.error, undefined);
-
-    assert.ok(
-      env.sites.some(
-        (s) => s.file === "b.js" && s.role === "call" && s.name === "foo",
-      ),
-    );
-
-    assert.ok(
-      env.sites.some(
-        (s) => s.file === "b.js" && s.role === "import" && s.name === "foo",
-      ),
-    );
-
-    assert.ok(
-      env.sites.some(
-        (s) => s.file === "d.js" && s.role === "call" && s.name === "bar",
-      ),
-    );
-
-    assert.ok(
-      env.sites.some(
-        (s) => s.file === "d.js" && s.role === "import" && s.name === "bar",
-      ),
-    );
-
-    const one = graphQuery(g, { files: ["a.js"] });
-    const viaFile = graphQuery(g, { file: "a.js" });
-    assert.deepEqual(one.sites, viaFile.sites);
   });
 });

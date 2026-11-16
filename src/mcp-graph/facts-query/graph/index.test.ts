@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { frameQuery, graphQuery, resolveQuery } from "../index.ts";
+import { graphQuery, resolveQuery } from "../index.ts";
 import { graphFromMaps } from "../../load";
 import { file, sample } from "../fixtures.ts";
 import type { FactsMap } from "../../../code-index/fact-graph/index";
@@ -19,47 +19,6 @@ describe("graph", () => {
     assert.equal(env.of?.span_start, 0);
     assert.equal(env.of?.span_end, 20);
     assert.deepEqual(env.sites, []);
-  });
-
-  it("frame caps at 20 unique file-line-role", () => {
-    const facts: FactsMap["x"] = { facts: [] };
-
-    for (let i = 1; i <= 25; i++) {
-      facts.facts.push({
-        role: "call",
-        name: "foo",
-        symbol: `b.js/main//foo/call`,
-        line: i,
-        inFunction: "main",
-        origin: { file: "a.js", symbol: "a.js///foo/function" },
-      });
-    }
-
-    const g = graphFromMaps(
-      {
-        "a.js": file("a.js", { exports: { foo: { file: "a.js", line: 1 } } }),
-        "b.js": file("b.js"),
-      },
-      {
-        "a.js": {
-          facts: [
-            {
-              role: "decl",
-              name: "foo",
-              symbol: "a.js///foo/function",
-              line: 1,
-              declKind: "function",
-            },
-          ],
-        },
-        "b.js": facts,
-      },
-      { root: "/proj" },
-    );
-
-    const env = frameQuery(g, { file: "a.js", symbol: "foo" });
-    assert.equal(env.sites.length, 20);
-    assert.equal(env.truncated, true);
   });
 
   it("caps 40 unique file-line-role", () => {
@@ -768,47 +727,7 @@ describe("file impact / view file / cursor", () => {
   });
 });
 
-describe("hierarchy", () => {
-  it("hierarchy: callers in b.js, callees bar() in body of foo; not a cone", () => {
-    const g = sample();
-
-    g.factsMap["a.js"].facts.push({
-      role: "call",
-      name: "baz",
-      symbol: "a.js/bar//baz/call",
-      line: 8,
-      inFunction: "bar",
-      parent: "a.js///bar/function",
-    });
-
-    const env = graphQuery(g, {
-      file: "a.js",
-      symbol: "foo",
-      view: "hierarchy",
-    });
-
-    assert.ok(
-      env.sites.some(
-        (s) => s.file === "b.js" && s.role === "call" && s.name === "foo",
-      ),
-    );
-
-    const callees = env.callees ?? [];
-
-    assert.ok(
-      callees.some(
-        (s) =>
-          s.name === "bar" &&
-          s.file === "a.js" &&
-          s.parent === "a.js///foo/function",
-      ),
-    );
-
-    assert.ok(!callees.some((s) => s.name === "baz"));
-    assert.ok(!env.sites.some((s) => s.name === "bar"));
-    assert.ok(!callees.some((s) => s.file === "b.js" && s.name === "foo"));
-  });
-
+describe("graph site filters", () => {
   it("page drops argument refs of hashDirtyIds(fileMap, prev) and keeps another fileMap ref", () => {
     const origin = { file: "a.js", symbol: "a.js///hashDirtyIds/function" };
 
@@ -1536,98 +1455,6 @@ describe("hierarchy", () => {
     assert.equal(summary.sites.length, 0);
     assert.equal(summary.truncated, undefined);
     assert.equal(summary.cursor, undefined);
-  });
-});
-
-describe("format skeleton", () => {
-  it("view file returns decl headers and drops ref and call", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "facts-skeleton-"));
-
-    try {
-      const aPath = path.join(root, "a.js");
-
-      fs.writeFileSync(
-        aPath,
-        "export function foo() {\n  return bar;\n  baz();\n}\n",
-      );
-
-      const g = graphFromMaps(
-        {
-          "a.js": file("a.js", {
-            absPath: aPath,
-            exports: { foo: { file: "a.js", line: 1 } },
-          }),
-        },
-        {
-          "a.js": {
-            facts: [
-              {
-                role: "decl",
-                name: "foo",
-                symbol: "a.js///foo/function",
-                line: 1,
-                declKind: "function",
-                signature: "function foo()",
-              },
-              {
-                role: "ref",
-                name: "bar",
-                symbol: "a.js/foo//bar/ref",
-                line: 2,
-                inFunction: "foo",
-              },
-              {
-                role: "call",
-                name: "baz",
-                symbol: "a.js/foo//baz/call",
-                line: 3,
-                inFunction: "foo",
-              },
-            ],
-          },
-        },
-        { root },
-      );
-
-      const env = graphQuery(g, {
-        file: "a.js",
-        view: "file",
-        format: "skeleton",
-        include: ["snippet"],
-      });
-
-      assert.deepEqual(env.decls, [
-        { name: "foo", line: 1, signature: "function foo()" },
-      ]);
-
-      assert.deepEqual(env.sites, []);
-      assert.equal(env.count, 1);
-      assert.equal(env.of?.file, "a.js");
-      assert.equal(env.of?.role, "file");
-      assert.equal(JSON.stringify(env).includes("snippet"), false);
-    }
-
-    finally {
-      fs.rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  it("impact with skeleton does not turn callers into decls", () => {
-    const env = graphQuery(sample(), {
-      file: "a.js",
-      symbol: "foo",
-      view: "impact",
-      format: "skeleton",
-    });
-
-    assert.deepEqual(env.sites, []);
-    assert.equal(env.count, 0);
-    assert.equal(env.decls?.length ?? 0, 0);
-    assert.equal(env.of?.file, "a.js");
-    assert.equal(env.of?.name, "foo");
-    assert.equal(env.of?.role, "decl");
-    assert.equal(env.total, undefined);
-    assert.equal(env.truncated, undefined);
   });
 });
 

@@ -80,7 +80,7 @@ server.registerTool(
   "dead",
   {
     description:
-      "Unused-code candidates in an indexed file or folder. Returns a text card.",
+      "Static unused-code candidates grouped as declarations, import bindings, exports and files without incoming uses. Possible entry files and unresolved exports stay uncertain. Returns a text card.",
     inputSchema: toolInputSchemas.dead,
   },
   async (args) => cardResult("dead", args as Record<string, unknown>),

@@ -1,7 +1,7 @@
 /** Обход import_clause: локальное имя и имя во from. Без source и без графа. */
 import type Parser from "tree-sitter";
 
-export type ImportLocal = {
+type ImportLocal = {
   /** `b` в `{ a as b }` / default identifier / `ns` в `* as ns` */
   local: string;
   /** `a` во from; default → `"default"`; `* as ns` → `"*"` */

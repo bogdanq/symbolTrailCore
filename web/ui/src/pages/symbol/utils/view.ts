@@ -6,7 +6,7 @@ import { buildChain } from "./chain";
 import type { ChainNode } from "./chain";
 import { indexOrigins, symbolLocation } from "./origins";
 
-export type SymbolGraph = {
+type SymbolGraph = {
   nodes: CanvasNode[];
   edges: CanvasEdge[];
   chain: ChainNode[];
@@ -14,7 +14,7 @@ export type SymbolGraph = {
 
 export const CHAIN_DEPTH = 5;
 
-export type PlaceGroup = {
+type PlaceGroup = {
   form: string;
   places: SymbolPlace[];
 };

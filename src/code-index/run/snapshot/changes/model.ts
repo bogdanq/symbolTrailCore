@@ -25,7 +25,7 @@ export type IndexDelta = {
 };
 
 /** Список путей пуст и blame живой. Факты не читать. `fileIds` — id для resolve, без слоёв. */
-export type IndexQuiet = {
+type IndexQuiet = {
   kind: typeof INDEX_CHANGE_KIND.quiet;
   fileIds: string[];
 };

@@ -43,7 +43,10 @@ export function resolutionInputs(
         : createHash("sha256").update(fs.readFileSync(file)).digest("hex");
     }
 
-    catch {
+    catch (error: unknown) {
+      if (error instanceof Error && "code" in error && error.code === "EISDIR")
+        throw error;
+
       result[file] = null;
     }
   }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { layoutHeat } from "../../graph-layout";
+import { layoutHeat } from "../layout/heat";
 
 describe("layoutHeat", () => {
   it("nests heat files while preserving metric sizes and empty inputs", () => {

@@ -1,6 +1,6 @@
 export type CacheRead<Value> = { hit: true; value: Value } | { hit: false };
 
-export type NamespaceStorage<Value> = {
+type NamespaceStorage<Value> = {
   get: (key: string, now?: number) => CacheRead<Value>;
   set: (key: string, value: Value, now?: number) => void;
   clear: () => void;

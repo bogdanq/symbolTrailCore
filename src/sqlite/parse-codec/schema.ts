@@ -1,6 +1,6 @@
 import type { ParsedFile } from "../../code-index/run/parse/parse-pool.ts";
 
-export type ParsedMetadata = Omit<ParsedFile, "facts" | "scopes">;
+type ParsedMetadata = Omit<ParsedFile, "facts" | "scopes">;
 
 export function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -21,7 +21,22 @@ export function isParsedFile(value: unknown): value is ParsedFile {
     record(value.draft.local) &&
     Array.isArray(value.draft.bindings) &&
     Array.isArray(value.draft.named) &&
-    Array.isArray(value.draft.from)
+    Array.isArray(value.draft.from) &&
+    value.draft.from.every(
+      (clause: unknown) =>
+        record(clause) && validExportNamespace(clause.namespace),
+    )
+  );
+}
+
+function validExportNamespace(value: unknown): boolean {
+  return (
+    value === undefined ||
+    (record(value) &&
+      typeof value.name === "string" &&
+      typeof value.line === "number" &&
+      Number.isSafeInteger(value.line) &&
+      value.line > 0)
   );
 }
 

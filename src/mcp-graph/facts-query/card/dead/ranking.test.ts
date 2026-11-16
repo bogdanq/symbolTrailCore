@@ -61,7 +61,7 @@ function catalogNames(text: string): string[] {
       /^\s+(?:\S+:)?\d+(?::\d+)?(?:-\d+)?\s+(?:decl\s+)?([\w$]+)/gm,
     ),
     (match) => match[1]!,
-  );
+  ).filter((name) => name !== "file");
 }
 
 function catalogPages(src: QuerySource, args: DeadArgs): string[] {
@@ -130,7 +130,7 @@ for (const extension of ["js", "ts"]) {
 
       assert.deepEqual(sqlPages, memoryPages);
 
-      assert.deepEqual(catalogNames(memoryPages[0]!), expected.slice(0, 4));
+      assert.deepEqual(catalogNames(memoryPages[0]!), expected.slice(0, 3));
 
       assert.deepEqual(memoryPages.flatMap(catalogNames), expected);
 
@@ -141,7 +141,7 @@ for (const extension of ["js", "ts"]) {
 
       assert.match(
         memoryPages[0]!,
-        new RegExp(`dead prod=${expected.length} test=0`),
+        new RegExp(`dead prod=${expected.length + 1} test=0`),
       );
 
       assert.doesNotMatch(

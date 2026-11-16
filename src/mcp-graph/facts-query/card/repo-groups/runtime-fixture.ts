@@ -4,7 +4,11 @@ import * as path from "node:path";
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { openIndex, writeRepo } from "../../../../sqlite/store.ts";
+import {
+  openIndex,
+  readPublication,
+  writeRepo,
+} from "../../../../sqlite/store.ts";
 import {
   withIntegrationFixture,
   type IntegrationFixture,
@@ -71,6 +75,8 @@ export function withRuntimeFixture(
           path.join(root, ".SymbolTrail/db/fixture/index.sqlite"),
         );
 
+        const meta = { ...fixture.maps.meta, world: "fixture" };
+
         try {
           for (const [index, graph] of fixture.maps.graphs.entries()) {
             const repo = graph.repo ?? fixture.names[index];
@@ -96,6 +102,8 @@ export function withRuntimeFixture(
               { root: graph.meta.root, at: "runtime-grouping" },
             );
           }
+
+          meta.version = readPublication(db);
         }
 
         finally {
@@ -124,6 +132,8 @@ export function withRuntimeFixture(
 
         await run({
           ...fixture,
+          maps: { ...fixture.maps, meta },
+          sql: { ...fixture.sql, meta },
           client,
           root,
           env,

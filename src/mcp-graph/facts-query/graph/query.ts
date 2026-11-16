@@ -2,7 +2,6 @@
 import { asIndex } from "../../load";
 import { exactFileToken, parseQuery } from "../../parse-query";
 import {
-  FRAME_CAP,
   factToSite,
   factsFail,
   type FactsEnvelope,
@@ -10,7 +9,7 @@ import {
   type QuerySource,
 } from "../../types";
 import { withQueryRead } from "../../store";
-import { finishUnusedSymbol, impactSites, unusedCatalogQuery } from "../sites";
+import { impactSites } from "../sites";
 import {
   factsOf,
   filterTestFiles,
@@ -20,8 +19,7 @@ import {
   queryCap,
 } from "../shared";
 import { resolveQuery, withLocated } from "./located";
-import { hierarchyQuery, importEnvelope, usesQuery } from "./dependencies";
-import { filesImpactQuery, skeletonEnvelope } from "./files";
+import { importEnvelope, usesQuery } from "./dependencies";
 import { metricEnvelope } from "./metric";
 import { boundaryEnvelope } from "./boundary";
 import { attachGitIssue } from "./git";
@@ -45,45 +43,19 @@ function graphQueryCore(src: QuerySource, filled: FactsQuery): FactsEnvelope {
 
   if (filled.format === "boundary") return boundaryEnvelope(src, filled);
 
-  if (filled.format === "skeleton")
-    return skeletonEnvelope(
-      src,
-      filled,
-      view,
-    );
-
   if (filled.format === "metric") return metricEnvelope(src, filled);
 
-  if (view === "unused" && !filled.symbol && filled.line == null) {
-    return unusedCatalogQuery(src, filled);
+  if (!filled.file && !filled.symbol) {
+    return factsFail("Укажи file или symbol");
   }
 
-  if (!filled.files?.length && !filled.file && !filled.symbol) {
-    return factsFail("Укажи file, symbol или files");
-  }
-
-  if (
-    view === "impact" &&
-    filled.file == null &&
-    !filled.symbol &&
-    filled.line == null &&
-    (filled.files?.length ?? 0) > 1
-  ) {
-    return filesImpactQuery(src, filled);
-  }
-
-  const file = filled.file ?? filled.files?.[0];
-  const query = { ...filled, file };
+  const query = { ...filled };
 
   if (view === "find") return resolveQuery(src, query);
-
-  if (view === "neighbors") return frameQuery(src, query);
 
   if (view === "import") return importEnvelope(src, query);
 
   if (view === "depends") return usesQuery(src, query);
-
-  if (view === "hierarchy") return hierarchyQuery(src, query);
 
   return withLocated(
     src,
@@ -121,15 +93,6 @@ function graphQueryCore(src: QuerySource, filled: FactsQuery): FactsEnvelope {
         located,
       );
 
-      if (view === "unused")
-        return finishUnusedSymbol(
-          src,
-          query,
-          of,
-          raw,
-          cap,
-        );
-
       return finish(
         src,
         query,
@@ -162,15 +125,5 @@ export function graphQuery(src: QuerySource, q: FactsQuery): FactsEnvelope {
         env,
       ),
     );
-  });
-}
-
-export function frameQuery(src: QuerySource, q: FactsQuery): FactsEnvelope {
-  return graphQuery(src, {
-    ...q,
-    view: undefined,
-    via: undefined,
-    cap: Math.min(q.cap ?? FRAME_CAP, FRAME_CAP),
-    limit: Math.min(q.limit ?? FRAME_CAP, FRAME_CAP),
   });
 }

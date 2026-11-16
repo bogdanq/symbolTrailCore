@@ -4,7 +4,6 @@ import type { Fact } from "../../code-index/fact-graph/index";
 import type { Chunk } from "../../code-index/chunk";
 import { asIndex, graphsForRepo } from "../load";
 import { attachFactSnippets } from "../snippet";
-import { fileNear, resolveFileId } from "../point";
 import {
   allFacts as storeAllFacts,
   declsNamed as storeDeclsNamed,
@@ -14,7 +13,6 @@ import {
 import {
   FACTS_CAP,
   factSiteKey,
-  factsFail,
   type DeclRow,
   type CompactSite,
   type FactPoint,
@@ -267,50 +265,7 @@ export function usageCounts(
 
 export type ResolvedFile = { id: string; graph: GraphData };
 
-export function queryFileIds(
-  src: QuerySource,
-  q: FactsQuery,
-): { files: ResolvedFile[] } | { error: FactsEnvelope } {
-  const index = asIndex(src);
-  const graphs = q.repo ? [graphForRepo(index, q.repo)] : index.graphs;
-  const wanted = q.files?.length ? q.files : q.file ? [q.file] : [];
-
-  if (wanted.length) {
-    const found: ResolvedFile[] = [];
-
-    for (const f of wanted) {
-      for (const graph of graphs) {
-        const id = resolveFileId(graph.fileMap, f);
-
-        if (id && !found.some((r) => r.id === id && r.graph === graph)) {
-          found.push({ id, graph });
-        }
-      }
-    }
-
-    if (!found.length) {
-      const first = wanted[0] ?? "";
-
-      const near = graphs
-        .flatMap((g) => fileNear(g.fileMap, first))
-        .slice(0, 5);
-
-      return { error: factsFail(`Файл не найден: ${first}`, { near }) };
-    }
-
-    return { files: found };
-  }
-
-  const graph = graphForRepo(index, q.repo);
-
-  return {
-    files: Object.keys(graph.fileMap)
-      .sort()
-      .map((id) => ({ id, graph })),
-  };
-}
-
-export function fileListFields(
+function fileListFields(
   rows: { file: string }[],
   truncated: boolean,
 ): { files?: string[]; truncated?: true } {
@@ -697,7 +652,7 @@ function summaryEnvelope(
 }
 
 /** Смещение страницы. Нет ключа, отрицательное и нецелое — 0. */
-export function pageStart(cursor: number | undefined): number {
+function pageStart(cursor: number | undefined): number {
   if (cursor == null || !Number.isInteger(cursor) || cursor < 0) return 0;
 
   return cursor;

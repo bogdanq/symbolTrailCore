@@ -9,7 +9,7 @@ export type ChainNode = {
   originRepo: string | null;
 };
 
-export type ChainLink = {
+type ChainLink = {
   from: string;
   to: string;
   role: "call" | "ref";

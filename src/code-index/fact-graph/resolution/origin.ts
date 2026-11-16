@@ -17,7 +17,7 @@ export { needsOrigin, hasOriginHoles, hasNameOverrides } from "./holes.ts";
 
 export { indexRootOf, normPath } from "./paths.ts";
 
-export { identOffset, lineStarts } from "./origin-position.ts";
+export { identOffset } from "./origin-position.ts";
 
 const DECLARATION_PRIORITY: Partial<Record<DeclKind, number>> = {
   function: 0,

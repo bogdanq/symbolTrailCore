@@ -5,7 +5,7 @@ import { withFixture } from "../../../../test/pipeline.ts";
 import { buildFileGraph } from "../../../file-graph/build.ts";
 import { createJavascriptPack } from "../../../lang/index.ts";
 import { buildFactsMap } from "../../builder/build.ts";
-import { libCards, packageName } from "../cards.ts";
+import { libCards } from "../cards.ts";
 
 for (const extension of ["js", "ts"]) {
   for (const manifest of [
@@ -58,11 +58,6 @@ ${unionDoc}export function mixed(${unionParameter}) { return value.shared; }`,
           assert.equal(mixed.targetCandidates?.targets.length, 1);
           assert.equal(mixed.targetCandidates?.targets[0]?.kind, "indexed");
           assert.deepEqual(libCards(facts), []);
-
-          assert.equal(
-            packageName(`${root}/node_modules/missing/index.d.ts`),
-            undefined,
-          );
         },
       );
     });

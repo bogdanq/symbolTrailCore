@@ -81,26 +81,3 @@ export function createSnapshotResolver(
     ),
   );
 }
-
-/** Позиционный вход сохранён для существующих потребителей. */
-export function resolveAcross(
-  importer: Importer & { repo: string },
-  source: string,
-  snapshots: RootSnapshot[],
-  extraResolve: ResolveOptions["extraResolve"],
-  extensions: string[],
-  indexFiles: string[],
-  files?: ReadonlyMap<string, ResolvedFile>,
-): ResolvedFile | null {
-  return resolveSnapshotImport(
-    importer,
-    source,
-    {
-      snapshots,
-      extraResolve,
-      extensions,
-      indexFiles,
-      files,
-    },
-  );
-}

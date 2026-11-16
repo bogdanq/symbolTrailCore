@@ -7,7 +7,10 @@ import type {
   StoredDecl,
 } from "../types";
 import { declarationsFromRows } from "./fact-results";
-import { selectedFactRows } from "./fact-selection";
+import {
+  selectedFactRows,
+  selectedFileDeclarationRows,
+} from "./fact-selection";
 
 export {
   sqlNamedDeclarations,
@@ -18,14 +21,7 @@ export function sqlFileDeclarations(
   db: IndexDb,
   files: readonly FactFile[],
 ): StoredDecl[] {
-  const rows = Array.from(
-    selectedFactRows(
-      db,
-      files.map((file) => [file.repo, file.file]),
-      "repo, file",
-      "s.repo = f.repo AND s.file = f.file AND f.role = 'decl'",
-    ),
-  );
+  const rows = Array.from(selectedFileDeclarationRows(db, files));
 
   return declarationsFromRows(db, rows);
 }
@@ -35,12 +31,10 @@ export function sqlBindingDeclarations(
   files: readonly FactFile[],
 ): StoredDecl[] {
   const rows = Array.from(
-    selectedFactRows(
+    selectedFileDeclarationRows(
       db,
-      files.map((file) => [file.repo, file.file]),
-      "repo, file",
-      `s.repo = f.repo AND s.file = f.file
-       AND f.role = 'decl' AND f.decl_kind IN ('variable', 'parameter')`,
+      files,
+      "AND f.decl_kind IN ('variable', 'parameter')",
     ),
   );
 

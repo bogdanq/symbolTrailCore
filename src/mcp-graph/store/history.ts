@@ -21,7 +21,7 @@ export function shaPoints(
   return graph.gitMap?.sha_points[sha] ?? [];
 }
 
-export function shasForIssue(graph: GraphData, issueId: string): string[] {
+function shasForIssue(graph: GraphData, issueId: string): string[] {
   if (graph.sql) return sqlShasForIssue(graph.sql, issueId);
 
   const commitIssue = graph.issueMap?.commit_issue;

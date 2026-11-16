@@ -9,10 +9,7 @@ import { graphsForRepo } from "../load";
 import { typeRelationReads, type TypeReads } from "./read-context";
 import { callableDeclsByTargets } from "./callable-declarations";
 
-export {
-  callableDeclsBySymbols,
-  callableDeclsByTargets,
-} from "./callable-declarations";
+export { callableDeclsByTargets } from "./callable-declarations";
 
 export { prefetchTypeRelations } from "./type-prefetch";
 

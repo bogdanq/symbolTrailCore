@@ -8,7 +8,7 @@ import type { RepoMaps, RepoWritePlan, StoredRepoState } from "../types";
 import { withImmediate } from "../tx";
 import { publishIndex } from "../publication";
 
-export type ContentScan = { files: string[]; stamps: string[] };
+type ContentScan = { files: string[]; stamps: string[] };
 
 export function contentHashOf(absPath: string): string | null {
   try {

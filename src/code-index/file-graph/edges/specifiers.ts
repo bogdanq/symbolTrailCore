@@ -1,7 +1,7 @@
 import type { EdgeIndexes } from "./indexes.ts";
 import { ALL_SPECIFIERS, type SpecifierEdge } from "./model.ts";
 
-export function mergeSpecifiers(a: string[], b: string[]): string[] {
+function mergeSpecifiers(a: string[], b: string[]): string[] {
   const names = new Set<string>();
 
   for (const list of [a, b]) {

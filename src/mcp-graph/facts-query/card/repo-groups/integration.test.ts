@@ -65,11 +65,7 @@ for (const extension of ["js", "ts"] as const) {
           const host = `src/host.${extension}`;
 
           assert.deepEqual(
-            sourceRanges(
-              callers,
-              host,
-              count > 1 ? " " : "",
-            ),
+            sourceRanges(callers, host),
             Array.from({ length: count }, () => [`source ${host}:1-7`]).flat(),
           );
 
@@ -99,12 +95,16 @@ for (const extension of ["js", "ts"] as const) {
               "all",
             );
 
-            const declarationName = new RegExp(`\\b${declaration}\\b`);
+            const declarationName = new RegExp(
+              card.tool === "dead"
+                ? `\\b${declaration} (?:unused-export|no-usages)\\b`
+                : `\\b${declaration}\\b`,
+            );
 
             assert.equal(
               text.split("\n").filter((line) => declarationName.test(line))
                 .length,
-              count,
+              card.tool === "dead" ? count * 2 : count,
               text,
             );
           }

@@ -8,7 +8,7 @@ import { targetKey, requireTargetGroup } from "./target-groups";
 
 export type { TypeTarget } from "./type-parents";
 
-export type TypeRelations = {
+type TypeRelations = {
   target: FactTarget;
   members: StoredDecl[];
   parents: FactTarget[];

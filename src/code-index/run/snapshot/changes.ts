@@ -3,12 +3,7 @@ import type { StoredRepoState } from "../../../sqlite/store.ts";
 import type { IndexChange } from "./changes/model.ts";
 import { selectSnapshotChange } from "./changes/select.ts";
 
-export type {
-  IndexWalk,
-  IndexDelta,
-  IndexQuiet,
-  IndexChange,
-} from "./changes/model.ts";
+export type { IndexWalk, IndexDelta, IndexChange } from "./changes/model.ts";
 
 export { skeletonMap } from "./skeleton.ts";
 

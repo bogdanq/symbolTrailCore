@@ -114,7 +114,7 @@ it("dead marks candidate-only declarations uncertain in the scoped catalog", asy
     const catalog = deadCard(maps, args);
 
     assert.equal(deadCard(sql, args), catalog);
-    assert.match(catalog, /uncertain 1 · possible usages exist/);
+    assert.match(catalog, /uncertain 1 · inspect candidate notes/);
     assert.match(catalog, /second.*uncertain · possible 1/);
   });
 });

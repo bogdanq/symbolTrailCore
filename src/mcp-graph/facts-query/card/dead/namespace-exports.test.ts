@@ -104,7 +104,8 @@ for (const extension of ["js", "ts"]) {
             );
 
             assert.equal(stored, memory);
-            assert.match(memory, /^dead .* 1$/m);
+            assert.match(memory, /^dead .* 2$/m);
+            assert.match(memory, /kinds file=0 export=1 import=0 decl=1/);
             assert.match(memory, /chosen/);
             assert.doesNotMatch(memory, /\bother\b/);
           }

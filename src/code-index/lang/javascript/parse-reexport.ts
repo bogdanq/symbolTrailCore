@@ -2,6 +2,7 @@
 import type Parser from "tree-sitter";
 import { stripQuotes } from "./strip-quotes";
 import type { RawImport } from "../../file-graph/types";
+import { exportNamespace } from "./export-namespace.ts";
 
 export function parseReexport(node: Parser.SyntaxNode): RawImport | null {
   const sourceNode = node.childForFieldName("source");
@@ -10,13 +11,22 @@ export function parseReexport(node: Parser.SyntaxNode): RawImport | null {
 
   const source = stripQuotes(sourceNode.text);
 
-  const hasStar =
-    node.children.some((c) => c.type === "*") ||
-    node.namedChildren.some((c) => c.type === "namespace_export");
-
   const line = node.startPosition.row + 1;
+  const namespace = exportNamespace(node);
 
-  if (hasStar) {
+  if (namespace) {
+    return {
+      source,
+      specifiers: [namespace.name],
+      kind: "reexport",
+      line,
+      ...(namespace.line !== line
+        ? { nameLine: { [namespace.name]: namespace.line } }
+        : {}),
+    };
+  }
+
+  if (node.children.some((child) => child.type === "*")) {
     return { source, specifiers: ["*"], kind: "reexport", line };
   }
 

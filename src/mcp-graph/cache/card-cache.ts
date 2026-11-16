@@ -73,12 +73,14 @@ export class CardCache {
           now,
         ),
       clear: () => this.clear(name),
-      age: (prefix, at) =>
-        this.age(
-          name,
-          prefix,
-          at + policy.ttlMs,
-        ),
+      age: (prefix, at) => {
+        if (policy.ttlMs !== undefined)
+          this.age(
+            name,
+            prefix,
+            at + policy.ttlMs,
+          );
+      },
       revision: () => this.names.get(name)!,
       stats: () => this.stats(name),
     });
@@ -144,18 +146,22 @@ export class CardCache {
       this.remove(oldest.value, "evicted");
     }
 
+    const expiresAt =
+      policy.ttlMs === undefined ? Infinity : now + policy.ttlMs;
+
     this.entries.set(id, {
       namespace,
       key,
       value,
       bytes,
-      expiresAt: now + policy.ttlMs,
+      expiresAt,
       order: this.nextOrder++,
       valid: () => policy.valid?.(value) ?? true,
       removed: (reason) => policy.removed?.(value, reason),
     });
 
-    this.expirations.set(id, now + policy.ttlMs);
+    if (policy.ttlMs !== undefined) this.expirations.set(id, expiresAt);
+
     this.usedBytes += bytes;
   }
 
@@ -229,6 +235,6 @@ export class CardCache {
   }
 }
 
-const CARD_CACHE_BYTES = 96 * 1024 * 1024;
+const CARD_CACHE_BYTES = 120 * 1024 * 1024;
 
 export const cardCache = new CardCache(CARD_CACHE_BYTES);

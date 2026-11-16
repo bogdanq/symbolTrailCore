@@ -6,7 +6,7 @@ import path from "node:path";
 import type { TestContext } from "node:test";
 import { captureEnvironment } from "../helpers/environment.ts";
 
-export type GitTrace = {
+type GitTrace = {
   event: string;
   sid: string;
   time: string;

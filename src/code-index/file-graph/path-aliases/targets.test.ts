@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import { it } from "node:test";
-import { mapAliasTargets, parseJsonc } from "../path-aliases.ts";
+import { mapAliasTargets } from "../path-aliases.ts";
 
 it("prefers the longest pattern and preserves target order without duplicates", () => {
   const result = mapAliasTargets(
@@ -47,8 +47,4 @@ it("keeps configured src targets and disables implicit fallback", () => {
     ),
     [],
   );
-});
-
-it("rejects malformed configuration text instead of returning an empty config", () => {
-  assert.throws(() => parseJsonc('{"compilerOptions":'));
 });

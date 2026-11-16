@@ -252,27 +252,6 @@ function placesHash(rows: readonly unknown[]): string {
   return digest.digest("hex");
 }
 
-/** Хвост другой области строится без повторного расходования адресного бюджета. */
-export function cardContinuation(
-  src: QuerySource,
-  method: string,
-  args: PageArgs,
-  rows: readonly unknown[],
-  offset: number,
-  key?: string,
-): string | undefined {
-  if (offset >= rows.length) return undefined;
-
-  return continuationCall(
-    src,
-    method,
-    args,
-    placesHash(rows),
-    offset,
-    key,
-  );
-}
-
 function continuationCall(
   src: QuerySource,
   method: string,
@@ -395,7 +374,7 @@ export function selectCardPage<T>(
 
 /** `more` из строки карточки: `all`, файл, символ или форма. Число-смещение не читается. */
 
-export type CardMore = { all: boolean; key?: string };
+type CardMore = { all: boolean; key?: string };
 
 export function cardMore(more?: string): CardMore {
   const text = more?.trim();

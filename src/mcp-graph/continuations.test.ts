@@ -259,8 +259,18 @@ it("continues find, dead and callees with disjoint places", async () => {
       next.args,
     );
 
-    assert.deepEqual(consumers(first), ["b0.js", "b1.js"]);
-    assert.deepEqual(consumers(rest), ["b2.js", "b3.js", "b4.js"]);
+    assert.deepEqual(
+      consumers(first),
+      method === "dead" ? ["b0.js"] : ["b0.js", "b1.js"],
+    );
+
+    assert.deepEqual(
+      consumers(rest),
+      method === "dead"
+        ? ["b1.js", "b2.js", "b3.js", "b4.js"]
+        : ["b2.js", "b3.js", "b4.js"],
+    );
+
     assert.doesNotMatch(rest, /^page /m);
   }
 

@@ -1,5 +1,4 @@
 import { API, type Snapshot } from "../../../ts-runtime/sync.ts";
-import type { Node } from "../../../file-graph/types.ts";
 import type { TscWorld } from "../world.ts";
 import {
   persistentSession,
@@ -10,7 +9,6 @@ import { closeAfterSemanticFailure } from "../errors.ts";
 
 type SessionConnectionOptions = {
   root: string;
-  fileMap: Record<string, Node>;
   world?: TscWorld;
   scope?: TscProjectScope;
   projectFiles: readonly string[];
@@ -38,7 +36,7 @@ export function disposeSessionConnection(connection: SessionConnection): void {
 export function openSessionConnection(
   options: SessionConnectionOptions,
 ): SessionConnection | null {
-  const { root, fileMap, world, scope, projectFiles, strict } = options;
+  const { root, world, scope, projectFiles, strict } = options;
   let api: API;
   let pooled: SessionConnection["pooled"];
 
@@ -46,7 +44,6 @@ export function openSessionConnection(
     if (persistentTscSessionsEnabled()) {
       pooled = persistentSession(
         root,
-        fileMap,
         world,
         scope,
       );

@@ -11,7 +11,7 @@ export type SemanticResolveOptions = {
   filesPerSession?: number;
 };
 
-export type SemanticExecutor = "threads" | "processes";
+type SemanticExecutor = "threads" | "processes";
 
 export function semanticExecutor(
   requested?: SemanticExecutor,

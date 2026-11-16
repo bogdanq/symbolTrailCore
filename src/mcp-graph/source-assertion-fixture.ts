@@ -1,5 +1,5 @@
 /** Восстанавливает диапазоны по доставленным физическим строкам, без служебных шапок. */
-export function sourceRanges(text: string, file: string, _pad = ""): string[] {
+export function sourceRanges(text: string, file: string): string[] {
   const ranges: string[] = [];
   let selected = false;
   let start: number | undefined;

@@ -4,6 +4,7 @@ const DECLARATION_SYMBOL_FLAGS =
   SymbolFlags.Function |
   SymbolFlags.Class |
   SymbolFlags.Method |
+  SymbolFlags.Accessor |
   SymbolFlags.Interface |
   SymbolFlags.TypeAlias |
   SymbolFlags.TypeParameter |

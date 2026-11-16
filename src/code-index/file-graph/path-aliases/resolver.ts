@@ -8,6 +8,11 @@ import {
 import { mapAliasTargets } from "./targets.ts";
 import type { PathAliases } from "./types.ts";
 import { capturedSystem } from "../../run/input/captured-sources.ts";
+import { existingModule } from "../existing-module.ts";
+import {
+  JAVASCRIPT_EXTENSIONS,
+  JAVASCRIPT_INDEX_FILES,
+} from "../../lang/javascript/module-paths.ts";
 
 function aliasesFor(
   projectRoot: string,
@@ -39,14 +44,13 @@ function aliasesFor(
 export function aliasResolve(
   projectRoot: string,
 ): (importerDir: string, source: string, importerFile?: string) => string[] {
-  const configurations = new ProjectConfigurations(
-    capturedSystem(ts.sys),
-    projectRoot,
-  );
+  const system = capturedSystem(ts.sys);
+
+  const configurations = new ProjectConfigurations(system, projectRoot);
 
   const contexts = new Map<
     string,
-    { aliases: PathAliases; patterns: string[] }
+    { aliases: PathAliases; patterns: string[]; baseUrl?: string }
   >();
 
   return (importerDir, source, importerFile) => {
@@ -62,6 +66,8 @@ export function aliasResolve(
 
       context = {
         aliases,
+        // База подстановок paths может быть папкой конфига без настройки baseUrl.
+        baseUrl: configuration?.parsed.options.baseUrl,
         patterns: Object.keys(aliases.paths).sort(
           (a, b) => b.length - a.length,
         ),
@@ -70,23 +76,35 @@ export function aliasResolve(
       contexts.set(identity, context);
     }
 
-    return mapAliasTargets(
+    const mapped = mapAliasTargets(
       source,
       context.aliases,
       projectRoot,
       context.patterns,
     );
+
+    if (
+      context.baseUrl === undefined ||
+      !source ||
+      source.startsWith(".") ||
+      path.isAbsolute(source) ||
+      /^[a-z][a-z\d+.-]*:/i.test(source)
+    )
+      return mapped;
+
+    // Существующая цель paths приоритетна, даже если лежит вне текущего индекса.
+    if (
+      mapped.some((candidate) =>
+        existingModule(
+          candidate,
+          JAVASCRIPT_EXTENSIONS,
+          JAVASCRIPT_INDEX_FILES,
+          system.fileExists,
+        ),
+      )
+    )
+      return mapped;
+
+    return [...new Set([...mapped, path.resolve(context.baseUrl, source)])];
   };
-}
-
-export function loadPathAliases(
-  projectRoot: string,
-  importerDir = projectRoot,
-): PathAliases {
-  const configurations = new ProjectConfigurations(
-    capturedSystem(ts.sys),
-    projectRoot,
-  );
-
-  return aliasesFor(projectRoot, configurations.forDirectory(importerDir));
 }

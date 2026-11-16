@@ -10,7 +10,7 @@ import {
 import { renderCardTemplate } from "../facts-query/card/shared/template.ts";
 import { cyclesFileTemplate, cyclesRepoTemplate } from "./template.ts";
 
-export type CyclesArgs = {
+type CyclesArgs = {
   file?: string;
   repo?: string;
   /** `"repo"` — цикл на уровне снимков, не файлов. Нет ключа — файловый SCC. */

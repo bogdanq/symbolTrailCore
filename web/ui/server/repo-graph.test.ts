@@ -11,7 +11,8 @@ import {
   writeRepo,
   type RepoMaps,
 } from "../../../src/sqlite/store.ts";
-import { readGraph, readGraphJson } from "./graph.ts";
+import { readGraphJson } from "./graph.ts";
+import { readGraph } from "./test/graph.ts";
 import { readFiles } from "./files.ts";
 import { readChain } from "./chain.ts";
 import { canvasGraph } from "../src/pages/repo/utils/repo-view.ts";

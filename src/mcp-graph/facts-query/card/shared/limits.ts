@@ -22,7 +22,7 @@ const DEFAULTS = {
   MAP_HOTSPOT: 10,
 } as const;
 
-export type CardLimit = keyof typeof DEFAULTS;
+type CardLimit = keyof typeof DEFAULTS;
 
 /** Загрузка мест карточки без страницы. */
 export const CARD_ALL = Number.MAX_SAFE_INTEGER;

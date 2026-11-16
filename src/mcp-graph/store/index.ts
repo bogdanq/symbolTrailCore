@@ -27,18 +27,20 @@ export {
 export {
   typeMemberDecls,
   typePassThroughParents,
-  callableDeclsBySymbols,
   callableDeclsByTargets,
 } from "./type-relations";
 
 export { edgesBySpecifierName, type SpecifierEdge } from "./imports";
 
-export { prefetchExportDeclarations } from "./export-prefetch";
+export {
+  prefetchExportDeclarations,
+  prefetchFileDeclarations,
+} from "./export-prefetch";
+
 export { exportDeclarationsOf } from "./export-declarations";
 
 export {
   shaPoints,
-  shasForIssue,
   issuePoints,
   blameShas,
   areaBlameCounts,

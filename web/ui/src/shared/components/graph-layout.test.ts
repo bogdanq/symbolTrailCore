@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { layoutGraph } from "./graph-layout";
+import { layoutGraph } from "./graph/layout/graph";
 
 describe("layoutGraph", () => {
   it("places repository nodes without redundant frames", () => {

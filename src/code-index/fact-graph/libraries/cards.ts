@@ -9,8 +9,6 @@ import {
 } from "./references.ts";
 import type { FactsMap, LibCard } from "../model/types.ts";
 
-export { packageName } from "./package.ts";
-
 type LibIndex = { cards: LibCard[]; byKey: Map<string, number> };
 
 const libsByMap = new WeakMap<FactsMap, LibIndex>();

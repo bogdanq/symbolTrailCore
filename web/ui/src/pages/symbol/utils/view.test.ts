@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import type { ChainRow } from "@/api/chain/types";
-import { layoutGraph } from "@/shared/components/graph-layout";
+import { layoutGraph } from "@/shared/components/graph/layout/graph";
 import { symbolGraph } from "./view.ts";
 
 const DECLARATION: ChainRow = {

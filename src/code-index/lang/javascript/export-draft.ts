@@ -6,22 +6,24 @@ import { unwrap } from "./facts/walk/ast.ts";
 import { fillLocalExportNames } from "./local-exports.ts";
 import { stripQuotes } from "./strip-quotes.ts";
 import type { ModuleNodes } from "./module-nodes.ts";
+import { exportNamespace } from "./export-namespace.ts";
 
-export type DraftBinding = {
+type DraftBinding = {
   local: string;
   source: string;
   importedName: string;
 };
 
-export type NamedExportDraft = {
+type NamedExportDraft = {
   local: string;
   exported: string;
   line: number;
 };
 
-export type FromExportDraft = {
+type FromExportDraft = {
   source: string;
   star: boolean;
+  namespace?: { name: string; line: number };
   specs: { imported: string; exported: string; line: number }[];
 };
 
@@ -42,13 +44,6 @@ function specifierLine(spec: Parser.SyntaxNode): number {
   const name = spec.childForFieldName("name");
 
   return (alias ?? name ?? spec).startPosition.row + 1;
-}
-
-function isStarExport(stmt: Parser.SyntaxNode): boolean {
-  return (
-    stmt.children.some((c) => c.type === "*") ||
-    stmt.namedChildren.some((c) => c.type === "namespace_export")
-  );
 }
 
 /** Черновик витрины с того же дерева, что импорты и факты. */
@@ -123,9 +118,12 @@ export function exportDraftFromRoot(
     }
 
     const specs: FromExportDraft["specs"] = [];
-    const star = isStarExport(stmt);
+    const namespace = exportNamespace(stmt);
 
-    if (!star) {
+    const star =
+      !namespace && stmt.children.some((child) => child.type === "*");
+
+    if (!star && !namespace) {
       for (const spec of nodes?.specifiers.get(stmt) ??
         stmt.descendantsOfType("export_specifier")) {
         const name = spec.childForFieldName("name");
@@ -144,6 +142,7 @@ export function exportDraftFromRoot(
     from.push({
       source: stripQuotes(sourceNode.text),
       star,
+      ...(namespace ? { namespace } : {}),
       specs,
     });
   }

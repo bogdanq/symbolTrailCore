@@ -8,10 +8,7 @@ import {
   localNameSites,
 } from "./local-bindings";
 
-export function exportSite(
-  file: string,
-  syntax: Parser.SyntaxNode,
-): ExportSite {
+function exportSite(file: string, syntax: Parser.SyntaxNode): ExportSite {
   const value =
     syntax.parent?.type === "variable_declarator"
       ? syntax.parent.childForFieldName("value")

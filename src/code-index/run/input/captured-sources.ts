@@ -8,7 +8,7 @@ export type CapturedSource = SharedSourceCapture & {
   mtimeNs: string;
 };
 
-export type CapturedSourceReader = (file: string) => CapturedSource | undefined;
+type CapturedSourceReader = (file: string) => CapturedSource | undefined;
 
 const readers = new AsyncLocalStorage<{
   read: CapturedSourceReader;

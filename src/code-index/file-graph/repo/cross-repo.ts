@@ -14,7 +14,6 @@ import {
 import type { RootSnapshot } from "./model.ts";
 
 export { wrapExtraResolve } from "./prefix-resolver.ts";
-export { resolveAcross } from "./across-resolver.ts";
 export { snapshotFiles, type ResolvedFile } from "./snapshot-files.ts";
 export { foldRepoOut } from "./repo-edges.ts";
 

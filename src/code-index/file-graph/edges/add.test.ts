@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { addImport, createImportedByEdges } from "../index.ts";
 import type { Node } from "../types.ts";
 import { addIncomingEdge, addOutgoingEdge } from "./add.ts";
 import { EdgeIndexes } from "./indexes.ts";
@@ -134,23 +133,13 @@ for (const indexed of [false, true]) {
   });
 }
 
-it("preserves positional entry points and array ownership", () => {
+it("preserves outgoing and incoming specifier array ownership", () => {
   const node = nodeOf();
   const specifiers = ["value"];
 
-  addImport(
-    node,
-    "leaf.js",
-    "import",
-    specifiers,
-  );
+  addOutgoingEdge(node, { file: "leaf.js", kind: "import", specifiers });
 
-  createImportedByEdges(
-    node,
-    "leaf.js",
-    "import",
-    specifiers,
-  );
+  addIncomingEdge(node, { file: "leaf.js", kind: "import", specifiers });
 
   assert.equal(node.out[0].specifiers, specifiers);
   assert.notEqual(node.in[0].specifiers, specifiers);

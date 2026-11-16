@@ -36,14 +36,6 @@ export async function captureIndexInputs(
   };
 }
 
-export async function requestInputFingerprint(
-  input: IndexRequest,
-): Promise<string> {
-  return withoutCapturedSources(() =>
-    fingerprintInputs(input, new InputFiles(false)),
-  );
-}
-
 /** Общий финальный проход проверяет и исходный manifest, и реально использованные снимки. */
 export async function validateIndexInputs(
   request: IndexRequest,
@@ -106,17 +98,6 @@ function publicationBaseline(request: IndexRequest): string {
   finally {
     db.close();
   }
-}
-
-export async function indexRequestFingerprint(
-  input: IndexRequest,
-): Promise<string> {
-  const request = normalizeIndexRequest(input);
-
-  return createHash("sha256")
-    .update(await requestInputFingerprint(request))
-    .update(JSON.stringify(publicationBaseline(request)))
-    .digest("hex");
 }
 
 export async function captureIndexRequest(

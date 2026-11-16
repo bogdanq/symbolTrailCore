@@ -70,7 +70,7 @@ export function identOffset(
   return undefined;
 }
 
-export function lineStarts(code: string): number[] {
+function lineStarts(code: string): number[] {
   return new SourceLines(code).starts;
 }
 

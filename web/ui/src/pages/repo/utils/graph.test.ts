@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 
 import type { FileSlice } from "@/api/files/types";
-import { layoutGraph } from "@/shared/components/graph-layout";
+import { layoutGraph } from "@/shared/components/graph/layout/graph";
 import { mapView } from "./graph.ts";
 
 it("nests directory navigation targets under their actual repository", () => {

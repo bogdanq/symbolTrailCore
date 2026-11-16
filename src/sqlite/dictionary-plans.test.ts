@@ -191,12 +191,13 @@ it("проверяет использование объявлений адре�
       result.hits.every((hit) => hit.name !== "target" && hit.name !== "Host"),
     );
 
+    assert.equal(reads.length, 1);
     const sql = reads[0]!;
 
     const plan = queryPlan(
       db,
       sql,
-      ["app", "a.ts"],
+      ["app", JSON.stringify(["a.ts"])],
     );
 
     const addresses = [
@@ -219,12 +220,24 @@ it("проверяет использование объявлений адре�
 
     assert.ok(plan.includes("MATERIALIZE imported_targets"), plan.join("\n"));
 
-    for (const index of ["file_edge_in_same", "file_edge_in_other"]) {
-      assert.ok(
-        plan.some((step) => step.startsWith(`SEARCH e USING INDEX ${index} `)),
-        plan.join("\n"),
-      );
-    }
+    assert.equal(
+      plan.filter((step) =>
+        step.startsWith(
+          "SEARCH e USING INDEX file_edge_target (<expr>=? AND to_file=? AND kind=?)",
+        ),
+      ).length,
+      2,
+      plan.join("\n"),
+    );
+
+    assert.ok(
+      plan.some((step) =>
+        step.startsWith(
+          "SEARCH x USING INDEX export_decl_target (decl_file=? AND repo=?)",
+        ),
+      ),
+      plan.join("\n"),
+    );
   }
 
   finally {

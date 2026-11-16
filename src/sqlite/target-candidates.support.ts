@@ -5,7 +5,7 @@ import type { RepoMaps } from "./store";
 export const CANDIDATE_FILE = "entry.ts";
 export const CANDIDATE_META = { root: "/app", at: "test", configuration: {} };
 
-export function candidateLibraries(): LibCard[] {
+function candidateLibraries(): LibCard[] {
   return [
     {
       pkg: "outside",

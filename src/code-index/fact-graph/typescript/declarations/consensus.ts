@@ -1,11 +1,14 @@
 import type { NodeHandle, Symbol } from "../../../ts-runtime/sync.ts";
-import type { FactsMap, LibCard } from "../../model/types.ts";
+import type { Fact, FactsMap, LibCard } from "../../model/types.ts";
 import type { OriginHit } from "../../resolution/origin.ts";
 import type { TscSession } from "../../semantic/session.ts";
 import { createSessionMemo } from "../../semantic/memo.ts";
 import { classPropertyOwner } from "./class-owner.ts";
 import { hitForHandle } from "./handle.ts";
-import { hasMultiplePropertyDeclarations } from "./property-symbol.ts";
+import {
+  declarationsForAccess,
+  hasMultiplePropertyDeclarations,
+} from "./property-symbol.ts";
 import {
   targetsForPropertyDeclaration,
   propertyTargetKey,
@@ -27,32 +30,49 @@ const propertyConsensuses = createSessionMemo(
   () =>
     new WeakMap<
       FactsMap,
-      { calls: SymbolConsensuses; values: SymbolConsensuses }
+      {
+        calls: SymbolConsensuses;
+        values: SymbolConsensuses;
+        writes: SymbolConsensuses;
+      }
     >(),
 );
 
-function propertyDeclarations(session: TscSession, symbol: Symbol) {
+function propertyDeclarations(
+  session: TscSession,
+  symbol: Symbol,
+  access: Fact["access"],
+) {
   const handles = new Map<string, NodeHandle>();
   const owners = new Set<string | undefined>();
   let complete = true;
 
-  for (const handle of symbol.declarations) {
-    const node = handle.resolve(session.project);
+  for (const root of session.project.checker.getRootSymbols(symbol)) {
+    const declarations = declarationsForAccess(root, access);
 
-    if (!node) {
+    if (declarations.length === 0) {
       complete = false;
       continue;
     }
 
-    const key = JSON.stringify([
-      handle.path,
-      node.getStart(node.getSourceFile()),
-      node.end,
-      node.kind,
-    ]);
+    for (const handle of declarations) {
+      const node = handle.resolve(session.project);
 
-    handles.set(key, handle);
-    owners.add(classPropertyOwner(node, symbol.name));
+      if (!node) {
+        complete = false;
+        continue;
+      }
+
+      const key = JSON.stringify([
+        handle.path,
+        node.getStart(node.getSourceFile()),
+        node.end,
+        node.kind,
+      ]);
+
+      handles.set(key, handle);
+      owners.add(classPropertyOwner(node, symbol.name));
+    }
   }
 
   return { handles, owners, complete };
@@ -63,8 +83,14 @@ function computePropertyConsensus(
   factsMap: FactsMap,
   symbol: Symbol,
   call: boolean,
+  access: Fact["access"],
 ): PropertyConsensus {
-  const declarations = propertyDeclarations(session, symbol);
+  const declarations = propertyDeclarations(
+    session,
+    symbol,
+    access,
+  );
+
   const { handles, owners } = declarations;
   let { complete } = declarations;
 
@@ -122,6 +148,7 @@ export function propertyConsensus(
   factsMap: FactsMap,
   symbol: Symbol,
   call = false,
+  access: Fact["access"] = "read",
 ): PropertyConsensus {
   if (!hasMultiplePropertyDeclarations(session, symbol)) return undefined;
 
@@ -129,11 +156,18 @@ export function propertyConsensus(
   let scope = facts.get(factsMap);
 
   if (!scope) {
-    scope = { calls: new WeakMap(), values: new WeakMap() };
+    scope = {
+      calls: new WeakMap(),
+      values: new WeakMap(),
+      writes: new WeakMap(),
+    };
+
     facts.set(factsMap, scope);
   }
 
-  const symbols = call ? scope.calls : scope.values;
+  const symbols =
+    access === "write" ? scope.writes : call ? scope.calls : scope.values;
+
   const cached = symbols.get(symbol);
 
   if (cached) return cached.result;
@@ -143,6 +177,7 @@ export function propertyConsensus(
     factsMap,
     symbol,
     call,
+    access,
   );
 
   symbols.set(symbol, { result });

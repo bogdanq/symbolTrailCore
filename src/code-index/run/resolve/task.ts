@@ -1,10 +1,7 @@
 /** Очередь хранит адрес файла и оценку нагрузки, без копий его фактов. */
 import type { SemanticJob } from "./protocol.ts";
 
-export type SemanticIdentity = Pick<
-  SemanticJob,
-  "seq" | "name" | "fileId" | "owner"
->;
+type SemanticIdentity = Pick<SemanticJob, "seq" | "name" | "fileId" | "owner">;
 
 export type SemanticDescriptor = SemanticIdentity & {
   weight: number;

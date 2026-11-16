@@ -73,24 +73,6 @@ export function routeRow(
   return [rise, run, dropPart];
 }
 
-export function routeRows(
-  edges: readonly RowEnd[],
-  centers: readonly { x: number; y: number }[],
-  drop: number,
-  gap: number,
-): (LinePart[] | null)[] {
-  return rowLanes(edges, centers).map((lane, index) =>
-    lane === null
-      ? null
-      : routeRow(
-          edges[index],
-          lane,
-          drop,
-          gap,
-        ),
-  );
-}
-
 function rowSpans(edges: readonly RowEnd[]): Span[] {
   const spans: Span[] = [];
 

@@ -8,7 +8,7 @@ import {
 } from "../../../src/sqlite/store.ts";
 import { symbolGraph } from "../src/pages/symbol/utils/view.ts";
 import { readChain } from "./chain.ts";
-import { readGraph } from "./graph.ts";
+import { readGraph } from "./test/graph.ts";
 
 it("preserves complete symbol graphs without reading declaration snippets", () => {
   const db = openIndex(":memory:");

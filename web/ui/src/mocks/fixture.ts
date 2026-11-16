@@ -1,21 +1,21 @@
-export type FixtureLine = {
+type FixtureLine = {
   line: number;
   text: string;
 };
 
-export type FixtureFile = {
+type FixtureFile = {
   path: string;
   symbols: readonly string[];
   lines: readonly FixtureLine[];
 };
 
-export type FixtureRepo = {
+type FixtureRepo = {
   name: string;
   snapshotAt: string | null;
   files: readonly FixtureFile[];
 };
 
-export type FixtureWorld = {
+type FixtureWorld = {
   name: string;
   dbPath: string;
   dbBytes: number;
@@ -33,7 +33,7 @@ const plainFile: FixtureFile = {
   ],
 };
 
-export const fixture: readonly FixtureWorld[] = [
+const fixture: readonly FixtureWorld[] = [
   {
     name: "app",
     dbPath: "worlds/app/index.sqlite",
@@ -74,7 +74,9 @@ export const fixture: readonly FixtureWorld[] = [
           {
             path: "src/barrel.js",
             symbols: [],
-            lines: [{ line: 1, text: 'export { foo } from "../../ui/src/index.js";' }],
+            lines: [
+              { line: 1, text: 'export { foo } from "../../ui/src/index.js";' },
+            ],
           },
         ],
       },

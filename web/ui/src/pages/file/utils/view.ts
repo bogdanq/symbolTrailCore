@@ -7,7 +7,7 @@ import { fileHref } from "@/shared/utils/address";
 import { cycleEdgeKeys } from "@/shared/utils/cycles";
 import { nodeId } from "@/shared/utils/node-id";
 
-export type FileGraph = {
+type FileGraph = {
   nodes: CanvasNode[];
   edges: CanvasEdge[];
 };
@@ -96,10 +96,7 @@ export function withLine(prev: URLSearchParams, line: number): URLSearchParams {
   return next;
 }
 
-export function repoImportEdges(
-  files: readonly FileSlice[],
-  repo: string,
-): Pair[] {
+function repoImportEdges(files: readonly FileSlice[], repo: string): Pair[] {
   const edges: Pair[] = [];
 
   for (const file of files) {

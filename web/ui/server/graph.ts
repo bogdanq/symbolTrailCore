@@ -23,7 +23,7 @@ import { readHeat } from "./heat.ts";
 import { readRepos } from "./repos.ts";
 import { SliceNotFound } from "./sql-util.ts";
 import { readRepoMap } from "./repo-map.ts";
-import { cachedGraph, cachedGraphJson } from "./graph-cache.ts";
+import { cachedGraphJson } from "./graph-cache.ts";
 import { readSymbolGraphRows } from "./symbol-graph.ts";
 
 const GRAPH_KINDS = new Set([
@@ -47,14 +47,6 @@ type GraphData = {
   layout: GraphPage["layout"];
   cycles: number;
 };
-
-export function readGraph(db: IndexDb, query: URLSearchParams): GraphPage {
-  return cachedGraph(
-    db,
-    query,
-    graphReader(db, query),
-  );
-}
 
 export function readGraphJson(db: IndexDb, query: URLSearchParams): Buffer {
   return cachedGraphJson(

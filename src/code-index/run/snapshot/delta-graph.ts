@@ -26,8 +26,7 @@ export function wireDeltaGraph(
 
   bindExportDrafts(fileMap, drafts);
 
-  const extraResolve =
-    pack.extraResolve ?? ((_dir: string, _source: string) => []);
+  const extraResolve = pack.extraResolve ?? (() => []);
 
   const resolveImport = createImportResolver(
     fileMap,

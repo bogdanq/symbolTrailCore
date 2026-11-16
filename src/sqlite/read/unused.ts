@@ -1,8 +1,9 @@
 /** Неиспользуемые объявления, включая импорты через реэкспорты. */
 import type { IndexDb } from "../open";
 import type { StoredFactHit } from "../types";
-import type { FactSqlRow } from "./fact-row";
 import { unusedDeclarationsQuery } from "./unused-query";
+
+type UnusedDeclarationRow = StoredFactHit & { tag: "test" | null };
 
 /**
  * Для prod-объявления учитываются prod-сайты, для test-объявления — все сайты.
@@ -18,32 +19,16 @@ export function sqlUnusedDecls(
 ): { hits: StoredFactHit[]; counts: { prod: number; test: number } } {
   if (fileIds.length === 0) return { hits: [], counts: { prod: 0, test: 0 } };
 
-  const placeholders = fileIds.map(() => "?").join(", ");
-
   const rows = db
-    .prepare(unusedDeclarationsQuery(placeholders))
-    .all(repo, ...fileIds) as FactSqlRow[];
-
-  const tagRows = db
-    .prepare(
-      `SELECT id, tag FROM file WHERE repo = ? AND id IN (${placeholders})`,
-    )
-    .all(repo, ...fileIds) as { id: string; tag: string | null }[];
-
-  const testFiles = new Set<string>();
-
-  for (const row of tagRows) {
-    if (row.tag === "test") testFiles.add(row.id);
-  }
+    .prepare<[string, string], UnusedDeclarationRow>(unusedDeclarationsQuery())
+    .all(repo, JSON.stringify(fileIds));
 
   const hits: StoredFactHit[] = [];
   let prod = 0;
   let test = 0;
 
   for (const row of rows) {
-    const inTest = testFiles.has(row.file);
-
-    if (inTest) {
+    if (row.tag === "test") {
       test += 1;
 
       if (!includeTestDecls) continue;

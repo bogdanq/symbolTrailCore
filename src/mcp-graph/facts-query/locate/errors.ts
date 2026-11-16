@@ -29,7 +29,7 @@ export function hitsFromDecls(rows: DeclRow[]): SearchHit[] {
   );
 }
 
-export function hitFromLocated(
+function hitFromLocated(
   graph: GraphData,
   loc: Exclude<Located, { error: FactsEnvelope }>,
   name: string,

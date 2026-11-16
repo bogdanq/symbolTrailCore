@@ -6,6 +6,17 @@ export {
   worldByRepoName,
   writeWorld,
 } from "./index-meta-write.ts";
-export type { DurableRoot, IndexCatalog, IndexWorld } from "./index-meta-write.ts";
-export { IndexProgress, formatRepoPhases, formatSqlitePhase } from "./index-progress.ts";
-export type { PhaseDurations, ProgressSink, ProgressStage } from "./index-progress.ts";
+
+export type {
+  DurableRoot,
+  IndexCatalog,
+  IndexWorld,
+} from "./index-meta-write.ts";
+
+export {
+  IndexProgress,
+  formatRepoPhases,
+  formatSqlitePhase,
+} from "./index-progress.ts";
+
+export type { PhaseDurations } from "./index-progress.ts";

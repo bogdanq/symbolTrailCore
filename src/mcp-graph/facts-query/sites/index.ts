@@ -1,11 +1,4 @@
-/** usedBy / impact / unused / import sites. Не search hits. */
+/** usedBy / impact / import sites. Не search hits. */
 export { searchImportHits } from "../search/import-hits";
 
-export {
-  fileImpactSites,
-  impactSites,
-  importSites,
-  parentSites,
-} from "./used-by";
-
-export { finishUnusedSymbol, unusedCatalogQuery } from "./unused";
+export { impactSites, importSites, parentSites } from "./used-by";

@@ -17,10 +17,6 @@ type Entry = {
 const entries = new Map<string, Entry>();
 let retainedBytes = 0;
 
-type CachedResult =
-  | { value: GraphPage; serialized?: Buffer }
-  | { value?: undefined; serialized: Buffer };
-
 function remove(key: string): void {
   const entry = entries.get(key);
 
@@ -30,49 +26,18 @@ function remove(key: string): void {
   entries.delete(key);
 }
 
-export function cachedGraph(
-  db: IndexDb,
-  query: URLSearchParams,
-  build: () => GraphPage,
-): GraphPage {
-  const result = graphResult(
-    db,
-    query,
-    build,
-  );
-
-  if (result.value) return result.value;
-
-  if (!result.serialized) throw new Error("нет данных графа");
-
-  return JSON.parse(result.serialized.toString("utf8")) as GraphPage;
-}
-
 export function cachedGraphJson(
   db: IndexDb,
   query: URLSearchParams,
   build: () => GraphPage,
 ): Buffer {
-  const result = graphResult(
-    db,
-    query,
-    build,
-  );
-
-  return result.serialized ?? Buffer.from(JSON.stringify(result.value), "utf8");
-}
-
-function graphResult(
-  db: IndexDb,
-  query: URLSearchParams,
-  build: () => GraphPage,
-): CachedResult {
-  if (db.inTransaction) return { value: build() };
+  if (db.inTransaction) return Buffer.from(JSON.stringify(build()), "utf8");
 
   return db.transaction(() => {
     const revision = readPublication(db);
 
-    if (!revision || db.name === ":memory:") return { value: build() };
+    if (!revision || db.name === ":memory:")
+      return Buffer.from(JSON.stringify(build()), "utf8");
 
     const params = new URLSearchParams(query);
     params.sort();
@@ -93,7 +58,7 @@ function graphResult(
       entries.delete(key);
       entries.set(key, hit);
 
-      return { serialized: hit.serialized };
+      return hit.serialized;
     }
 
     const value = build();
@@ -123,6 +88,6 @@ function graphResult(
       retainedBytes += bytes;
     }
 
-    return { value, serialized };
+    return serialized;
   })();
 }

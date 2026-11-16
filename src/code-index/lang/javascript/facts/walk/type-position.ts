@@ -20,9 +20,9 @@ import {
 } from "./type-members.ts";
 
 export { emitType } from "./type-emission.ts";
-export { walkHeritage, visitClassHeritage } from "./type-heritage.ts";
+export { visitClassHeritage } from "./type-heritage.ts";
 
-export function visitPropertySignature(ctx: WalkContext, node: AstNode) {
+function visitPropertySignature(ctx: WalkContext, node: AstNode) {
   visitTypeProperty(
     ctx,
     node,
@@ -108,19 +108,42 @@ function walkNestedType(ctx: WalkContext, node: AstNode) {
   }
 }
 
-function walkTypeQuery(ctx: WalkContext, node: AstNode) {
+/** Квалификатор собирается из выражения, типовые аргументы обходятся отдельно. */
+function walkTypeQuery(ctx: WalkContext, node: AstNode): string | undefined {
+  let qualifier: string | undefined;
+
   for (const child of node.namedChildren) {
+    if (
+      child.type === "instantiation_expression" ||
+      child.type === "member_expression"
+    ) {
+      qualifier = walkTypeQuery(ctx, child);
+
+      continue;
+    }
+
     if (
       child.type === "identifier" ||
       child.type === "type_identifier" ||
       child.type === "property_identifier"
     ) {
-      emitType(ctx, child);
+      const object = node.type === "member_expression" ? qualifier : undefined;
+
+      emitType(
+        ctx,
+        child,
+        object,
+      );
+
+      qualifier = object ? `${object}.${child.text}` : child.text;
+
       continue;
     }
 
     walkType(ctx, child);
   }
+
+  return qualifier;
 }
 
 function walkTypeIdentifier(ctx: WalkContext, node: AstNode): void {

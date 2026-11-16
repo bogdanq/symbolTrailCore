@@ -20,7 +20,7 @@ function exportNamesOf(graph: GraphData, fileId: string): string[] {
   return defining.length > 0 ? defining : Object.keys(node.exports);
 }
 
-export function fileImpactSites(
+function fileImpactSites(
   src: QuerySource,
   fileId: string,
   repo?: string,

@@ -78,8 +78,6 @@ export { sqlFactsByLibrary } from "./read/library-relations";
 export {
   sqlFactsByCandidate,
   sqlCandidateUsageCounts,
-  type CandidateTarget,
-  type CandidateUsageCount,
 } from "./read/candidate-relations";
 
 export {

@@ -330,7 +330,7 @@ it("returns declaration and parent ranges without bodies in list cards", () => {
     );
 
     assert.match(find, /a\.js:1:10-3 decl foo/);
-    assert.match(dead, /c\.js:1:10-3 decl unused/);
+    assert.match(dead, /c\.js\n[\s\S]*1:10-3 decl unused no-usages/);
     assert.match(file, /1:10-3 unused/);
 
     for (const text of [find, dead, file])

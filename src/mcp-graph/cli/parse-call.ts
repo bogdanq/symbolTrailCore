@@ -1,6 +1,6 @@
 /** Консоль: `find({ queries: [{ name: "foo" }] })` / JSON tools/call → tool + args. Не фильтры `symbol:foo` (parse-query). */
 
-export type McpCall = {
+type McpCall = {
   tool: string;
   args: Record<string, unknown>;
 };

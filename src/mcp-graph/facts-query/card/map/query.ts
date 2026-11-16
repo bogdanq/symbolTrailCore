@@ -11,7 +11,7 @@ const WIDE_SRC = "src";
 
 export type AlsoFolder = { folder: string; count: number };
 
-export type PickedArea = {
+type PickedArea = {
   area: string;
   also?: AlsoFolder;
 };

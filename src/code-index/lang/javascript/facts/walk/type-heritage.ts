@@ -3,7 +3,7 @@ import { childOfType, type AstNode } from "./ast.ts";
 import type { WalkContext } from "./context.ts";
 import { emitType } from "./type-emission.ts";
 
-export function walkHeritage(
+function walkHeritage(
   ctx: WalkContext,
   node: AstNode,
   inExtends: boolean,

@@ -10,7 +10,7 @@ import {
   type BlameCollect,
 } from "./blame-collection.ts";
 
-export { COMMIT_BATCH_SIZE, type BlameCollect } from "./blame-collection.ts";
+export type { BlameCollect } from "./blame-collection.ts";
 
 const BLAME_HEAD = /^([0-9a-f]{40,64}) (\d+) (\d+) (\d+)$/;
 

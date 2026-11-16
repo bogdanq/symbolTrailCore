@@ -35,7 +35,7 @@ export function submitEditor(state: EditorState): EditorState {
   };
 }
 
-export function commitTyped(state: EditorState): EditorState {
+function commitTyped(state: EditorState): EditorState {
   const value = state.draft.trim();
 
   if (!value) {

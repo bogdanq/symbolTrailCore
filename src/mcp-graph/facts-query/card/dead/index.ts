@@ -23,15 +23,9 @@ export function deadCard(src: QuerySource, args: DeadArgs): string {
     );
 
     return renderDeadPage(
-      src,
       page,
       header,
-      (context) =>
-        printDeadCatalog(
-          src,
-          page.sites,
-          context,
-        ),
+      printDeadCatalog(src, page.sites),
     );
   });
 }

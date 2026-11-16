@@ -4,10 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { it } from "node:test";
 import { fixture } from "./fingerprint-fixture.ts";
-import {
-  indexRequestFingerprint,
-  requestInputFingerprint,
-} from "./fingerprint.ts";
+import { captureIndexRequest, captureIndexInputs } from "./fingerprint.ts";
 
 it("uses request Git environment without scanning gitignored captures from process fallback", async (test) => {
   const request = fixture(test);
@@ -33,24 +30,24 @@ it("uses request Git environment without scanning gitignored captures from proce
     else process.env.GIT_INDEX_FILE = previous;
   });
 
-  const initial = await indexRequestFingerprint(request);
+  const initial = (await captureIndexRequest(request)).fingerprint;
   fs.writeFileSync(ignored, "export const ignored = 2;");
-  assert.equal(await indexRequestFingerprint(request), initial);
+  assert.equal((await captureIndexRequest(request)).fingerprint, initial);
 
   const fallback = {
     ...request,
     environment: { GIT_INDEX_FILE: brokenIndex },
   };
 
-  const walked = await indexRequestFingerprint(fallback);
+  const walked = (await captureIndexRequest(fallback)).fingerprint;
   fs.writeFileSync(ignored, "export const ignored = 3;");
-  assert.notEqual(await indexRequestFingerprint(fallback), walked);
+  assert.notEqual((await captureIndexRequest(fallback)).fingerprint, walked);
 });
 
 it("ignores generated index outputs while keeping catalog input changes visible", async (test) => {
   const request = fixture(test);
   request.roots = [{ name: "app", path: "." }];
-  const initial = await requestInputFingerprint(request);
+  const initial = (await captureIndexInputs(request)).fingerprint;
   const generated = path.join(request.cwd, ".SymbolTrail/db/app");
   fs.mkdirSync(generated, { recursive: true });
   fs.writeFileSync(path.join(generated, "index.sqlite"), "index output");
@@ -61,12 +58,12 @@ it("ignores generated index outputs while keeping catalog input changes visible"
     "export const internal = 1;",
   );
 
-  assert.equal(await requestInputFingerprint(request), initial);
+  assert.equal((await captureIndexInputs(request)).fingerprint, initial);
 
   fs.writeFileSync(
     path.join(request.cwd, ".SymbolTrail/index-roots.json"),
     '{"active":"app","db":[]}',
   );
 
-  assert.notEqual(await requestInputFingerprint(request), initial);
+  assert.notEqual((await captureIndexInputs(request)).fingerprint, initial);
 });

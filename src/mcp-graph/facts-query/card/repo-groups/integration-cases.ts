@@ -85,7 +85,7 @@ export function emptyCases(extension: string): CardCase[] {
     {
       tool: "dead",
       query: { repo: "alpha", src: `empty.${extension}` },
-      content: /dead prod=0 test=0/,
+      content: /kinds file=1 export=0 import=0 decl=0/,
     },
     {
       tool: "map",

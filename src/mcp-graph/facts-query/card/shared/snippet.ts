@@ -105,7 +105,7 @@ export function cardSnippet(
 }
 
 /** Незакрытый сниппет дочитывается до завершения; размером ответа управляет доставка. */
-export function expandSnippet(
+function expandSnippet(
   src: QuerySource,
   site: Pick<FactSite, "file" | "line" | "snippet" | "repo">,
 ): string | undefined {

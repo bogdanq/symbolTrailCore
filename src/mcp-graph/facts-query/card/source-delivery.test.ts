@@ -139,14 +139,11 @@ it("inherits the callers repository across usage and imported source blocks", ()
       text,
     );
 
-    assert.deepEqual(
-      sourceRanges(
-        text,
-        "uses.js",
-        " ",
-      ),
-      ["source uses.js:1-1", "source uses.js:3-3", "source uses.js:5-5"],
-    );
+    assert.deepEqual(sourceRanges(text, "uses.js"), [
+      "source uses.js:1-1",
+      "source uses.js:3-3",
+      "source uses.js:5-5",
+    ]);
 
     assert.equal((text.match(/^\[SOURCE\] uses\.js$/gm) ?? []).length, 1);
 
@@ -198,14 +195,10 @@ it("keeps complete source scopes separate for identical paths and repeated queri
     assert.equal(blocks.length, 3);
 
     for (const [index, block] of blocks.entries()) {
-      assert.deepEqual(
-        sourceRanges(
-          block,
-          "uses.js",
-          " ",
-        ),
-        ["source uses.js:1-1", "source uses.js:3-3"],
-      );
+      assert.deepEqual(sourceRanges(block, "uses.js"), [
+        "source uses.js:1-1",
+        "source uses.js:3-3",
+      ]);
 
       assert.equal(
         (block.match(new RegExp(`\\brepo ${repos[index]}\\b`, "g")) ?? [])
@@ -262,23 +255,15 @@ it("groups callers and their complete sources under one scope per repository", (
     const own = text.slice(0, boundary);
     const foreign = text.slice(boundary);
 
-    assert.deepEqual(
-      sourceRanges(
-        own,
-        "uses.js",
-        " ",
-      ),
-      ["source uses.js:1-1", "source uses.js:3-3"],
-    );
+    assert.deepEqual(sourceRanges(own, "uses.js"), [
+      "source uses.js:1-1",
+      "source uses.js:3-3",
+    ]);
 
-    assert.deepEqual(
-      sourceRanges(
-        foreign,
-        "uses.js",
-        " ",
-      ),
-      ["source uses.js:1-1", "source uses.js:3-3"],
-    );
+    assert.deepEqual(sourceRanges(foreign, "uses.js"), [
+      "source uses.js:1-1",
+      "source uses.js:3-3",
+    ]);
 
     assert.equal((own.match(/^\[SOURCE\] uses\.js$/gm) ?? []).length, 1);
     assert.equal((foreign.match(/^\[SOURCE\] uses\.js$/gm) ?? []).length, 1);

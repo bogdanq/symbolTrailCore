@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { it } from "node:test";
+import { parseMcpCall } from "../../cli/parse-call.ts";
 import { commit } from "../../facts-query/card/review/tests/fixture.ts";
 import { withFiles } from "../../facts-query/card/fixture.ts";
+import { setCardLimits } from "../../facts-query/card/shared/limits.ts";
 import { graphFromSources } from "../../prepared-delivery/fixture.ts";
 import type { GraphData } from "../../types.ts";
 import { PARENT, sourceClient, withSourceSession } from "./fixture.ts";
@@ -46,19 +48,48 @@ it("shares source coverage across cards and subtracts a previously delivered bod
   });
 });
 
-it("accounts for multiline dead snippets without claiming unprinted blank lines", () => {
-  const source = "function orphan() {\n\n  return 'ORPHAN_BODY';\n}";
+for (const extension of ["js", "ts"]) {
+  it(`keeps paginated dead catalogs outside source coverage (${extension})`, () => {
+    const file = `a.${extension}`;
+    const type = extension === "ts" ? ": string" : "";
+    const source = `function orphan()${type} {\n\n  return 'ORPHAN_BODY';\n}`;
 
-  return withSourceSession({ "a.js": source }, async ({ request }) => {
-    assert.match(await request("dead", { src: "a.js" }), /ORPHAN_BODY/);
+    return withSourceSession(
+      { [file]: source },
+      async ({ graph, request, replay }) => {
+        setCardLimits(graph, { DEAD_LIST: 1 });
 
-    const body = await request("callees", { file: "a.js", symbol: "orphan" });
+        const first = await request("dead", { src: file });
 
-    assert.doesNotMatch(body, /ORPHAN_BODY/);
-    assert.match(body, /context already delivered 1,3-4/);
-    assert.match(body, /^2 $/m);
+        const page = first.match(/^page (dead\(.+\))$/m);
+
+        assert.ok(page, first);
+
+        const next = parseMcpCall(page[1]!);
+
+        assert.ok(!("error" in next), page[1]);
+
+        const catalog = await replay(next);
+        const all = await request("dead", { src: file, more: "all" });
+
+        for (const text of [catalog, all]) {
+          assert.match(text, /1:10-4 decl orphan no-usages/);
+
+          assert.doesNotMatch(
+            text,
+            /function orphan|ORPHAN_BODY|context already delivered/,
+          );
+        }
+
+        const body = await request("callees", { file, symbol: "orphan" });
+
+        assert.match(body, /ORPHAN_BODY/);
+        assert.doesNotMatch(body, /context already delivered/);
+        assert.match(body, /^2 $/m);
+      },
+    );
   });
-});
+}
 
 it("accounts for annotated find snippets and automatically opened callers", () => {
   const source = PARENT.replace("  a();", "  a(); // TODO inspect");

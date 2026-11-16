@@ -15,7 +15,7 @@ import { withFixture } from "../../../../test/pipeline.ts";
 import { buildFileGraph } from "../../../file-graph/build.ts";
 import { createJavascriptPack } from "../../../lang/index.ts";
 import { buildFactsMap } from "../../builder/build.ts";
-import { libCards, packageName } from "../../libraries/cards.ts";
+import { libCards } from "../../libraries/cards.ts";
 
 function forwardRead(
   read: typeof fs.readFileSync,
@@ -425,92 +425,3 @@ worker.work(); worker.work(); worker.work();`,
     );
   });
 }
-
-for (const failure of ["access", "syntax"]) {
-  it(`retries manifest lookup after a ${failure} failure`, (test) => {
-    withFixture(
-      { "package.json": failure === "syntax" ? "{" : '{"name":"recovered"}' },
-      (root) => {
-        const manifest = path.join(root, "package.json");
-        const file = path.join(root, "entry.d.ts");
-        const directories = new Map<string, string | undefined>();
-        const readFile = fs.readFileSync;
-        let attempts = 0;
-
-        const readMock = test.mock.method(
-          fs,
-          "readFileSync",
-          ((
-            target: fs.PathOrFileDescriptor,
-            options?: fs.ObjectEncodingOptions | BufferEncoding | null,
-          ) => {
-            if (target === manifest) {
-              attempts += 1;
-
-              if (failure === "access" && attempts === 1) {
-                throw Object.assign(new Error("fixture: access denied"), {
-                  code: "EACCES",
-                });
-              }
-            }
-
-            return forwardRead(
-              readFile,
-              target,
-              options,
-            );
-          }) as typeof fs.readFileSync,
-        );
-
-        syncBuiltinESMExports();
-
-        try {
-          assert.equal(packageName(file, directories), undefined);
-          assert.equal(directories.has(root), false);
-          fs.writeFileSync(manifest, '{"name":"recovered"}');
-          assert.equal(packageName(file, directories), "recovered");
-          assert.equal(packageName(file, directories), "recovered");
-          assert.equal(attempts, 2);
-        }
-
-        finally {
-          readMock.mock.restore();
-          syncBuiltinESMExports();
-        }
-      },
-    );
-  });
-}
-
-it("keeps the package lookup depth bound when directory results are cached", () => {
-  withFixture({ "package.json": '{"name":"bounded"}' }, (root) => {
-    const directories = new Map<string, string | undefined>();
-
-    const nested = Array.from({ length: 7 }, (_, index) => `level${index}`);
-
-    assert.equal(
-      packageName(
-        path.join(
-          root,
-          ...nested,
-          "entry.d.ts",
-        ),
-        directories,
-      ),
-      "bounded",
-    );
-
-    assert.equal(
-      packageName(
-        path.join(
-          root,
-          ...nested,
-          "deeper",
-          "entry.d.ts",
-        ),
-        directories,
-      ),
-      undefined,
-    );
-  });
-});

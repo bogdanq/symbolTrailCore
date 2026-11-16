@@ -12,9 +12,7 @@ import {
   validateSharedSourcePlan,
 } from "./shared-context.ts";
 
-export type SharedSourceProvider = (
-  plan: SharedSourcePlan,
-) => Promise<SharedFiles>;
+type SharedSourceProvider = (plan: SharedSourcePlan) => Promise<SharedFiles>;
 
 const providers = new AsyncLocalStorage<SharedSourceProvider>();
 

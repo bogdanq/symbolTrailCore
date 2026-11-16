@@ -11,11 +11,11 @@ import { declarationsFromRows } from "./fact-results";
 import { readStatement } from "./statement";
 import { factBatches } from "./fact-selection";
 
-export type CandidateTarget =
+type CandidateTarget =
   | { kind: "indexed"; repo: string; file: string; symbol: string }
   | { kind: "library"; card: LibCard };
 
-export type CandidateUsageCount = { target: DeclarationTarget; count: number };
+type CandidateUsageCount = { target: DeclarationTarget; count: number };
 
 export function sqlFactsByCandidate(
   db: IndexDb,

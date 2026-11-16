@@ -20,11 +20,23 @@ import {
   type RepoMaps,
 } from "../../../sqlite/store.ts";
 import { collectDelivery as runCardTool } from "../../context-delivery-fixture.ts";
-import { graphFromMaps, indexFromMaps } from "../../load.ts";
+import { asIndex, graphFromMaps, indexFromMaps } from "../../load.ts";
+import { withQueryRead } from "../../store";
+import { collectUnusedCatalog } from "../sites/unused/model";
 import type { QuerySource } from "../../types.ts";
 import { graphQuery } from "../graph/index.ts";
 import { withFiles } from "./fixture.ts";
 import { setCardLimits } from "./shared/limits.ts";
+
+function unusedForFile(src: QuerySource, fileId: string) {
+  const files = asIndex(src)
+    .graphs.filter((graph) => graph.fileMap[fileId])
+    .map((graph) => ({ id: fileId, graph }));
+
+  assert.ok(files.length > 0);
+
+  return withQueryRead(() => collectUnusedCatalog(src, files));
+}
 
 async function withIndexedSources(
   sources: Record<string, string>,
@@ -211,10 +223,9 @@ for (const extension of ["js", "ts"]) {
             [`binding a ${file}:2:7`],
           );
 
-          const dead = graphQuery(src, {
+          const usage = graphQuery(src, {
             file,
             symbol: "a",
-            view: "unused",
           });
 
           const catalog = await runCardTool(
@@ -223,12 +234,10 @@ for (const extension of ["js", "ts"]) {
             { queries: [{ src: file }] },
           );
 
-          assert.ok((dead.counts?.prod ?? 0) > 0);
+          assert.ok(usage.count > 0);
 
           assert.ok(
-            !graphQuery(src, { file, view: "unused" }).hits?.some(
-              (hit) => hit.name === "a",
-            ),
+            !unusedForFile(src, file).hits.some((hit) => hit.name === "a"),
           );
 
           results.push({
@@ -236,7 +245,7 @@ for (const extension of ["js", "ts"]) {
             targets,
             aliasCard,
             workCard,
-            dead,
+            usage,
             catalog,
           });
         }
@@ -683,23 +692,12 @@ execute();
         const results = [];
 
         for (const src of sources) {
-          const hidden = graphQuery(src, { file, view: "unused" });
-
-          const shown = graphQuery(src, {
-            file,
-            view: "unused",
-            include: ["test"],
-          });
+          const hidden = unusedForFile(src, file);
 
           assert.deepEqual(hidden.counts, { prod: 0, test: 1 });
           assert.deepEqual(hidden.hits ?? [], []);
 
-          assert.deepEqual(
-            shown.hits?.map((hit) => hit.name),
-            ["unused"],
-          );
-
-          results.push({ hidden, shown });
+          results.push(hidden);
         }
 
         assert.deepEqual(results[0], results[1]);

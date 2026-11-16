@@ -16,7 +16,6 @@ export {
   updateHeadSha,
   outEdgesChanged,
   planRepoWrite,
-  type ContentScan,
 } from "./plan";
 
 export { writeChunkVectors } from "./chunks";

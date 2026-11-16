@@ -85,7 +85,7 @@ it(
       (_, index) => `PAYLOAD_${String(index).padStart(3, "0")}_END`,
     );
 
-    const code = markers
+    const declarations = markers
       .map((marker, index) => {
         const payload =
           index === 0
@@ -95,6 +95,8 @@ it(
         return `const candidate${index} = '${marker}${payload}';`;
       })
       .join("\n");
+
+    const code = `function candidates() {\n${declarations}\n}`;
 
     const absolute = path.join(root, "candidates.js");
 
@@ -127,8 +129,12 @@ it(
     env.FILEGRAPH_SET = "fixture";
 
     const initial: CardCall = {
-      tool: "dead",
-      args: { queries: [{ src: "candidates.js", repo: "fixture" }] },
+      tool: "callees",
+      args: {
+        queries: [
+          { file: "candidates.js", symbol: "candidates", repo: "fixture" },
+        ],
+      },
     };
 
     function cli(call: CardCall) {
@@ -248,7 +254,7 @@ it(
       )[0]!;
 
       const malformedCall: CardCall = {
-        tool: "dead",
+        tool: "callees",
         args: { queries: [{ ...staleQuery, more: "page:3.broken" }] },
       };
 
@@ -277,7 +283,7 @@ it(
         sourceChanged.stderr,
       );
 
-      assert.match(sourceChanged.stdout, /^view-changed:.*\nrestart dead/);
+      assert.match(sourceChanged.stdout, /^view-changed:.*\nrestart callees/);
       assert.equal(await stdio(firstTail), sourceChanged.stdout.trimEnd());
 
       fs.writeFileSync(absolute, code);
@@ -297,7 +303,11 @@ it(
         publicationChanged.stderr,
       );
 
-      assert.match(publicationChanged.stdout, /^view-changed:.*\nrestart dead/);
+      assert.match(
+        publicationChanged.stdout,
+        /^view-changed:.*\nrestart callees/,
+      );
+
       assert.equal(await stdio(firstTail), publicationChanged.stdout.trimEnd());
     }
 

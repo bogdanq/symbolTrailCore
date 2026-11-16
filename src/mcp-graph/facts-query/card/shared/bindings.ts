@@ -15,7 +15,7 @@ export type { BindingFile } from "./binding-module.ts";
 const MAX_DEPTH = 6;
 const MAX_BINDINGS = 16;
 
-export type BindingRange = FileRef & { start: number; end: number };
+type BindingRange = FileRef & { start: number; end: number };
 
 type Walk = {
   read: (target: FileRef) => BindingFile | undefined;

@@ -2,7 +2,8 @@
 export type CacheRemoval = "expired" | "evicted" | "invalidated" | "replaced";
 
 export type CachePolicy<Value> = {
-  ttlMs: number;
+  /** Без TTL запись хранится до вытеснения или явной очистки. */
+  ttlMs?: number;
   maxEntryBytes?: number;
   weight: (key: string, value: Value) => number;
   valid?: (value: Value) => boolean;
@@ -12,7 +13,10 @@ export type CachePolicy<Value> = {
 export function validateCachePolicy(
   policy: Pick<CachePolicy<unknown>, "ttlMs" | "maxEntryBytes">,
 ): void {
-  if (!Number.isFinite(policy.ttlMs) || policy.ttlMs < 0)
+  if (
+    policy.ttlMs !== undefined &&
+    (!Number.isFinite(policy.ttlMs) || policy.ttlMs < 0)
+  )
     throw new RangeError("ttlMs must be a nonnegative finite number");
 
   if (

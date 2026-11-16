@@ -2,6 +2,10 @@
 import { fillExports } from "../../file-graph/fill-exports.ts";
 import { extractImports } from "./extract-imports.ts";
 import type { LanguagePack } from "../types";
+import {
+  JAVASCRIPT_EXTENSIONS,
+  JAVASCRIPT_INDEX_FILES,
+} from "./module-paths.ts";
 
 export function assembleJavascriptPack(
   extraResolve: (
@@ -12,8 +16,8 @@ export function assembleJavascriptPack(
 ): LanguagePack {
   return {
     id: "javascript",
-    extensions: [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"],
-    indexFiles: ["index.js", "index.ts", "index.jsx", "index.tsx"],
+    extensions: [...JAVASCRIPT_EXTENSIONS],
+    indexFiles: [...JAVASCRIPT_INDEX_FILES],
     extractImports,
     fillExports,
     extraResolve,

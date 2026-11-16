@@ -25,12 +25,6 @@ export class Snapshot {
     );
   }
 
-  getProject(file: string): Project | undefined {
-    return this.projects?.find(
-      (project) => fileKey(project.configFileName) === fileKey(file),
-    );
-  }
-
   dispose(): void {
     // API остаётся живым; старое поколение checker больше не удерживается снимком.
     this.projects = undefined;

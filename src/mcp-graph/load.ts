@@ -180,7 +180,7 @@ export function indexFromMaps(
   return { meta, graphs };
 }
 
-export function isLoadedIndex(src: QuerySource): src is LoadedIndex {
+function isLoadedIndex(src: QuerySource): src is LoadedIndex {
   return Array.isArray((src as LoadedIndex).graphs);
 }
 

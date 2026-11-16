@@ -11,7 +11,7 @@ import { createImportResolver } from "./resolve";
 import { wireFileGraph } from "./wire";
 import { bindParsedFiles } from "../run/parse/cache.ts";
 
-export type BuildFileGraphOptions = {
+type BuildFileGraphOptions = {
   /** Уже разобранные файлы (пул). Нет id — читаем здесь. */
   parsed?: Map<string, ParsedFile>;
   onParse?: (done: number, total: number) => void;
@@ -22,8 +22,7 @@ export function buildFileGraph(
   language: LanguagePack,
   options?: BuildFileGraphOptions,
 ) {
-  const extraResolve =
-    language.extraResolve ?? ((_importerDir: string, _source: string) => []);
+  const extraResolve = language.extraResolve ?? (() => []);
 
   const allFilePaths = getAllFiles(projectRoot, language.extensions);
   const nodes = createRelativePath(allFilePaths, projectRoot);

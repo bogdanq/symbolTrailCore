@@ -6,9 +6,9 @@ import type { Node, RawImport, ResolveFn } from "./types.ts";
 import { bindResolvedImports, type ResolvedImport } from "./import-targets.ts";
 
 /** Цель resolve для исходящих рёбер. `repo` только при другом снимке. */
-export type WireResolveHit = { id: string; repo?: string };
+type WireResolveHit = { id: string; repo?: string };
 
-export type WireResolveFn = (
+type WireResolveFn = (
   importerDir: string,
   source: string,
   importerFile?: string,

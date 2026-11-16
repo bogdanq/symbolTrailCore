@@ -88,7 +88,12 @@ describe("IndexProgress", () => {
       undefined,
     );
 
-    progress.tick("parse");
+    progress.set(
+      "parse",
+      1,
+      undefined,
+    );
+
     assert.match(lines[lines.length - 1]!, /parse\s+\?%  1\/\? files/);
 
     progress.set(
@@ -114,7 +119,13 @@ describe("IndexProgress", () => {
       undefined,
     );
 
-    for (let done = 1; done < 200; done++) progress.tick("parse");
+    for (let done = 1; done < 200; done++) {
+      progress.set(
+        "parse",
+        done,
+        undefined,
+      );
+    }
 
     assert.equal(lines.length, 2);
     assert.match(lines[0]!, /parse\s+\?%  0\/\? files/);

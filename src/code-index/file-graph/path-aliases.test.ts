@@ -1,14 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "fs";
-import os from "os";
 import path from "path";
-import {
-  loadPathAliases,
-  mapAliasTargets,
-  parseJsonc,
-  resolutionConfigFiles,
-} from "./path-aliases.ts";
+import { mapAliasTargets, resolutionConfigFiles } from "./path-aliases.ts";
 import { buildFileGraph } from "./build.ts";
 import { createJavascriptPack } from "../lang/index.ts";
 import { withFixture } from "../../test/pipeline.ts";
@@ -126,81 +120,68 @@ describe("mapAliasTargets", () => {
   });
 });
 
-describe("parseJsonc", () => {
-  it("strips comments and trailing commas", () => {
-    const json = parseJsonc(`{
-      // paths
-      "compilerOptions": {
-        "paths": { "@/*": ["./src/*"] },
-      }
-    }`);
+for (const extension of ["js", "ts"]) {
+  it(`reads aliases from config with comments and trailing commas (${extension})`, () => {
+    withFixture(
+      {
+        "tsconfig.json": `{
+          // алиасы
+          "compilerOptions": {
+            "paths": { "@/*": ["./src/*"] },
+          }
+        }`,
+        [`entry.${extension}`]: 'import { value } from "@/target";',
+        [`src/target.${extension}`]: "export const value = 1;",
+      },
+      (root) => {
+        const { fileMap } = buildFileGraph(root, createJavascriptPack(root));
 
-    assert.deepEqual(json, {
-      compilerOptions: { paths: { "@/*": ["./src/*"] } },
-    });
-  });
-});
-
-describe("loadPathAliases", () => {
-  it("without tsconfig uses src/* if src folder exists", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "alias-nosrc-"));
-    fs.mkdirSync(path.join(root, "src"));
-    const aliases = loadPathAliases(root);
-    assert.deepEqual(aliases.paths["@/*"], ["src/*"]);
-
-    assert.ok(
-      mapAliasTargets(
-        "@/features/interview",
-        aliases,
-        root,
-      )[0].endsWith(
-        path.join(
-          "src",
-          "features",
-          "interview",
-        ),
-      ),
+        assert.equal(
+          fileMap[`entry.${extension}`]!.out[0]?.to,
+          `src/target.${extension}`,
+        );
+      },
     );
   });
 
-  it("reads paths from parent tsconfig, not from node_modules", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "alias-"));
-    const src = path.join(root, "src");
-    fs.mkdirSync(src);
+  it(`uses the src alias fallback without a tsconfig (${extension})`, () => {
+    withFixture(
+      {
+        [`entry.${extension}`]: 'import { value } from "@/target";',
+        [`src/target.${extension}`]: "export const value = 1;",
+      },
+      (root) => {
+        const { fileMap } = buildFileGraph(root, createJavascriptPack(root));
 
-    fs.mkdirSync(
-      path.join(
-        root,
-        "node_modules",
-        "pkg",
-      ),
-      { recursive: true },
+        assert.equal(
+          fileMap[`entry.${extension}`]!.out[0]?.to,
+          `src/target.${extension}`,
+        );
+      },
     );
-
-    fs.writeFileSync(
-      path.join(
-        root,
-        "node_modules",
-        "pkg",
-        "tsconfig.json",
-      ),
-      JSON.stringify({ compilerOptions: { paths: { "@pkg/*": ["./*"] } } }),
-    );
-
-    fs.writeFileSync(
-      path.join(root, "tsconfig.json"),
-      `{
-        "compilerOptions": {
-          "paths": { "@/*": ["./src/*"] }
-        }
-      }`,
-    );
-
-    const aliases = loadPathAliases(src);
-    assert.deepEqual(aliases.paths["@/*"], ["./src/*"]);
-    assert.equal(aliases.baseUrl, root);
   });
-});
+
+  it(`reads parent config and ignores configs inside node_modules (${extension})`, () => {
+    withFixture(
+      {
+        "tsconfig.json": '{"compilerOptions":{"paths":{"@/*":["./src/*"]}}}',
+        "node_modules/pkg/tsconfig.json":
+          '{"compilerOptions":{"paths":{"@pkg/*":["./*"]}}}',
+        [`src/entry.${extension}`]: 'import { value } from "@/target";',
+        [`src/target.${extension}`]: "export const value = 1;",
+      },
+      (root) => {
+        const src = path.join(root, "src");
+        const { fileMap } = buildFileGraph(src, createJavascriptPack(src));
+
+        assert.equal(
+          fileMap[`entry.${extension}`]!.out[0]?.to,
+          `target.${extension}`,
+        );
+      },
+    );
+  });
+}
 
 it("observes unused named configs without loading their invalid contents", () => {
   withFixture(

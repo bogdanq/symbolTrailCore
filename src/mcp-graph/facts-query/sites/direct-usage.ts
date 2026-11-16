@@ -13,6 +13,7 @@ import { importSites } from "./import-sites";
 export function usedBySites(
   src: QuerySource,
   of: { file: string; name: string; symbol?: string; repo?: string },
+  options?: { includeImports: boolean },
 ): FactSite[] {
   const index = asIndex(src);
   const sites: FactSite[] = [];
@@ -57,6 +58,8 @@ export function usedBySites(
       );
     }
   }
+
+  if (options?.includeImports === false) return capSites(sites, Infinity).sites;
 
   const home = graphForRow(index, { file: of.file, repo: of.repo });
 

@@ -1,7 +1,7 @@
 /** Стадии сборки друг под другом. Процент строки — done/total этой стадии. */
 import { writeOutput } from "../../../cli/output.ts";
 
-export type ProgressStage = "scan" | "parse" | "types" | "blame" | "write";
+type ProgressStage = "scan" | "parse" | "types" | "blame" | "write";
 
 /** Длительности фаз одного репозитория. Складывать между репозиториями нельзя: они идут одновременно. */
 export type PhaseDurations = {
@@ -56,7 +56,7 @@ const STAGE_LABEL: Record<ProgressStage, { name: string; unit: string }> = {
   write: { name: "sqlite", unit: "repos" },
 };
 
-export type ProgressSink = {
+type ProgressSink = {
   isTTY: boolean;
   write: (chunk: string) => void;
 };
@@ -102,20 +102,9 @@ export class IndexProgress {
     this.render();
   }
 
-  tick(stage: ProgressStage): void {
-    if (this.closed) return;
-
-    const row = this.stages[stage];
-
-    if (!row.known) row.known = true;
-
-    row.done += 1;
-    this.render();
-  }
-
   /**
    * Строка лога над блоком. На TTY блок под ней перерисовывается,
-   * лог не затирается следующим тиком.
+   * лог не затирается следующим обновлением.
    */
   log(message: string): void {
     if (this.closed) return;

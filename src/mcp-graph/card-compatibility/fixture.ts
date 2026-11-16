@@ -14,8 +14,8 @@ import type { GraphData, LoadedIndex } from "../types.ts";
 import { fixtureDeclaration, fixtureMaps } from "./fixture-graph.ts";
 import { fixtureSources } from "./fixture-sources.ts";
 
-export const WORLD = "card-compatibility-world-v1";
-export const VERSION = "card-compatibility-publication-v1";
+const WORLD = "card-compatibility-world-v1";
+const VERSION = "card-compatibility-publication-v1";
 export const SHA = "a".repeat(40);
 
 function git(root: string, args: string[]): void {
