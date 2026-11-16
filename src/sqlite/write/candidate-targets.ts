@@ -1,7 +1,7 @@
 /** Адрес кандидата хранится один раз; места использования содержат только его ID. */
 import type { Fact } from "../../code-index/fact-graph";
 import type { IndexDb } from "../open";
-import { prepareCandidateTargetWriters } from "./candidate-target-statements";
+import { prepareCandidateTargetWriters } from "./statements/candidate-targets.ts";
 
 type IndexedCandidate = Extract<
   NonNullable<Fact["targetCandidates"]>["targets"][number],

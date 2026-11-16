@@ -8,6 +8,7 @@ import {
 import { libraryCardFromRow, type LibraryCardSqlRow } from "../library-card";
 import type { IndexDb } from "../open";
 import { readStatement } from "./statement";
+import { StorageValidationError } from "../errors";
 
 export type LibraryReference = (
   repo: string,
@@ -50,7 +51,14 @@ function readLibraryIndices(db: IndexDb, repositories: readonly string[]) {
   );
 
   for (const card of cards) {
-    const byKey = loaded.get(card.repo)!;
+    const byKey = loaded.get(card.repo);
+
+    if (!byKey) {
+      throw new StorageValidationError(
+        `Unexpected repository in library catalog: ${card.repo}`,
+      );
+    }
+
     byKey.set(libCardKey(libraryCardFromRow(card)), byKey.size);
   }
 

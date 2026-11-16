@@ -1,11 +1,11 @@
 /** Операции компактного хранилища фактов, объявлений и карточек библиотек. */
-import type { Fact } from "../../code-index/fact-graph";
-import type { IndexDb } from "../open";
-import { createFactDictionary } from "./fact-dictionary";
-import type { FactReferences } from "./fact-references";
-import { createCandidateTargets } from "./candidate-targets";
-import { prepareLibraryWriters } from "./library-statements";
-import { RESOLUTION_COLUMNS, RESOLUTION_ID_COLUMNS } from "./fact-values";
+import type { Fact } from "../../../code-index/fact-graph";
+import type { IndexDb } from "../../open.ts";
+import { createFactDictionary } from "../fact-dictionary.ts";
+import type { FactReferences } from "../fact-references.ts";
+import { createCandidateTargets } from "../candidate-targets.ts";
+import { prepareLibraryWriters } from "./libraries.ts";
+import { RESOLUTION_COLUMNS, RESOLUTION_ID_COLUMNS } from "../fact-values.ts";
 
 export const FACT_INSERT_COLUMNS = [
   "repo",

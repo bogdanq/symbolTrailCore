@@ -1,4 +1,10 @@
 /** Физическое хранение фактов, адресных словарей и метаданных объявлений. */
+export const CANDIDATE_TARGET_LIBRARY_INDEX = {
+  name: "candidate_target_library",
+  sql: `CREATE UNIQUE INDEX candidate_target_library ON candidate_target(lib_id)
+    WHERE lib_id IS NOT NULL`,
+} as const;
+
 export const FACT_STRING_COLUMNS = [
   "symbol",
   "in_function",
@@ -123,9 +129,7 @@ CREATE UNIQUE INDEX candidate_target_indexed ON candidate_target(
   target_repo, target_file, target_symbol, target_category
 ) WHERE kind = 'indexed';
 
-CREATE UNIQUE INDEX candidate_target_library ON candidate_target(
-  lib_id
-) WHERE kind = 'library';
+${CANDIDATE_TARGET_LIBRARY_INDEX.sql};
 
 CREATE TABLE fact_target_candidates (
   fact_id INTEGER NOT NULL REFERENCES fact_data(id) ON DELETE CASCADE,

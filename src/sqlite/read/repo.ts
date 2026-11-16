@@ -1,6 +1,7 @@
 /** readRepo и короткие выборки по repo. Кэш живёт до writeRepo этого имени. */
 import type { RepoEdge } from "../../code-index/file-graph/types";
-import { cachedRepo, rememberRepo, type IndexDb } from "../open";
+import type { IndexDb } from "../open";
+import { cachedRepo, rememberRepo } from "../connection/repo-cache.ts";
 import type { RepoListRow, RepoSnapshot } from "../types";
 import { readSnapshot } from "./snapshot";
 

@@ -5,7 +5,7 @@ import { factCandidateIds } from "./fact-candidates";
 import {
   DECL_INSERT_COLUMNS,
   CANDIDATE_INSERT_COLUMNS,
-} from "./fact-statements";
+} from "./statements/facts.ts";
 import { createInsertBatch } from "./insert-batch";
 
 export function createFactLinks(

@@ -1,20 +1,47 @@
-/** Одна транзакция BEGIN IMMEDIATE. Ошибка откатывает и пробрасывается. */
+/** Транзакции сохраняют исходную ошибку, в том числе после автоматического отката. */
 import type { IndexDb } from "./open";
 
-/** Keep a read snapshot across awaits and release it even on error or retry. */
+function rollback(db: IndexDb): void {
+  if (db.inTransaction) db.exec("ROLLBACK");
+}
+
+function rollbackAfterFailure(db: IndexDb, cause: unknown): never {
+  try {
+    rollback(db);
+  }
+
+  catch (rollbackError) {
+    throw Object.assign(
+      new Error("Операция и откат транзакции завершились ошибками"),
+      {
+        cause,
+        rollbackError,
+      },
+    );
+  }
+
+  throw cause;
+}
+
+/** Сохраняет снимок через await и освобождает его при успехе, ошибке или повторе. */
 export async function withReadTransaction<T>(
   db: IndexDb,
   run: () => T | Promise<T>,
 ): Promise<T> {
   db.exec("BEGIN");
+  let result: T;
 
   try {
-    return await run();
+    result = await run();
   }
 
-  finally {
-    db.exec("ROLLBACK");
+  catch (cause) {
+    rollbackAfterFailure(db, cause);
   }
+
+  rollback(db);
+
+  return result;
 }
 
 export function withImmediate(db: IndexDb, run: () => void): void {
@@ -25,8 +52,7 @@ export function withImmediate(db: IndexDb, run: () => void): void {
     db.exec("COMMIT");
   }
 
-  catch (err) {
-    db.exec("ROLLBACK");
-    throw err;
+  catch (cause) {
+    rollbackAfterFailure(db, cause);
   }
 }

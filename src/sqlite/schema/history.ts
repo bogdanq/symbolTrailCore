@@ -4,6 +4,12 @@ export const DECL_LINE_FILE_INDEX = {
   sql: "CREATE INDEX decl_line_file ON decl_line(repo, file)",
 } as const;
 
+/** Имя сохраняется для совместимого обслуживания существующих баз. */
+export const SHA_POINT_FILE_INDEX = {
+  name: "sha_point_file_symbol",
+  sql: "CREATE INDEX sha_point_file_symbol ON sha_point(repo, file)",
+} as const;
+
 export const HISTORY_SCHEMA_SQL = `
 CREATE TABLE "commit" (
   repo TEXT NOT NULL,
@@ -64,7 +70,7 @@ CREATE TABLE commit_issue (
 
 CREATE INDEX blame_sha ON blame(repo, sha);
 ${DECL_LINE_FILE_INDEX.sql};
-CREATE INDEX sha_point_file_symbol ON sha_point(repo, file, symbol);
+${SHA_POINT_FILE_INDEX.sql};
 CREATE INDEX commit_issue_issue ON commit_issue(repo, issue_id);
 
 `;

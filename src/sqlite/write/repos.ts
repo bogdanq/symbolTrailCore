@@ -1,10 +1,11 @@
-import { forgetRepo, type IndexDb } from "../open";
+import type { IndexDb } from "../open";
+import { forgetRepo } from "../connection/repo-cache.ts";
 import { publishIndex } from "../publication";
 import { withImmediate } from "../tx";
-import { flushVectorChanges } from "../vec";
+import { flushVectorChanges } from "./vectors.ts";
 import { pruneFactStrings } from "./fact-dictionary.ts";
 import { pruneCandidateTargets } from "./candidate-targets";
-import { prepareRepoRemoval } from "./repo-removal-statements";
+import { prepareRepoRemoval } from "./statements/repo-removal.ts";
 
 /** Удаляет отсутствующие в выбранном наборе репозитории и ссылки на них одной транзакцией. */
 export function removeUnselectedRepos(

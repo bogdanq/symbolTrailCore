@@ -5,7 +5,7 @@ import type { Writers } from "./writers";
 import { createLibResolver } from "./fact-libraries";
 import { factValues } from "./fact-values";
 import { createFactLinks } from "./fact-links";
-import { FACT_INSERT_COLUMNS } from "./fact-statements";
+import { FACT_INSERT_COLUMNS } from "./statements/facts.ts";
 import { createInsertBatch, INSERT_BATCH_ROWS } from "./insert-batch";
 
 export { loadLibIds, ensureLibs } from "./fact-libraries";

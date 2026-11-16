@@ -1,4 +1,4 @@
-import type { IndexDb } from "../open";
+import type { IndexDb } from "../../open.ts";
 
 export function prepareCandidateTargetWriters(db: IndexDb) {
   const insert = db

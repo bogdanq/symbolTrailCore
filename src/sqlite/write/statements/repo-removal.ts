@@ -1,4 +1,4 @@
-import type { IndexDb } from "../open";
+import type { IndexDb } from "../../open.ts";
 
 export function prepareRepoRemoval(db: IndexDb) {
   const deleteIncoming = db.prepare("DELETE FROM file_edge WHERE to_repo = ?");

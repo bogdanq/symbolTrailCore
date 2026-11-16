@@ -1,5 +1,6 @@
 /** Транзакционный сценарий полной и инкрементальной записи репозитория. */
-import { assertOpenPath, type IndexDb } from "../open";
+import type { IndexDb } from "../open";
+import { assertOpenPath } from "../connection/repo-cache.ts";
 import type { RepoMaps, RepoWriteMeta, RepoWritePlan } from "../types";
 import { resolutionInputs } from "../../code-index/file-graph/watch";
 import { withRepoWriteTransaction } from "./repo-transaction";
@@ -18,7 +19,7 @@ export {
   planRepoWrite,
 } from "./plan";
 
-export { writeChunkVectors } from "./chunks";
+export { writeChunkVectors } from "./vectors.ts";
 
 export function writeRepo(
   db: IndexDb,
@@ -27,7 +28,7 @@ export function writeRepo(
   meta: RepoWriteMeta,
   plan?: RepoWritePlan | null,
 ): void {
-  assertOpenPath(db, repoName);
+  assertOpenPath(db);
   const batch = currentRepoWriteBatch(db);
   const full = plan == null;
 
@@ -74,9 +75,7 @@ export function writeRepo(
         plan == null ? Object.keys(maps.fileMap) : plan.files,
       );
 
-      db.prepare(
-        "INSERT INTO repo_watch(repo, configuration) VALUES (?, ?) ON CONFLICT(repo) DO UPDATE SET configuration = excluded.configuration",
-      ).run(repoName, configuration);
+      writers.saveConfiguration.run(repoName, configuration);
     },
   );
 

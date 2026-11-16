@@ -1,7 +1,8 @@
-import { forgetRepo, type IndexDb } from "../open";
+import type { IndexDb } from "../open";
+import { forgetRepo } from "../connection/repo-cache.ts";
 import { withImmediate } from "../tx";
 import { publishIndex } from "../publication";
-import { flushVectorChanges } from "../vec";
+import { flushVectorChanges } from "./vectors.ts";
 import { FACT_INDEXES } from "../schema/fact-indexes";
 import { prepareWriters, type Writers } from "./writers";
 import { deferFactReferences } from "./fact-references";

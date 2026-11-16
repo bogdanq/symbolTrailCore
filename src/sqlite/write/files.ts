@@ -1,7 +1,11 @@
 /** Строки репозитория, файлы, импорты и экспорты. */
 import type { RepoMaps, RepoWriteMeta, RepoSourceSnapshot } from "../types";
 import type { Writers } from "./writers";
-import { contentHashOf, fileStampOf, headShaOf } from "./plan";
+import {
+  contentHashOf,
+  fileStampOf,
+  headShaOf,
+} from "./planning/source-state.ts";
 
 export {
   writeOutEdges,

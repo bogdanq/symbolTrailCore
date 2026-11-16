@@ -1,5 +1,5 @@
 /** Точные и кандидатные ссылки должны сохранять карточки при очистке инкремента. */
-import type { IndexDb } from "../open";
+import type { IndexDb } from "../../open.ts";
 
 export function prepareLibraryWriters(db: IndexDb) {
   return {

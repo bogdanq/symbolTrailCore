@@ -8,7 +8,7 @@ export const FACT_LIBRARY_INDEX = {
 export const FACT_CONTEXT_INDEXES = [
   {
     name: "fact_decl_repo",
-    sql: `CREATE INDEX fact_decl_repo ON fact_data(repo, id)
+    sql: `CREATE INDEX fact_decl_repo ON fact_data(repo)
       WHERE role = 'decl'`,
   },
   {
