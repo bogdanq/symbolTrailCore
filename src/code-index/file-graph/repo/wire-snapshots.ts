@@ -2,8 +2,8 @@
 import type { ExportDraft } from "../../lang/javascript/export-draft.ts";
 import type { LanguagePack } from "../../lang/types.ts";
 import type { RawImport } from "../types.ts";
-import { bindExportDrafts } from "../fill-exports.ts";
-import type { ParsedFile } from "../../run/parse/parse-pool.ts";
+import { createExportContext } from "../fill-exports.ts";
+import type { ParsedFile } from "../../lang/parsed-file.ts";
 import { wireFileGraph, type WireSnapshot } from "../wire.ts";
 import { sourceModulesOf } from "./source-modules.ts";
 import {
@@ -62,9 +62,10 @@ function wireInput(
     importsByAbs.set(node.absPath, row.imports);
   }
 
-  bindExportDrafts(snapshot.fileMap, drafts);
+  const exports = createExportContext(drafts);
 
   return {
+    context: (snapshot.context ??= {}),
     name: snapshot.name,
     fileMap: snapshot.fileMap,
     extractImports: (file) => importsByAbs.get(file) ?? [],
@@ -73,6 +74,7 @@ function wireInput(
         map,
         file,
         resolve,
+        exports,
       ),
     ...snapshotResolvers(snapshot, createSnapshotResolver(pack, resolution)),
   };

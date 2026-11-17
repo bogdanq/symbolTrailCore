@@ -8,8 +8,10 @@ import type { ExportDraft } from "../../lang/index.ts";
 import type { ParsedFile } from "../parse/parse-pool.ts";
 import type { PhaseDurations } from "../storage/index-progress.ts";
 import type { RepoWritePlan } from "../../../sqlite/store.ts";
+import type { FileGraphContext } from "../../file-graph/context.ts";
 
 export type SnapshotWork = {
+  context?: FileGraphContext;
   name: string;
   path: string;
   alias?: string;

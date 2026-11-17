@@ -1,8 +1,7 @@
 /** Связывание разобранных файлов и распространение инвалидации между снимками. */
 import type { IndexDb } from "../../../sqlite/store.ts";
 import { readParsedFiles } from "../../../sqlite/store.ts";
-import type { ParsedFile } from "../../run/parse/parse-pool.ts";
-import { bindParsedFiles, bindResolutionFiles } from "../../run/parse/cache.ts";
+import type { ParsedFile } from "../../lang/parsed-file.ts";
 import { invalidateWorld } from "../../run/snapshot/world-dependents.ts";
 import { wireSnapshots } from "./wire-snapshots.ts";
 import { toIndexRoot, type RepoIndex } from "./model.ts";
@@ -39,7 +38,7 @@ export function finishRepoIndex(
     }
 
     syntax[snap.name] = all;
-    bindParsedFiles(snap.fileMap, all);
+    (snap.context ??= {}).parsed = all;
   }
 
   wireSnapshots(
@@ -61,14 +60,14 @@ export function finishRepoIndex(
     const plan = plans[snap.name];
 
     if (plan) {
-      bindResolutionFiles(
-        snap.fileMap,
-        new Set([...plan.files, ...(plan.resolve ?? [])]),
-      );
+      (snap.context ??= {}).resolutionFiles = new Set([
+        ...plan.files,
+        ...(plan.resolve ?? []),
+      ]);
     }
 
     else if (quiet[snap.name]) {
-      bindResolutionFiles(snap.fileMap, new Set());
+      (snap.context ??= {}).resolutionFiles = new Set();
     }
   }
 

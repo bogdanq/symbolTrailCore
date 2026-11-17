@@ -4,7 +4,7 @@ import type { IndexDb } from "./open";
 import type { ChunkMap } from "../code-index/chunk/chunk-types.ts";
 import type { GitMap, IssueMap } from "../code-index/git/git-types.ts";
 import type { Node, RepoEdge } from "../code-index/file-graph/types";
-import type { ParsedFile } from "../code-index/run/parse/parse-pool.ts";
+import type { ParsedFile } from "../code-index/lang/index.ts";
 import type { EncodedParsedFile } from "./parse-codec.ts";
 
 export type RepoMaps = {

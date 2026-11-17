@@ -2,9 +2,9 @@
 import type { IndexDb } from "../open";
 import type { StoredRepoState } from "../types";
 import { decodeConfiguration } from "../storage-codec";
+import { PARSE_CACHE_VERSION } from "../../code-index/lang/index.ts";
 
 export { readOutgoingEdges } from "./file-graph";
-import { PARSE_CACHE_VERSION } from "../../code-index/run/parse/cache.ts";
 
 export function readStoredRepoState(
   db: IndexDb,

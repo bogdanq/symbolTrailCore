@@ -2,18 +2,20 @@
 import { getAllFiles } from "./get-all-files.ts";
 import type { ExportDraft } from "../lang/javascript/parse-module.ts";
 import type { LanguagePack } from "../lang/types.ts";
-import { bindExportDrafts } from "./fill-exports.ts";
+import { createExportContext } from "./fill-exports.ts";
 import type { RawImport } from "./types.ts";
-import type { ParsedFile } from "../run/parse/parse-pool.ts";
-import { parseFileSync, parseFilesSync } from "../run/parse/parse-pool.ts";
+import type { ParsedFile, ParseSource } from "../lang/parsed-file.ts";
+import { parseFileSync } from "../lang/parsed-file.ts";
+import { parseFilesSync } from "./parse.ts";
 import { createFileMap, createRelativePath } from "./nodes";
 import { createImportResolver } from "./resolve";
 import { wireFileGraph } from "./wire";
-import { bindParsedFiles } from "../run/parse/cache.ts";
+import type { FileGraphContext } from "./context.ts";
 
 type BuildFileGraphOptions = {
   /** Уже разобранные файлы (пул). Нет id — читаем здесь. */
   parsed?: Map<string, ParsedFile>;
+  readSource?: (absPath: string) => ParseSource | undefined;
   onParse?: (done: number, total: number) => void;
 };
 
@@ -31,7 +33,11 @@ export function buildFileGraph(
 
   const parsed = options?.parsed
     ? new Map(options.parsed)
-    : parseFilesSync(list, options?.onParse);
+    : parseFilesSync(
+        list,
+        options?.onParse,
+        options?.readSource,
+      );
 
   if (options?.parsed) {
     let done = 0;
@@ -39,7 +45,15 @@ export function buildFileGraph(
     for (const node of list) {
       if (parsed.has(node.id)) continue;
 
-      parsed.set(node.id, parseFileSync(node.absPath, node.id));
+      parsed.set(
+        node.id,
+        parseFileSync(
+          node.absPath,
+          node.id,
+          options.readSource?.(node.absPath),
+        ),
+      );
+
       done += 1;
       options.onParse?.(done, list.length);
     }
@@ -57,8 +71,8 @@ export function buildFileGraph(
     importsByAbs.set(node.absPath, row.imports);
   }
 
-  bindExportDrafts(fileMap, drafts);
-  bindParsedFiles(fileMap, parsed);
+  const exports = createExportContext(drafts);
+  const context: FileGraphContext = { parsed };
 
   const resolveImport = createImportResolver(
     fileMap,
@@ -71,12 +85,14 @@ export function buildFileGraph(
   wireFileGraph([
     {
       fileMap,
+      context,
       extractImports: (absPath) => importsByAbs.get(absPath) ?? [],
       fillExports: (map, fileId, resolveFn) =>
         language.fillExports(
           map,
           fileId,
           resolveFn,
+          exports,
         ),
       resolve: (importerDir, source, importerFile) => {
         const id = resolveImport(
@@ -91,5 +107,5 @@ export function buildFileGraph(
     },
   ]);
 
-  return { fileMap, nodes, allFilePaths, resolveImport, parsed };
+  return { fileMap, nodes, allFilePaths, resolveImport, parsed, context };
 }

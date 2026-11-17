@@ -2,14 +2,18 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import Piscina from "piscina";
 import { workerExecArgv } from "../jobs/pool.ts";
-import type { WorkerJob, WorkerResult } from "./worker-protocol.ts";
+import type {
+  WorkerJob,
+  WorkerResult,
+  WorkerWireResult,
+} from "./worker-protocol.ts";
 
 const IDLE_MS = 30_000;
 const INITIAL_WORKER_BYTES = 16 * 1024 * 1024;
 const owners = new AsyncLocalStorage<ParsePoolOwner>();
 
 export class ParsePoolOwner {
-  private pool: Piscina<WorkerJob, WorkerResult> | undefined;
+  private pool: Piscina<WorkerJob, WorkerWireResult> | undefined;
   private readonly memory = new Map<number, number>();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private busy = false;
@@ -28,12 +32,14 @@ export class ParsePoolOwner {
     return total;
   }
 
-  observe(result: WorkerResult): void {
+  observe(result: Pick<WorkerResult, "usage">): void {
     if (result.usage)
       this.memory.set(result.usage.threadId, result.usage.bytes);
   }
 
-  async acquire(workers: number): Promise<Piscina<WorkerJob, WorkerResult>> {
+  async acquire(
+    workers: number,
+  ): Promise<Piscina<WorkerJob, WorkerWireResult>> {
     if (this.busy) throw new Error("Parse pool is already in use");
 
     this.busy = true;
@@ -46,7 +52,7 @@ export class ParsePoolOwner {
 
       if (this.pool && this.pool.maxThreads !== workers) await this.close();
 
-      this.pool ??= new Piscina<WorkerJob, WorkerResult>({
+      this.pool ??= new Piscina<WorkerJob, WorkerWireResult>({
         // @ts-ignore
         filename: new URL("./worker-bootstrap.mjs", import.meta.url).href,
         minThreads: workers,

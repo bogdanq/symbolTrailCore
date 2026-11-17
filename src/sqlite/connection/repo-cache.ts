@@ -29,6 +29,16 @@ function repoCache(db: IndexDb): RepoCache {
   return cache;
 }
 
+/** Незавершённая полная запись не помещает новые снимки в общий кэш читателей. */
+export function isolateRepoCache(db: IndexDb): () => void {
+  const previous = repoCache(db);
+  connectionCaches.set(db, new Map());
+
+  return () => {
+    connectionCaches.set(db, previous);
+  };
+}
+
 /** Бросает до транзакции, если базу открыли не через openIndex. */
 export function assertOpenPath(db: IndexDb): void {
   repoCache(db);

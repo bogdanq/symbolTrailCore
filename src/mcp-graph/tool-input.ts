@@ -12,15 +12,18 @@ import {
 
 const MAX_CARD_QUERIES = 8;
 
-const fileArg = z
+const optionalTextArg = z
   .string()
-  .optional()
-  .describe("Snapshot-root-relative file ID or absolute path");
+  .transform((value) => (value.trim() ? value : undefined))
+  .optional();
 
-const symbolArg = z
-  .string()
-  .optional()
-  .describe("Export or declaration name in the file");
+const fileArg = optionalTextArg.describe(
+  "Snapshot-root-relative file ID or absolute path",
+);
+
+const symbolArg = optionalTextArg.describe(
+  "Export or declaration name in the file",
+);
 
 const lineArg = z
   .number()
@@ -36,10 +39,9 @@ const columnArg = z
   .optional()
   .describe("1-based column with file+line to distinguish indexed occurrences");
 
-const repoArg = z
-  .string()
-  .optional()
-  .describe("Optional snapshot name, not a directory name. Omit when unknown.");
+const repoArg = optionalTextArg.describe(
+  "Optional snapshot name, not a directory name. Omit when unknown.",
+);
 
 const scopeArg = z
   .enum(["repo"])
@@ -48,7 +50,7 @@ const scopeArg = z
     '"repo" selects global snapshot cycles; file/repo filters are ignored',
   );
 
-const moreArg = z
+const continuationArg = z
   .string()
   .superRefine((value, context) => {
     try {
@@ -69,7 +71,11 @@ const moreArg = z
     "Copy the opaque continuation from page; manual all starts the complete selection at the beginning; already delivered source remains omitted",
   );
 
-const deliveryArg = moreArg.describe(
+const moreArg = continuationArg.transform((value) =>
+  value?.trim() ? value : undefined,
+);
+
+const deliveryArg = continuationArg.describe(
   "Copy the opaque delivery continuation from page",
 );
 
@@ -101,18 +107,17 @@ const querySchemas = {
     more: moreArg,
   }),
   find: z.strictObject({
-    name: z
-      .string()
-      .optional()
-      .describe("Declaration, call, reference or import name"),
+    name: optionalTextArg.describe(
+      "Declaration, call, reference or import name",
+    ),
     q: z
       .string()
       .optional()
       .describe(
         "Semantic vector search phrase; empty or missing vectors yields no-semantic",
       ),
-    issue: z.string().optional().describe("Issue key such as GRAPH-12"),
-    sha: z.string().optional().describe("Full hexadecimal commit SHA"),
+    issue: optionalTextArg.describe("Issue key such as GRAPH-12"),
+    sha: optionalTextArg.describe("Full hexadecimal commit SHA"),
     raw: z
       .boolean()
       .optional()
@@ -141,10 +146,9 @@ const querySchemas = {
     more: moreArg,
   }),
   map: z.strictObject({
-    prefix: z
-      .string()
-      .optional()
-      .describe("Indexed file/folder prefix relative to the snapshot root"),
+    prefix: optionalTextArg.describe(
+      "Indexed file/folder prefix relative to the snapshot root",
+    ),
     q: z
       .string()
       .optional()
@@ -180,15 +184,6 @@ function selectionError(
     !delivery
   )
     return "more: use only the supplied delivery continuation";
-
-  if (name === "callers" && !present("file")) return "Укажи file";
-
-  if (name === "callees" && (!present("file") || !present("symbol")))
-    return "Укажи file и symbol";
-
-  if (name === "dead" && !present("src")) return "Укажи src";
-
-  if (name === "review" && !args.files) return "Укажи files";
 
   if (
     name === "find" &&
@@ -261,13 +256,23 @@ export const toolInputSchemas = {
   review: batchSchema("review", querySchemas.review),
 };
 
-export function validateCardInput(
-  name: keyof typeof toolInputSchemas,
-  args: Record<string, unknown>,
-): string | undefined {
-  const result = toolInputSchemas[name].safeParse(args);
+export type ToolName = keyof typeof toolInputSchemas;
 
-  if (result.success) return undefined;
+export type CardInput<Name extends ToolName> = z.output<
+  (typeof toolInputSchemas)[Name]
+>;
+
+export type CardQuery<Name extends ToolName> =
+  CardInput<Name>["queries"][number];
+
+const inputValidators: {
+  [Name in ToolName]: z.ZodType<CardInput<Name>>;
+} = toolInputSchemas;
+
+function parseCardInput<Data>(schema: z.ZodType<Data>, args: unknown) {
+  const result = schema.safeParse(args);
+
+  if (result.success) return { success: true as const, data: result.data };
 
   const issue = result.error.issues[0];
 
@@ -281,5 +286,15 @@ export function validateCardInput(
     "",
   );
 
-  return `invalid-input: ${location ? `${location}: ` : ""}${issue.message}`;
+  return {
+    success: false as const,
+    error: `invalid-input: ${location ? `${location}: ` : ""}${issue.message}`,
+  };
+}
+
+export function validateCardInput<Name extends ToolName>(
+  name: Name,
+  args: unknown,
+) {
+  return parseCardInput(inputValidators[name], args);
 }

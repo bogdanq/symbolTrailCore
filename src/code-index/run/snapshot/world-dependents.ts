@@ -9,7 +9,6 @@ import {
   type RepoWritePlan,
 } from "../../../sqlite/store.ts";
 import { invalidateDependents } from "./dependents.ts";
-import { parsedFilesOf } from "../parse/cache.ts";
 
 export function invalidateWorld(
   db: IndexDb,
@@ -21,7 +20,9 @@ export function invalidateWorld(
 
   const consumers = new Map<string, Set<string>>();
   const pending = new Set<string>();
+
   const key = (repo: string, file: string) => `${repo}\0${file}`;
+
   const addEdge = (
     repo: string,
     file: string,
@@ -56,8 +57,9 @@ export function invalidateWorld(
         Object.keys(snap.fileMap),
         plan,
         snap.fileMap,
-        parsedFilesOf(snap.fileMap),
+        snap.context?.parsed,
       );
+
       plans[snap.name] = plan;
     }
 
@@ -124,6 +126,7 @@ export function invalidateWorld(
 
     const next = plan ?? { files: [], edges: [], exports: [], blame: [] };
     const changed = new Set(next.files);
+
     const merge = (old: string[]) => [...new Set([...old, ...ids])].sort();
 
     plans[snap.name] = {
@@ -132,6 +135,7 @@ export function invalidateWorld(
       edges: merge(next.edges),
       exports: merge(next.exports),
     };
+
     quiet[snap.name] = false;
   }
 }

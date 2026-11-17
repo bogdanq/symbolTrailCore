@@ -7,8 +7,15 @@ import type { Node, RawImport } from "../../file-graph/types.ts";
 import { resolvedImportsOf } from "../../file-graph/import-targets.ts";
 import { localOriginsFromBindings } from "../imports/bindings.ts";
 import type { ImportOrigin } from "../imports/types.ts";
-import { parsedFilesOf } from "../../run/parse/cache.ts";
+import type { ParsedFile } from "../../lang/parsed-file.ts";
+import type { FileGraphContext } from "../../file-graph/context.ts";
 import { copyFact } from "./cache.ts";
+
+export type TakeParsedFacts = (
+  parsed: Map<string, ParsedFile>,
+  fileId: string,
+  facts: Fact[],
+) => Fact[] | undefined;
 
 /** Сырой результат разбора; билдер копирует факты перед обогащением и сохраняет кэш чистым. */
 export type PreparsedFile = {
@@ -22,6 +29,8 @@ export function extractFactsOf(
   fileMap: Record<string, Node>,
   extractOnly?: ReadonlySet<string>,
   preparsed?: Map<string, PreparsedFile>,
+  takeParsedFacts?: TakeParsedFacts,
+  context?: FileGraphContext,
 ): {
   factsMap: FactsMap;
   importedByFile: Map<string, Map<string, ImportOrigin>>;
@@ -34,7 +43,7 @@ export function extractFactsOf(
   for (const file of Object.values(fileMap)) {
     if (extractOnly && !extractOnly.has(file.id)) continue;
 
-    const cached = parsedFilesOf(fileMap)?.get(file.id);
+    const cached = context?.parsed?.get(file.id);
 
     const ready =
       preparsed?.get(file.id) ??
@@ -51,7 +60,14 @@ export function extractFactsOf(
     let imported = new Map<string, ImportOrigin>();
 
     if (ready) {
-      facts = ready.facts.map(copyFact);
+      facts =
+        (takeParsedFacts && context?.parsed
+          ? takeParsedFacts(
+              context.parsed,
+              file.id,
+              ready.facts,
+            )
+          : undefined) ?? ready.facts.map(copyFact);
 
       if (ready.scopes) scopesByFile.set(file.id, ready.scopes);
 
@@ -59,7 +75,7 @@ export function extractFactsOf(
         file,
         ready.bindings.map((binding) => [binding.local, binding] as const),
         ready.imports ?? cached?.imports,
-        resolvedImportsOf(fileMap, file.id),
+        context ? resolvedImportsOf(context, file.id) : undefined,
       );
     }
 
@@ -78,7 +94,7 @@ export function extractFactsOf(
             (binding) => [binding.local, binding] as const,
           ),
           parsed.imports,
-          resolvedImportsOf(fileMap, file.id),
+          context ? resolvedImportsOf(context, file.id) : undefined,
         );
       }
 

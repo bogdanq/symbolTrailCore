@@ -35,12 +35,12 @@ export function compare(left, limit, threshold) { return left < limit > (thresho
 export function App() { return <Page />; }`,
           }),
           (root) => {
-            const { fileMap } = buildFileGraph(
+            const { fileMap, context } = buildFileGraph(
               root,
               createJavascriptPack(root),
             );
 
-            const factsMap = buildFactsMap(fileMap);
+            const factsMap = buildFactsMap(fileMap, { context });
             const file = `app.${extension}`;
             const facts = factsMap[file]!.facts;
 
@@ -100,8 +100,12 @@ export function App() { return <><AliasPage /><NamespacePage /><DefaultPage /></
           [`app.${extension}`]: application,
         }),
         (root) => {
-          const { fileMap } = buildFileGraph(root, createJavascriptPack(root));
-          const factsMap = buildFactsMap(fileMap);
+          const { fileMap, context } = buildFileGraph(
+            root,
+            createJavascriptPack(root),
+          );
+
+          const factsMap = buildFactsMap(fileMap, { context });
           const componentFile = `component.${extension}`;
 
           const component = declaration(
@@ -178,8 +182,12 @@ const BarrelPage = lazy(() => import("./barrel.${extension}"));
 export function App() { return <><StaticPage /><DirectPage /><BarrelPage /></>; }`,
         }),
         (root) => {
-          const { fileMap } = buildFileGraph(root, createJavascriptPack(root));
-          const factsMap = buildFactsMap(fileMap);
+          const { fileMap, context } = buildFileGraph(
+            root,
+            createJavascriptPack(root),
+          );
+
+          const factsMap = buildFactsMap(fileMap, { context });
           const componentFile = `component.${extension}`;
 
           const original = declaration(
@@ -226,7 +234,7 @@ export function App() { return <><StaticPage /><DirectPage /><BarrelPage /></>; 
               symbol: "App",
             });
 
-            assert.match(card, /definitions 1\b/);
+            assert.match(card, /definitions=1\b/);
 
             assert.ok(
               card.includes(`OriginalPage function ${componentFile}:1`),
@@ -265,8 +273,12 @@ const Nested = choose(lazy(() => import("./component.${extension}")));
 export function App() { return <><Mixed /><Mutated /><Nested /></>; }`,
         }),
         (root) => {
-          const { fileMap } = buildFileGraph(root, createJavascriptPack(root));
-          const factsMap = buildFactsMap(fileMap);
+          const { fileMap, context } = buildFileGraph(
+            root,
+            createJavascriptPack(root),
+          );
+
+          const factsMap = buildFactsMap(fileMap, { context });
 
           for (const name of ["Mixed", "Mutated", "Nested"]) {
             assertLocalBinding(

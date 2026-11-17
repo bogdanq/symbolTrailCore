@@ -2,7 +2,6 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
 import type ts from "typescript";
-import { fileKey } from "../../ts-runtime/file-key.ts";
 import type { RootSnapshot } from "../../file-graph/repo/repo-index.ts";
 import type { SemanticContext, SemanticProject } from "./protocol.ts";
 import type { SemanticTask } from "./task.ts";
@@ -61,10 +60,12 @@ class SemanticProjectPlan {
     const cwd = configFile ? path.dirname(configFile) : snapshot.path;
 
     const canonicalConfiguration = configFile
-      ? fileKey(this.inventory.physicalPath(configFile))
+      ? this.inventory.fileKey(this.inventory.physicalPath(configFile))
       : undefined;
 
-    const canonicalDirectory = fileKey(this.inventory.physicalPath(cwd));
+    const canonicalDirectory = this.inventory.fileKey(
+      this.inventory.physicalPath(cwd),
+    );
 
     const projectKey =
       canonicalConfiguration ?? `inferred:${canonicalDirectory}`;
@@ -168,7 +169,7 @@ class SemanticProjectPlan {
 
       for (const file of project.files) {
         for (const root of this.inventory.fileRoots.get(
-          fileKey(this.inventory.physicalPath(file)),
+          this.inventory.fileKey(this.inventory.physicalPath(file)),
         ) ?? [])
           included.add(root);
       }
@@ -181,12 +182,15 @@ class SemanticProjectPlan {
       this.dependencies,
       this.links.referencesByFile,
       this.inventory.physicalPath,
+      this.inventory.fileKey,
     );
 
     for (const [owner, project] of Object.entries(this.projects)) {
       const key = project.configFile
-        ? fileKey(this.inventory.physicalPath(project.configFile))
-        : `inferred:${fileKey(this.inventory.physicalPath(project.cwd))}`;
+        ? this.inventory.fileKey(
+            this.inventory.physicalPath(project.configFile),
+          )
+        : `inferred:${this.inventory.fileKey(this.inventory.physicalPath(project.cwd))}`;
 
       project.visibleFiles = visibleFiles(
         project,

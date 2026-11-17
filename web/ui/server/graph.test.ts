@@ -16,6 +16,8 @@ import {
   testCallCount,
   callerFileCount,
 } from "../src/pages/symbol/utils/view.ts";
+import type { Fact } from "../../../src/code-index/fact-graph/index.ts";
+import { seedFacts } from "./test/facts.ts";
 
 it("returns all graph nodes and edges independently of table pages", () => {
   const db = new Database(":memory:");
@@ -114,27 +116,16 @@ it("returns all graph nodes and edges independently of table pages", () => {
       { repo: "ui", path: "src" },
     );
 
-    const decl = db.prepare(
-      "INSERT INTO fact (repo, file, line, role, name, symbol) VALUES ('a', '000.js', ?, 'decl', ?, ?)",
-    );
+    const facts: Fact[] = [];
 
     const span = db.prepare(
       "INSERT INTO decl_line (repo, file, symbol, line_start, line_end) VALUES ('a', '000.js', ?, ?, ?)",
     );
 
-    const call = db.prepare(
-      "INSERT INTO fact (repo, file, line, role, name, symbol, origin_file, origin_symbol) VALUES ('a', '000.js', ?, 'call', ?, ?, '000.js', ?)",
-    );
-
     for (let index = 0; index < 7; index += 1) {
       const symbol = `fn${index}`;
       const line = index * 10 + 1;
-
-      decl.run(
-        line,
-        symbol,
-        symbol,
-      );
+      facts.push({ role: "decl", name: symbol, symbol, line });
 
       span.run(
         symbol,
@@ -142,14 +133,22 @@ it("returns all graph nodes and edges independently of table pages", () => {
         line + 5,
       );
 
-      if (index < 6)
-        call.run(
-          line + 1,
-          `fn${index + 1}`,
-          `call${index}`,
-          `fn${index + 1}`,
-        );
+      if (index < 6) {
+        facts.push({
+          role: "call",
+          name: `fn${index + 1}`,
+          symbol: `call${index}`,
+          line: line + 1,
+          origin: { file: "000.js", symbol: `fn${index + 1}` },
+        });
+      }
     }
+
+    seedFacts(
+      db,
+      "a",
+      { "000.js": { facts } },
+    );
 
     const symbols = readGraph(
       db,
@@ -188,36 +187,104 @@ it("reads node metrics without loading unrelated declaration snippets", () => {
         ('a', 'a.js', '/a/a.js', NULL),
         ('a', 'b.js', '/a/b.js', NULL),
         ('a', 'test.js', '/a/test.js', 'test');
-      INSERT INTO fact (repo, file, line, role, name, symbol) VALUES
-        ('a', 'a.js', 1, 'decl', 'outer', 'outer'),
-        ('a', 'a.js', 4, 'decl', 'inner', 'inner'),
-        ('a', 'b.js', 1, 'decl', 'testOnly', 'testOnly'),
-        ('a', 'b.js', 2, 'decl', 'unused', 'unused');
       INSERT INTO decl_line (repo, file, symbol, line_start, line_end) VALUES
         ('a', 'a.js', 'outer', 1, 12),
         ('a', 'a.js', 'inner', 4, 7);
-      INSERT INTO fact (repo, file, line, role, name, symbol, origin_file, origin_symbol, origin_repo) VALUES
-        ('a', 'a.js', 2, 'call', 'inner', 'c1', 'a.js', 'inner', NULL),
-        ('a', 'a.js', 5, 'call', 'outer', 'c2', 'a.js', 'outer', NULL),
-        ('a', 'a.js', 9, 'call', 'outer', 'c3', 'a.js', 'outer', NULL),
-        ('a', 'a.js', 10, 'call', 'unresolved', 'c4', NULL, NULL, NULL),
-        ('a', 'a.js', 11, 'call', 'empty', 'c5', NULL, '', NULL),
-        ('a', 'b.js', 3, 'call', 'outer', 'c6', 'a.js', 'outer', NULL),
-        ('a', 'b.js', 4, 'ref', 'outer', 'r1', 'a.js', 'outer', NULL),
-        ('a', 'b.js', 5, 'call', 'empty', 'c7', 'a.js', '', NULL),
-        ('a', 'test.js', 1, 'call', 'outer', 'c8', 'a.js', 'outer', NULL),
-        ('a', 'test.js', 2, 'call', 'testOnly', 'c9', 'b.js', 'testOnly', NULL),
-        ('a', 'b.js', 6, 'call', 'outer', 'c10', 'a.js', 'outer', 'other');
       INSERT INTO chunk (repo, file, symbol, line, span_start, span_end, text) VALUES
         ('a', 'a.js', 'outer', 1, 0, 10, 'function outer() {}');
       INSERT INTO export (repo, file, name, decl_file, line) VALUES
         ('a', 'a.js', 'outer', 'a.js', 1);
     `);
 
-    const insert = db.prepare(`
-      INSERT INTO fact (repo, file, line, role, name, symbol)
-      VALUES ('a', 'b.js', ?, 'decl', 'unrelated', ?)
-    `);
+    const facts: Record<string, { facts: Fact[] }> = {
+      "a.js": {
+        facts: [
+          { role: "decl", name: "outer", symbol: "outer", line: 1 },
+          { role: "decl", name: "inner", symbol: "inner", line: 4 },
+          {
+            role: "call",
+            name: "inner",
+            symbol: "c1",
+            line: 2,
+            origin: { file: "a.js", symbol: "inner" },
+          },
+          {
+            role: "call",
+            name: "outer",
+            symbol: "c2",
+            line: 5,
+            origin: { file: "a.js", symbol: "outer" },
+          },
+          {
+            role: "call",
+            name: "outer",
+            symbol: "c3",
+            line: 9,
+            origin: { file: "a.js", symbol: "outer" },
+          },
+          { role: "call", name: "unresolved", symbol: "c4", line: 10 },
+          {
+            role: "call",
+            name: "empty",
+            symbol: "c5",
+            line: 11,
+            origin: { file: "a.js", symbol: "" },
+          },
+        ],
+      },
+      "b.js": {
+        facts: [
+          { role: "decl", name: "testOnly", symbol: "testOnly", line: 1 },
+          { role: "decl", name: "unused", symbol: "unused", line: 2 },
+          {
+            role: "call",
+            name: "outer",
+            symbol: "c6",
+            line: 3,
+            origin: { file: "a.js", symbol: "outer" },
+          },
+          {
+            role: "ref",
+            name: "outer",
+            symbol: "r1",
+            line: 4,
+            origin: { file: "a.js", symbol: "outer" },
+          },
+          {
+            role: "call",
+            name: "empty",
+            symbol: "c7",
+            line: 5,
+            origin: { file: "a.js", symbol: "" },
+          },
+          {
+            role: "call",
+            name: "outer",
+            symbol: "c10",
+            line: 6,
+            origin: { file: "a.js", symbol: "outer", repo: "other" },
+          },
+        ],
+      },
+      "test.js": {
+        facts: [
+          {
+            role: "call",
+            name: "outer",
+            symbol: "c8",
+            line: 1,
+            origin: { file: "a.js", symbol: "outer" },
+          },
+          {
+            role: "call",
+            name: "testOnly",
+            symbol: "c9",
+            line: 2,
+            origin: { file: "b.js", symbol: "testOnly" },
+          },
+        ],
+      },
+    };
 
     const chunk = db.prepare(`
       INSERT INTO chunk (repo, file, symbol, line, span_start, span_end, text)
@@ -225,7 +292,12 @@ it("reads node metrics without loading unrelated declaration snippets", () => {
     `);
 
     for (let index = 0; index < 100; index += 1) {
-      insert.run(index + 10, `unrelated${index}`);
+      facts["b.js"]!.facts.push({
+        role: "decl",
+        name: "unrelated",
+        symbol: `unrelated${index}`,
+        line: index + 10,
+      });
 
       chunk.run(
         `unrelated${index}`,
@@ -233,6 +305,17 @@ it("reads node metrics without loading unrelated declaration snippets", () => {
         "x".repeat(1000),
       );
     }
+
+    seedFacts(
+      db,
+      "a",
+      facts,
+    );
+
+    // Сохраняем legacy-случай: пустой символ цели при отсутствующем файле.
+    db.exec(
+      "UPDATE fact_data SET origin_file_id = NULL WHERE repo = 'a' AND line = 11 AND role = 'call'",
+    );
 
     const rows = readChain(db, "a");
     const tests = new Set(["test.js"]);

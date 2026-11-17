@@ -4,6 +4,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "test": "node ../../tests/run.mjs ui",
+    "test:http": "node ../../tests/run.mjs http",
+    "test:page-hooks": "node ../../tests/run.mjs page-hooks",
+    "typecheck": "tsc -p tsconfig.json --noEmit --pretty false",
+    "typecheck:http": "tsc -p tsconfig.server.json --noEmit --pretty false",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
   },

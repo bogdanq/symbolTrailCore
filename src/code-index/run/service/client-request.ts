@@ -1,6 +1,5 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { wantBlame, wantVectors } from "../../../cli/args.ts";
 import type { RootInput } from "../../file-graph/repo/repo-index.ts";
 import type { IndexOptions } from "../pipeline/input.ts";
 import type { IndexRequest } from "./types.ts";
@@ -17,6 +16,7 @@ export function createIndexRequest(
   }
 
   const {
+    writeLifecycle: _writeLifecycle,
     signal: _signal,
     beforePublish: _beforePublish,
     ...serializable
@@ -40,8 +40,8 @@ export function createIndexRequest(
       rebuild: false,
       changedPaths: [],
       ...serializable,
-      blame: options.blame ?? wantBlame(),
-      vectors: options.vectors ?? wantVectors(),
+      blame: options.blame ?? false,
+      vectors: options.vectors ?? false,
     },
     environment,
     runtime,

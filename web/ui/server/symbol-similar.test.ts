@@ -1,15 +1,11 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import Database from "better-sqlite3";
-import * as sqliteVec from "sqlite-vec";
-import { applySchema } from "../../../src/sqlite/schema.ts";
+import { openIndex } from "../../../src/sqlite/store.ts";
 import { parsePageQuery } from "./page.ts";
 import { readSimilar } from "./symbol-similar.ts";
 
 it("continues KNN past ten, includes filtering in k and resolves tied distances by chunk id", () => {
-  const db = new Database(":memory:");
-  sqliteVec.load(db);
-  applySchema(db);
+  const db = openIndex(":memory:");
 
   try {
     db.exec("INSERT INTO repo (name, root, at) VALUES ('a', '/a', '')");
@@ -85,9 +81,7 @@ it("continues KNN past ten, includes filtering in k and resolves tied distances 
 });
 
 it("continues beyond the sqlite-vec KNN limit and orders large tied groups exactly", () => {
-  const db = new Database(":memory:");
-  sqliteVec.load(db);
-  applySchema(db);
+  const db = openIndex(":memory:");
 
   try {
     db.exec(`INSERT INTO repo (name, root, at) VALUES ('a', '/a', '');

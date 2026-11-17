@@ -20,8 +20,10 @@ import {
 import { discoverRootExposes } from "./root-exposes.ts";
 import { openIndexDb, closeIndexDb } from "./write-db.ts";
 import { readGitHead } from "../../git/read-session.ts";
+import type { WriteLifecycle } from "./write-lifecycle.ts";
 
 export type IndexOptions = {
+  writeLifecycle?: WriteLifecycle;
   /** Рабочий каталог клиента; общий сервис не меняет process.cwd(). */
   cwd?: string;
   vectors?: boolean;
@@ -98,8 +100,8 @@ export function prepareIndex(
     );
   }
 
-  const initialized = openIndexDb(dbPath);
-  closeIndexDb(initialized);
+  const initialized = openIndexDb(dbPath, options.writeLifecycle);
+  closeIndexDb(initialized, options.writeLifecycle);
 
   return {
     indexed,
@@ -140,14 +142,14 @@ function invalidateChangedStamps(dbPath: string, options: IndexOptions): void {
     options.changedPaths?.length &&
     fs.existsSync(dbPath)
   ) {
-    const db = openIndexDb(dbPath);
+    const db = openIndexDb(dbPath, options.writeLifecycle);
 
     try {
       invalidateSourceStamps(db, options.changedPaths);
     }
 
     finally {
-      closeIndexDb(db);
+      closeIndexDb(db, options.writeLifecycle);
     }
   }
 }

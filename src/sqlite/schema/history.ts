@@ -10,6 +10,11 @@ export const SHA_POINT_FILE_INDEX = {
   sql: "CREATE INDEX sha_point_file_symbol ON sha_point(repo, file)",
 } as const;
 
+export const COMMIT_ISSUE_INDEX = {
+  name: "commit_issue_issue_sha",
+  sql: "CREATE INDEX commit_issue_issue_sha ON commit_issue(repo, issue_id, sha)",
+} as const;
+
 export const HISTORY_SCHEMA_SQL = `
 CREATE TABLE "commit" (
   repo TEXT NOT NULL,
@@ -71,6 +76,6 @@ CREATE TABLE commit_issue (
 CREATE INDEX blame_sha ON blame(repo, sha);
 ${DECL_LINE_FILE_INDEX.sql};
 ${SHA_POINT_FILE_INDEX.sql};
-CREATE INDEX commit_issue_issue ON commit_issue(repo, issue_id);
+${COMMIT_ISSUE_INDEX.sql};
 
 `;

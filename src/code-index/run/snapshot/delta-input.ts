@@ -9,7 +9,7 @@ import {
   readStoredRepoState,
 } from "../../../sqlite/store.ts";
 import { parseFiles, type ParsedFile } from "../parse/parse-pool.ts";
-import { bindParsedFiles } from "../parse/cache.ts";
+import type { FileGraphContext } from "../../file-graph/context.ts";
 import { invalidateDependents } from "./dependents.ts";
 import { skeletonMap, type IndexDelta } from "./changes.ts";
 import type { SnapshotInput } from "./work.ts";
@@ -50,13 +50,14 @@ export async function prepareDeltaInput(
     for (const [id, row] of rows) parsed.set(id, row);
   }
 
-  bindParsedFiles(fileMap, parsed);
+  const context: FileGraphContext = { parsed };
 
   wireDeltaGraph(
     input.path,
     pack,
     fileMap,
     parsed,
+    context,
   );
 
   updateDeltaPlan(
@@ -66,7 +67,7 @@ export async function prepareDeltaInput(
     parsed,
   );
 
-  return { fileMap, parsed, parseMs, seed: stored?.factsMap ?? {} };
+  return { fileMap, parsed, context, parseMs, seed: stored?.factsMap ?? {} };
 }
 
 function updateDeltaPlan(

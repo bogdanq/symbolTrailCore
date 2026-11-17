@@ -13,6 +13,10 @@ export type ResolveProfile = {
   prepareFactsMs: number;
   prepareJobsMs: number;
   contextBuildMs: number;
+  /** Неперекрывающиеся интервалы реального времени; merge/nativeSession не прибавляются к их сумме. */
+  projectPlanningMs: number;
+  sharedSourcesMs: number;
+  workerAcquireMs: number;
   workerStartupMs: number;
   resolveWallMs: number;
   mergeMs: number;
@@ -57,6 +61,9 @@ export function createResolveProfile(): ResolveProfile | undefined {
     prepareFactsMs: 0,
     prepareJobsMs: 0,
     contextBuildMs: 0,
+    projectPlanningMs: 0,
+    sharedSourcesMs: 0,
+    workerAcquireMs: 0,
     workerStartupMs: 0,
     resolveWallMs: 0,
     mergeMs: 0,

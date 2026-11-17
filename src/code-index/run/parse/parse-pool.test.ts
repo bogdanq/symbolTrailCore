@@ -17,7 +17,7 @@ import {
   readStoredRepoState,
   writeRepo,
 } from "../../../sqlite/store.ts";
-import { parseFiles, parseFilesSync } from "./parse-pool.ts";
+import { parseFiles, parseFilesSync, parseFilesInPool } from "./parse-pool.ts";
 import { PARSE_CACHE_VERSION } from "./cache.ts";
 import type { ParseInput } from "./parse-file.ts";
 import type { WorkerJob, WorkerResult } from "./worker-protocol.ts";
@@ -140,7 +140,10 @@ for (const extension of ["js", "ts"]) {
         assert.equal(total, 2);
         ticks.push(done);
       },
-      { onParseSpan: (repo, ms) => spans.set(repo, ms) },
+      {
+        parseFiles: parseFilesInPool,
+        onParseSpan: (repo, ms) => spans.set(repo, ms),
+      },
     );
 
     assert.deepEqual(actual, expected);
@@ -196,6 +199,7 @@ it("keeps cached files out of the global queue and reuses their import drafts", 
       snapshot.name,
       {
         fileMap: snapshot.fileMap,
+        syntax: Object.fromEntries(snapshot.context?.parsed ?? []),
         factsMap: {},
         gitMap: { commits: {}, blame: {}, decl_lines: {}, sha_points: {} },
         issueMap: { issues: {}, commit_issue: {} },
@@ -215,7 +219,7 @@ it("keeps cached files out of the global queue and reuses their import drafts", 
     roots,
     createJavascriptPack,
     undefined,
-    { dbPath },
+    { dbPath, parseFiles: parseFilesInPool },
   );
 
   assert.equal(observed.tasks.length, 0);
@@ -227,7 +231,7 @@ it("keeps cached files out of the global queue and reuses their import drafts", 
     roots,
     createJavascriptPack,
     undefined,
-    { dbPath },
+    { dbPath, parseFiles: parseFilesInPool },
   );
 
   assert.deepEqual(
@@ -279,6 +283,7 @@ it("recovers missing syntax in the parse stage when Git falls back to a content-
       snapshot.name,
       {
         fileMap: snapshot.fileMap,
+        syntax: Object.fromEntries(snapshot.context?.parsed ?? []),
         factsMap: {},
         gitMap: { commits: {}, blame: {}, decl_lines: {}, sha_points: {} },
         issueMap: { issues: {}, commit_issue: {} },
@@ -309,7 +314,7 @@ it("recovers missing syntax in the parse stage when Git falls back to a content-
     roots,
     createJavascriptPack,
     (done) => ticks.push(done),
-    { dbPath },
+    { dbPath, parseFiles: parseFilesInPool },
   );
 
   assert.deepEqual(
@@ -351,6 +356,7 @@ it("rebuilds merged import name positions after a parse cache version change", a
       "repo",
       {
         fileMap: snapshot.fileMap,
+        syntax: Object.fromEntries(snapshot.context?.parsed ?? []),
         factsMap: {},
         gitMap: { commits: {}, blame: {}, decl_lines: {}, sha_points: {} },
         issueMap: { issues: {}, commit_issue: {} },
@@ -382,7 +388,7 @@ it("rebuilds merged import name positions after a parse cache version change", a
     roots,
     createJavascriptPack,
     undefined,
-    { dbPath },
+    { dbPath, parseFiles: parseFilesInPool },
   );
 
   assert.equal(updated.quiet.repo, false);

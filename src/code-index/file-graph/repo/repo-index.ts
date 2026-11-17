@@ -1,11 +1,7 @@
 /** Корни → подготовка файлов → разбор → связывание общего файлового графа. */
 import * as fs from "fs";
 import type { LanguagePack } from "../../lang/types.ts";
-import {
-  parseFilesSync,
-  parseFilesInPool,
-  type RepoParseInput,
-} from "../../run/parse/parse-pool.ts";
+import { parseFilesSync, parseRepos, type RepoParseInput } from "../parse.ts";
 import {
   openIndexRead,
   readSchemaVersion,
@@ -73,8 +69,10 @@ export function buildRepoIndex(
     for (const [repo, files] of work.files) {
       const start = performance.now();
 
-      work.index.parsed[repo] = parseFilesSync(files, (local) =>
-        onParse?.(done + local, work.total),
+      work.index.parsed[repo] = parseFilesSync(
+        files,
+        (local) => onParse?.(done + local, work.total),
+        options?.readSource,
       );
 
       options?.onParseSpan?.(repo, performance.now() - start);
@@ -115,10 +113,11 @@ export async function buildRepoIndexAsync(
 
     onParse?.(0, work.total);
 
-    const parsed = await parseFilesInPool(
+    const parsed = await (options?.parseFiles ?? parseRepos)(
       tasks,
       onParse,
       options?.onParseSpan,
+      options?.readSource,
     );
 
     Object.assign(work.index.parsed, parsed);

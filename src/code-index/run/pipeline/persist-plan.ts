@@ -15,7 +15,7 @@ import {
 } from "../../../sqlite/store.ts";
 import { edgeDirtyIds, exportDirtyIds } from "./dirty.ts";
 import { invalidateDependents } from "../snapshot/dependents.ts";
-import { parsedFilesOf } from "../parse/cache.ts";
+import type { FileGraphContext } from "../../file-graph/context.ts";
 import { readGitHead } from "../../git/read-session.ts";
 
 function skeletonMaps(fileMap: Record<string, Node>): RepoMaps {
@@ -44,6 +44,7 @@ export async function computeChangeSet(
   exposes?: Record<string, string>,
   federationName?: string,
   collectBlame = true,
+  context?: FileGraphContext,
 ): Promise<ChangeSet> {
   const prev = readStoredRepoState(db, repoName);
 
@@ -128,7 +129,7 @@ export async function computeChangeSet(
             fileIds,
             plan,
             fileMap,
-            parsedFilesOf(fileMap),
+            context?.parsed,
           )
         : plan,
   };

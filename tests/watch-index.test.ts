@@ -11,8 +11,17 @@ it("snapshot workers recompute unchanged source facts after an alias-config chan
   const root = path.join(temporary, "app");
   const dbPath = path.join(temporary, "index.sqlite");
   fs.mkdirSync(root);
-  fs.writeFileSync(path.join(root, "a.js"), "export function foo() { return 1; }\n");
-  fs.writeFileSync(path.join(root, "x.js"), "export function foo() { return 2; }\n");
+
+  fs.writeFileSync(
+    path.join(root, "a.js"),
+    "export function foo() { return 1; }\n",
+  );
+
+  fs.writeFileSync(
+    path.join(root, "x.js"),
+    "export function foo() { return 2; }\n",
+  );
+
   fs.writeFileSync(
     path.join(root, "b.js"),
     "import { foo } from '@target';\nexport const value = foo();\n",
@@ -38,22 +47,28 @@ it("snapshot workers recompute unchanged source facts after an alias-config chan
         "fixture",
         {
           fileMap: initial.fileMap,
+          syntax: initial.syntax,
           factsMap: initial.factsMap,
           ...initial.git,
           chunkMap: { chunks: [] },
         },
         { root, at: new Date().toISOString() },
       );
-    } finally {
+    }
+
+    finally {
       db.close();
     }
 
     assert.equal(
-      initial.factsMap["b.js"]?.facts.find((fact) => fact.role === "call")?.origin?.file,
+      initial.factsMap["b.js"]?.facts.find((fact) => fact.role === "call")
+        ?.origin?.file,
       "a.js",
     );
+
     alias("x.js");
     let parsed = -1;
+
     const next = await buildSnapshotWork({
       path: root,
       name: "fixture",
@@ -62,14 +77,24 @@ it("snapshot workers recompute unchanged source facts after an alias-config chan
         parsed = total;
       },
     });
-    assert.equal(parsed, 0, "an alias change must reuse unchanged syntax");
+
+    assert.equal(
+      parsed,
+      0,
+      "an alias change must reuse unchanged syntax",
+    );
+
     assert.deepEqual(next.plan?.files, []);
     assert.deepEqual(next.plan?.resolve, ["a.js", "b.js", "x.js"]);
+
     assert.equal(
-      next.factsMap["b.js"]?.facts.find((fact) => fact.role === "call")?.origin?.file,
+      next.factsMap["b.js"]?.facts.find((fact) => fact.role === "call")?.origin
+        ?.file,
       "x.js",
     );
-  } finally {
+  }
+
+  finally {
     fs.rmSync(temporary, { recursive: true, force: true });
   }
 });

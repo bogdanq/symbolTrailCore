@@ -9,7 +9,7 @@ import {
   FACTS_CAP,
   factsFail,
   type FactSite,
-  type FactsEnvelope,
+  type FullFactsEnvelope,
   type QuerySource,
 } from "../types";
 
@@ -17,7 +17,7 @@ function cycleEnvelope(
   edges: readonly FederatedCycleEdge[],
   limit: number | undefined,
   repo?: string,
-): FactsEnvelope {
+): FullFactsEnvelope {
   const cap = limit ?? FACTS_CAP;
   const sliced = edges.slice(0, cap);
   const fileIds = new Set<string>();
@@ -54,7 +54,7 @@ function cycleEnvelope(
 export function importCyclesQuery(
   src: QuerySource,
   q: { file?: string; limit?: number; repo?: string },
-): FactsEnvelope {
+): FullFactsEnvelope {
   const index = asIndex(src);
 
   if (q.repo || index.graphs.length === 1) {
@@ -112,7 +112,7 @@ export function importCyclesQuery(
 }
 
 /** Циклы снимков: рёбра репо-графа (`meta.roots[].out`) внутри SCC. Ответ полный. */
-export function repoCyclesQuery(src: QuerySource): FactsEnvelope {
+export function repoCyclesQuery(src: QuerySource): FullFactsEnvelope {
   const index = asIndex(src);
   const edges = repoCycleEdges(index.meta.roots ?? []);
 

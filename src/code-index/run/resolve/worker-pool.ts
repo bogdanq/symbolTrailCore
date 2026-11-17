@@ -77,7 +77,10 @@ async function executeWorkers(
   input: WorkerInput,
 ): Promise<Map<number, SemanticResult>> {
   const { options, profile, sourceSnapshots } = input;
+  const planningStarted = profile ? performance.now() : 0;
   const task = prepareTask(input);
+
+  if (profile) profile.projectPlanningMs = performance.now() - planningStarted;
 
   if (task.queue.workerCount === 0) return new Map();
 
@@ -92,6 +95,8 @@ async function executeWorkers(
     !hasSourceProvider() &&
     !warmSemanticPool();
 
+  const sourcesStarted = profile ? performance.now() : 0;
+
   if (executor === "threads" && (!inline || hasSourceProvider())) {
     task.context = await acquireSharedContext(task.context, sourceSnapshots);
   }
@@ -101,6 +106,8 @@ async function executeWorkers(
     profile.sharedSourceBytes = sharedByteLength(task.context.sharedFiles);
     profile.sharedSourceDigest = task.context.sharedFiles.digest;
   }
+
+  if (profile) profile.sharedSourcesMs = performance.now() - sourcesStarted;
 
   if (inline) {
     if (profile) profile.executor = "inline";

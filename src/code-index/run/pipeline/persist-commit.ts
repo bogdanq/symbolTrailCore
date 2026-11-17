@@ -1,4 +1,4 @@
-import { enterWrite, leaveWrite } from "../../../cli/shutdown.ts";
+import type { WriteLifecycle } from "./write-lifecycle.ts";
 import {
   writeRepo,
   type IndexDb,
@@ -18,8 +18,9 @@ export function commitToDb(
   plan: RepoWritePlan | null,
   onWrite?: (phase: "start" | "end") => void,
   alias?: string,
+  lifecycle?: WriteLifecycle,
 ): void {
-  enterWrite();
+  lifecycle?.enterWrite?.();
 
   try {
     onWrite?.("start");
@@ -29,6 +30,7 @@ export function commitToDb(
       repoName,
       {
         fileMap,
+        ...(built.syntax ? { syntax: built.syntax } : {}),
         ...(built.source ? { source: built.source } : {}),
         factsMap: built.factsMap,
         gitMap: built.gitMap,
@@ -51,6 +53,6 @@ export function commitToDb(
   }
 
   finally {
-    leaveWrite();
+    lifecycle?.leaveWrite?.();
   }
 }

@@ -1,7 +1,7 @@
 /** Выбор файлов для разбора по сохранённому состоянию и планам изменений. */
 import type { LanguagePack } from "../../lang/types.ts";
 import type { Node } from "../types.ts";
-import type { ParsedFile } from "../../run/parse/parse-pool.ts";
+import type { ParsedFile } from "../../lang/parsed-file.ts";
 import type { IndexChange } from "../../run/snapshot/changes.ts";
 import {
   readStoredRepoState,

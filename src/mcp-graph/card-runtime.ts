@@ -21,23 +21,24 @@ import {
 const RESPONSE_CHARS = 16_000;
 const BATCH_HEADER_CHARS = 16;
 
-type CardBuilder = (
+type CardSelection = Record<string, unknown> & { more?: string };
+
+type CardBuilder<Query extends CardSelection> = (
   graph: QuerySource,
   name: string,
-  args: Record<string, unknown>,
+  args: Query,
 ) => string | Promise<string>;
 
-async function runPage(
+async function runPage<Query extends CardSelection>(
   graph: QuerySource,
   name: string,
-  args: Record<string, unknown>,
+  args: Query,
   maxChars: number,
-  build: CardBuilder,
+  build: CardBuilder<Query>,
   history?: SourceHistory,
 ): Promise<string> {
   try {
-    const more = typeof args.more === "string" ? args.more : undefined;
-    const cursor = readDeliveryCursor(more);
+    const cursor = readDeliveryCursor(args.more);
     const selection = cursor ? { ...args, more: cursor.more } : args;
 
     validateContinuation(
@@ -82,11 +83,11 @@ async function runPage(
 }
 
 /** Чтения разделяются пакетом, покрытие исходниками принадлежит одному query. */
-export function runCardRuntime(
+export function runCardRuntime<Query extends CardSelection>(
   graph: QuerySource,
   name: string,
-  queries: readonly Record<string, unknown>[],
-  build: CardBuilder,
+  queries: readonly Query[],
+  build: CardBuilder<Query>,
   session?: SourceDeliverySession,
 ): Promise<string> {
   const run = (history?: SourceHistory) =>

@@ -388,9 +388,10 @@ it("SQL and MCP callers contain the real CommonJS RHS read without receiver/writ
           symbol: target.symbol,
         });
 
-        assert.match(card, /callers 2/);
+        assert.match(card, /callers=2 files=1\b/);
         assert.match(card, /read 1/);
-        assert.doesNotMatch(card, /read module|write exports|write 1/);
+        assert.match(card, /main\.js:2:18 read\b/);
+        assert.doesNotMatch(card, /main\.js:2:(?:1|8)\b|^write \d+\b/m);
       }
 
       finally {

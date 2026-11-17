@@ -7,11 +7,13 @@ import type { IndexExecution, IndexRequest, ServiceBudget } from "./types.ts";
 import { WarmSemanticPool } from "../resolve/pool/warm-pool.ts";
 import { ParsePoolOwner } from "../parse/pool-owner.ts";
 import { IndexServiceClient, type ClientOptions } from "./client-session.ts";
+import type { WriteLifecycle } from "../pipeline/write-lifecycle.ts";
 
 export { createIndexRequest } from "./client-request.ts";
 
 export function createIndexService(
   options: {
+    writeLifecycle?: WriteLifecycle;
     budget?: ServiceBudget;
     sources?: SourceRegistry;
     execute?: IndexExecution;
@@ -58,6 +60,7 @@ export function createIndexService(
         undefined,
         warm,
         parse,
+        options.writeLifecycle,
       ),
   });
 

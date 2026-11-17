@@ -122,3 +122,8 @@ export function collectRun(): IndexRun {
 
   return runFromFallback();
 }
+
+/** Настройки процесса считываются при сборке CLI, до библиотечного вызова. */
+export function cliIndexOptions(): { blame: boolean; vectors: boolean } {
+  return { blame: wantBlame(), vectors: wantVectors() };
+}

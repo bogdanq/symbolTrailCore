@@ -73,7 +73,7 @@ export async function assertCallerParity(maps: LoadedIndex, sql: LoadedIndex) {
   assert.equal(await callersCard(sql, CALLER_ARGS), text);
   const repeatedMs = performance.now() - repeatedStart;
   assert.equal(text, expected);
-  assert.match(text, /callers 4 · 1 files/);
+  assert.match(text, /callers=4 files=1\b/);
   assert.match(text, /^key 4$/m);
 
   for (const coordinate of ["3:27", "6:11", "6:43", "7:35"]) {

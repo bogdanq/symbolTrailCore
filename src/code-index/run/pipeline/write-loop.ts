@@ -1,5 +1,5 @@
 /** Один координатор записи готовых результатов всех стадий, отчёта и векторов. */
-import { checkpoint } from "../../../cli/shutdown.ts";
+import type { WriteLifecycle } from "./write-lifecycle.ts";
 import { logEvent } from "../../../cli/log.ts";
 import {
   IndexProgress,
@@ -83,6 +83,7 @@ class WriteLoop {
     private readonly total: number,
     private readonly vectors: boolean,
     private readonly rebuild: boolean,
+    private readonly lifecycle?: WriteLifecycle,
   ) {
     progress.set(
       "write",
@@ -92,7 +93,7 @@ class WriteLoop {
   }
 
   async write(item: WriteItem): Promise<void> {
-    checkpoint();
+    this.lifecycle?.checkpoint?.();
     let sqliteStart = 0;
     const prepared = item.staged?.load() ?? item.prepared;
 
@@ -106,6 +107,8 @@ class WriteLoop {
       item.pkg,
       item.factsMap,
       {
+        context: item.context,
+        writeLifecycle: this.lifecycle,
         ...(item.source ? { source: item.source } : {}),
         ...(prepared ? { prepared } : {}),
         ...(item.configuration ? { configuration: item.configuration } : {}),
@@ -180,20 +183,30 @@ class WriteLoop {
         repo.name,
         repo.fileMap,
         repo.factsMap,
+        this.lifecycle,
       );
     }
 
     logEvent("vectors", { vectors: count });
   }
 
-  batch(run: () => Promise<void>): Promise<void> {
-    return withRepoWriteBatch(
-      this.db,
-      run,
-      (ms) => {
-        this.state.sqliteMs += ms;
-      },
-    );
+  async batch(run: () => Promise<void>, fullRebuild = false): Promise<void> {
+    if (fullRebuild) this.lifecycle?.enterWrite?.();
+
+    try {
+      await withRepoWriteBatch(
+        this.db,
+        run,
+        (ms) => {
+          this.state.sqliteMs += ms;
+        },
+        { fullRebuild },
+      );
+    }
+
+    finally {
+      if (fullRebuild) this.lifecycle?.leaveWrite?.();
+    }
   }
 }
 
@@ -204,9 +217,10 @@ export function createWriteLoop(
   total: number,
   vectors: boolean,
   rebuild = false,
+  lifecycle?: WriteLifecycle,
 ): {
   write: (item: WriteItem) => Promise<void>;
-  batch: (run: () => Promise<void>) => Promise<void>;
+  batch: (run: () => Promise<void>, fullRebuild?: boolean) => Promise<void>;
   finish: (phases: { name: string; phases: PhaseDurations }[]) => Promise<void>;
 } {
   const loop = new WriteLoop(
@@ -216,11 +230,12 @@ export function createWriteLoop(
     total,
     vectors,
     rebuild,
+    lifecycle,
   );
 
   return {
     write: (item) => loop.write(item),
-    batch: (run) => loop.batch(run),
+    batch: (run, fullRebuild) => loop.batch(run, fullRebuild),
     finish: (phases) => loop.finish(phases),
   };
 }

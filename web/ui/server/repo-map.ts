@@ -32,21 +32,18 @@ WITH calls AS MATERIALIZED (
 `;
 
 function mapRows(db: IndexDb, scope: Scope): ChainRow[] {
-  if (scope.prefix === "" && scope.hidden === 0) {
-    return fullMapRows(db, scope.repo);
+  if (scope.prefix === "") {
+    return fullMapRows(
+      db,
+      scope.repo,
+      scope.hidden !== 0,
+    );
   }
 
-  const scoped = scope.prefix !== "";
-
   // Все объявления выбранных symbol сохраняют первое имя при дубликатах.
-  const selection = scoped
-    ? `${SCOPED_FACTS}
-      SELECT f.* FROM selected choice CROSS JOIN fact_data f
-      WHERE f.id = choice.id`
-    : `SELECT * FROM fact_data
-      WHERE repo = :repo AND role IN ('decl', 'call')
-        AND (role = 'decl' OR (origin_file_id IS NOT NULL
-          AND origin_symbol_id IS NOT NULL AND origin_home = :repo))`;
+  const selection = `${SCOPED_FACTS}
+    SELECT f.* FROM selected choice CROSS JOIN fact_data f
+    WHERE f.id = choice.id`;
 
   const hidden = scope.hidden
     ? `LEFT JOIN file source ON source.repo = f.repo AND source.id = ff.file
@@ -112,7 +109,7 @@ type PackedRow = [
   lineEnd: number | null,
 ];
 
-function fullMapRows(db: IndexDb, repo: string): ChainRow[] {
+function fullMapRows(db: IndexDb, repo: string, hidden: boolean): ChainRow[] {
   const files = db
     .prepare<[string], { id: number; file: string }>(
       `
@@ -124,18 +121,42 @@ function fullMapRows(db: IndexDb, repo: string): ChainRow[] {
   const paths = new Map(files.map((file) => [file.id, file.file]));
   const order = new Map(files.map((file, index) => [file.id, index]));
 
+  // Тестовые цели сопоставляются со словарём один раз, до чтения фактов.
+  const targets = hidden
+    ? `WITH hidden_targets AS MATERIALIZED (
+        SELECT s.id, target.repo FROM file target
+        JOIN fact_string s ON s.value = target.id
+        WHERE target.tag = 'test'
+      )`
+    : "";
+
+  const source = hidden
+    ? `LEFT JOIN file source ON source.repo = ff.repo AND source.id = ff.file`
+    : "";
+
+  const target = hidden
+    ? `LEFT JOIN hidden_targets target ON target.repo = f.origin_home
+        AND target.id = f.origin_file_id`
+    : "";
+
+  const visible = hidden
+    ? `AND (source.tag IS NULL OR source.tag <> 'test') AND target.id IS NULL`
+    : "";
+
   // Числовые адреса и массивы сокращают копирование сотен тысяч строк.
   // В корне внешних дверей нет: неразрешённые и внешние вызовы не нужны.
   const packed = db
     .prepare<[string], PackedRow>(
       `
+    ${targets}
     SELECT f.id, f.file_id, f.line, f.role, f.name, f.symbol_id, NULL,
       f.origin_file_id, f.origin_symbol_id, NULL, NULL
-    FROM fact_file ff CROSS JOIN fact_data f
+    FROM fact_file ff ${source} CROSS JOIN fact_data f ${target}
     WHERE ff.repo = ? AND f.repo = ff.repo AND f.file_id = ff.id
       AND f.role IN ('decl', 'call')
       AND (f.role = 'decl' OR (f.origin_file_id IS NOT NULL
         AND f.origin_symbol_id IS NOT NULL AND f.origin_home = f.repo))
+      ${visible}
   `,
     )
     .raw()

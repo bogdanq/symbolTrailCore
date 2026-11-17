@@ -133,3 +133,4 @@ export {
 } from "./read/chunks";
 
 export { readFactFiles, countStoredFiles } from "./read/stats";
+export { sqlFactsOfRepo } from "./read/repo-facts";

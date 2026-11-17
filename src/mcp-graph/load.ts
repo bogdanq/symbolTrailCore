@@ -116,12 +116,16 @@ function catalogDbPath(): string | { error: string } {
   }
 }
 
-function dbMtime(file: string): number {
-  const main = fs.existsSync(file) ? fs.statSync(file).mtimeMs : 0;
-  const wal = `${file}-wal`;
-  const walMtime = fs.existsSync(wal) ? fs.statSync(wal).mtimeMs : 0;
+function dbMtime(file: string, main: number): number {
+  try {
+    return Math.max(main, fs.statSync(`${file}-wal`).mtimeMs);
+  }
 
-  return Math.max(main, walMtime);
+  catch (err) {
+    if (!missingFile(err)) throw err;
+
+    return main;
+  }
 }
 
 function closeCached(): void {
@@ -257,10 +261,19 @@ export function loadIndex(): LoadedIndex | { error: string } {
 
   const dbPath = picked;
 
-  if (!fs.existsSync(dbPath)) return { error: missingDbError(dbPath) };
+  let stat: fs.Stats;
 
-  const mtime = dbMtime(dbPath);
-  const stat = fs.statSync(dbPath);
+  try {
+    stat = fs.statSync(dbPath);
+  }
+
+  catch (err) {
+    if (!missingFile(err)) throw err;
+
+    return { error: missingDbError(dbPath) };
+  }
+
+  const mtime = dbMtime(dbPath, stat.mtimeMs);
   const identity = `${stat.dev}:${stat.ino}:${stat.ctimeMs}`;
 
   if (
@@ -274,15 +287,7 @@ export function loadIndex(): LoadedIndex | { error: string } {
   }
 
   closeCached();
-  let db: IndexDb;
-
-  try {
-    db = openIndexRead(dbPath);
-  }
-
-  catch {
-    return { error: missingDbError(dbPath) };
-  }
+  const db = openIndexRead(dbPath);
 
   try {
     if (readSchemaVersion(db) !== SCHEMA_VERSION) {

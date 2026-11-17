@@ -32,5 +32,8 @@ export async function emptyStage(test: TestContext) {
   assert.equal(profile.workerCount, 0);
   assert.equal(profile.nativeSessionCount, 0);
   assert.equal(profile.resolveWallMs, 0);
+  assert.equal(profile.projectPlanningMs, 0);
+  assert.equal(profile.sharedSourcesMs, 0);
+  assert.equal(profile.workerAcquireMs, 0);
   assert.deepEqual(profile.workers, []);
 }

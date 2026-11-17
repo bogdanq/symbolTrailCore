@@ -28,38 +28,58 @@ export function flushVectorChanges(db: IndexDb): string[] {
   return rows.map((row) => row.repo);
 }
 
+/** Отклонённые по тексту или отсутствующие чанки возвращаются для пересчёта. */
 export function writeChunkVectors(
   db: IndexDb,
   repoName: string,
   chunks: Chunk[],
-): void {
+): { written: number; stale: Chunk[] } {
   assertOpenPath(db);
+  const accepted = new Set<bigint>();
+  const stale: Chunk[] = [];
 
   withImmediate(db, () => {
     const statements = prepareVectorWriters(db);
-    const rows = statements.chunkIds.all(repoName);
-
-    const ids = new Map(
-      rows.map((row) => [`${row.file}\0${row.symbol ?? ""}`, row.id]),
-    );
 
     for (const chunk of chunks) {
       if (chunk.embedding == null) continue;
 
-      const id = ids.get(`${chunk.file}\0${chunk.symbol ?? ""}`);
+      const row =
+        chunk.symbol != null
+          ? statements.chunkBySymbol.get(
+              repoName,
+              chunk.file,
+              chunk.symbol,
+              chunk.text,
+            )
+          : statements.fileChunk.get(
+              repoName,
+              chunk.file,
+              chunk.text,
+            );
 
-      if (id == null) continue;
+      if (!row) {
+        stale.push(chunk);
+
+        continue;
+      }
 
       statements.saveVector.run(
-        id,
+        row.id,
         embeddingBlob(chunk.embedding),
         repoName,
       );
+
+      accepted.add(row.id);
     }
+
+    if (accepted.size === 0) return;
 
     flushVectorChanges(db);
     publishIndex(db);
   });
 
-  forgetRepo(db, repoName);
+  if (accepted.size > 0) forgetRepo(db, repoName);
+
+  return { written: accepted.size, stale };
 }

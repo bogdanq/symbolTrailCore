@@ -1,7 +1,7 @@
 /** Директивы TS дополняют import-граф, не исключая ambient и global зависимости. */
 import ts from "typescript";
 import type { Node } from "../../file-graph/types.ts";
-import { parsedFilesOf } from "../parse/cache.ts";
+import type { ParsedFile } from "../../lang/parsed-file.ts";
 import {
   sourceReferences,
   type SourceReferences,
@@ -16,8 +16,8 @@ export function projectReferences(
   fileMap: Record<string, Node>,
   system: ts.System,
   byFile?: Map<string, References>,
+  parsed?: ReadonlyMap<string, ParsedFile>,
 ): References {
-  const parsed = parsedFilesOf(fileMap);
   const paths: string[] = [];
   const types: string[] = [];
   const imports: string[] = [];

@@ -14,6 +14,7 @@ export function createProjectVisibility(
   dependencies: Readonly<Record<string, readonly string[]>>,
   references: ReadonlyMap<string, References>,
   physicalPath: (file: string) => string,
+  key: (file: string) => string = fileKey,
 ): (
   project: SemanticProject,
   implicitRoots?: ReadonlySet<string>,
@@ -23,6 +24,7 @@ export function createProjectVisibility(
     snapshots,
     references,
     physicalPath,
+    key,
   );
 
   return (project, implicitRoots, options) => {
@@ -35,8 +37,7 @@ export function createProjectVisibility(
 
     const visible = new Set(
       project.files.map(
-        (file) =>
-          index.paths.get(fileKey(file)) ?? fileKey(index.physicalPath(file)),
+        (file) => index.paths.get(key(file)) ?? key(index.physicalPath(file)),
       ),
     );
 

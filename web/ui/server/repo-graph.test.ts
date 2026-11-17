@@ -189,6 +189,14 @@ it("reads a scoped map without snippets and preserves incoming doors and neighbo
             statements.some((sql) => /\bJOIN decl d\b/i.test(sql)),
             false,
           );
+
+          if (prefix === "") {
+            assert.equal(
+              statements.some((sql) => /\bJOIN decl_line\b/i.test(sql)),
+              false,
+              "корневая карта читает интервалы один раз, без JOIN на каждый факт",
+            );
+          }
         }
       }
     }
@@ -432,6 +440,7 @@ it("preserves duplicate names, enclosing ties and literal directory boundaries",
   ]);
 
   maps.fileMap["0-first.ts"].exports.target = { file: target, line: 1 };
+  maps.fileMap["0-first.ts"].tag = "test";
 
   maps.factsMap["0-first.ts"] = {
     facts: [{ role: "decl", name: "first", symbol: "shared", line: 1 }],

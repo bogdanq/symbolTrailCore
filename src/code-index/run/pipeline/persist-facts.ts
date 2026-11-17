@@ -12,7 +12,7 @@ import {
   type RepoWritePlan,
   type StoredRepoState,
 } from "../../../sqlite/store.ts";
-import { bindParsedFiles, parsedFilesOf } from "../parse/cache.ts";
+import type { FileGraphContext } from "../../file-graph/context.ts";
 import { parseFilesSync, type ParsedFile } from "../parse/parse-pool.ts";
 
 export function buildFactsForPlan(
@@ -24,8 +24,9 @@ export function buildFactsForPlan(
   factsOverride?: FactsMap,
   preparsed?: Map<string, PreparsedFile>,
   onTypes?: (phase: "start" | "end") => void,
+  context: FileGraphContext = {},
 ): FactsMap {
-  const cached = parsedFilesOf(fileMap);
+  const cached = context.parsed;
   const changed = new Set(plan?.files);
 
   const syntax =
@@ -41,7 +42,7 @@ export function buildFactsForPlan(
     syntax.set(id, row);
   }
 
-  bindParsedFiles(fileMap, syntax);
+  context.parsed = syntax;
 
   if (factsOverride) return factsOverride;
 
@@ -60,6 +61,7 @@ export function buildFactsForPlan(
       : undefined;
 
   return buildFactsMap(fileMap, {
+    context,
     ...(seedFacts ? { seedFacts } : {}),
     ...(extractOnly ? { extractOnly } : {}),
     ...(preparsed ? { preparsed } : {}),

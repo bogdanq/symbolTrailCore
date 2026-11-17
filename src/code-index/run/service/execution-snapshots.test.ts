@@ -1,3 +1,4 @@
+import type { RootSnapshot } from "../../file-graph/repo/model.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -7,7 +8,6 @@ import { openIndex } from "../../../sqlite/store.ts";
 import { fileKey } from "../../ts-runtime/file-key.ts";
 import { openSharedFiles } from "../../ts-runtime/shared-files.ts";
 import { jobCap } from "../jobs/pool.ts";
-import { bindParsedFiles } from "../parse/cache.ts";
 import { parseFiles } from "../parse/parse-pool.ts";
 import type { runIndex } from "../pipeline/index.ts";
 import { publicationSources } from "../pipeline/source-snapshot.ts";
@@ -33,7 +33,10 @@ it("shares the verified input bytes with parse, TS and publication and reads the
     fs.writeFileSync(source, changed);
     const parsed = await parseFiles([{ id: "source.ts", absPath: source }]);
     assert.equal(parsed.get("source.ts")?.contentHash, expected);
-    bindParsedFiles(snapshot.fileMap, parsed);
+
+    const contextual = snapshot as RootSnapshot;
+
+    (contextual.context ??= {}).parsed = parsed;
 
     const context = await acquireSharedContext({
       snapshots: [snapshot],

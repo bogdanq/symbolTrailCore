@@ -8,6 +8,8 @@ import type { Page } from "../src/api/common/types.ts";
 import type { FileExport, ExportRef } from "../src/api/exports/types.ts";
 import { slicesMiddleware } from "./slices.ts";
 import { repoRoot } from "./sql-util.ts";
+import type { Fact } from "../../../src/code-index/fact-graph/index.ts";
+import { seedFacts } from "./test/facts.ts";
 
 describe("export pages HTTP → SQLite → JSON", () => {
   let dir = "";
@@ -444,134 +446,110 @@ function seed(db: IndexDb) {
     "UPDATE export SET line = 99 WHERE repo = 'app' AND file = 'detached.js' AND name = 'foo'",
   );
 
-  const fact = db.prepare(
-    "INSERT INTO fact (repo,file,line,role,name,symbol,decl_kind,origin_file,origin_symbol,origin_repo,access) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-  );
+  const declarations: Fact[] = [
+    {
+      role: "decl",
+      name: "foo",
+      symbol: "early",
+      line: 2,
+      declKind: "function",
+    },
+    {
+      role: "decl",
+      name: "foo",
+      symbol: "foo",
+      line: 10,
+      declKind: "function",
+    },
+    {
+      role: "decl",
+      name: "foo",
+      symbol: "param",
+      line: 10,
+      declKind: "parameter",
+    },
+  ];
 
-  for (const [line, symbol, kind] of [
-    [2, "early", "function"],
-    [10, "foo", "function"],
-    [10, "param", "parameter"],
-  ] as const) {
-    fact.run(
-      "app",
-      "decl.js",
-      line,
-      "decl",
-      "foo",
-      symbol,
-      kind,
-      null,
-      null,
-      null,
-      null,
-    );
-  }
+  const calls: Fact[] = Array.from({ length: 121 }, (_, index) => ({
+    role: "call",
+    name: "foo",
+    symbol: `call${index + 1}`,
+    line: index + 1,
+    origin: { file: "decl.js", symbol: "foo" },
+  }));
 
-  for (let index = 1; index <= 121; index += 1) {
-    fact.run(
-      "app",
-      "caller.js",
-      index,
-      "call",
-      "foo",
-      `call${index}`,
-      null,
-      "decl.js",
-      "foo",
-      null,
-      null,
-    );
-  }
-
-  fact.run(
-    "app",
-    "caller.js",
-    1,
-    "call",
-    "foo",
-    "duplicate",
-    null,
-    "decl.js",
-    "foo",
-    null,
-    null,
-  );
+  calls.push({
+    role: "call",
+    name: "foo",
+    symbol: "duplicate",
+    line: 1,
+    origin: { file: "decl.js", symbol: "foo" },
+  });
 
   for (const [role, access] of [
     ["ref", "read"],
     ["ref", "write"],
-    ["type", null],
+    ["type", undefined],
   ] as const) {
-    fact.run(
-      "app",
-      "caller.js",
-      10,
+    calls.push({
       role,
-      "foo",
-      `${role}${access}`,
-      null,
-      "decl.js",
-      "foo",
-      null,
       access,
-    );
+      name: "foo",
+      symbol: `${role}${access ?? "null"}`,
+      line: 10,
+      origin: { file: "decl.js", symbol: "foo" },
+    });
   }
 
-  fact.run(
-    "app",
-    "caller.js",
-    998,
-    "call",
-    "foo",
-    "wrongDecl",
-    null,
-    "decl.js",
-    "early",
-    null,
-    null,
+  calls.push(
+    {
+      role: "call",
+      name: "foo",
+      symbol: "wrongDecl",
+      line: 998,
+      origin: { file: "decl.js", symbol: "early" },
+    },
+    {
+      role: "call",
+      name: "foo",
+      symbol: "wrongParam",
+      line: 999,
+      origin: { file: "decl.js", symbol: "param" },
+    },
   );
 
-  fact.run(
+  seedFacts(
+    db,
     "app",
-    "caller.js",
-    999,
-    "call",
-    "foo",
-    "wrongParam",
-    null,
-    "decl.js",
-    "param",
-    null,
-    null,
+    {
+      "decl.js": { facts: declarations },
+      "caller.js": { facts: calls },
+    },
   );
 
-  fact.run(
+  seedFacts(
+    db,
     "other",
-    "caller.js",
-    1,
-    "call",
-    "foo",
-    "far",
-    null,
-    "decl.js",
-    "foo",
-    "app",
-    null,
-  );
-
-  fact.run(
-    "other",
-    "caller.js",
-    999,
-    "call",
-    "foo",
-    "otherHome",
-    null,
-    "decl.js",
-    "foo",
-    null,
-    null,
+    {
+      "caller.js": {
+        facts: [
+          {
+            role: "call",
+            name: "foo",
+            symbol: "far",
+            line: 1,
+            origin: { file: "decl.js", symbol: "foo", repo: "app" },
+          },
+          {
+            role: "call",
+            name: "foo",
+            symbol: "otherHome",
+            line: 999,
+            origin: { file: "decl.js", symbol: "foo" },
+          },
+        ],
+      },
+    },
   );
 
   const edge = db.prepare(

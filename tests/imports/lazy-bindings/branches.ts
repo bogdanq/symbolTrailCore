@@ -35,8 +35,12 @@ const Page = lazy(() => flag ? import("./new.${extension}") : import("./old.${ex
 export function App() { return <Page />; }`,
         }),
         (root) => {
-          const { fileMap } = buildFileGraph(root, createJavascriptPack(root));
-          const factsMap = buildFactsMap(fileMap);
+          const { fileMap, context } = buildFileGraph(
+            root,
+            createJavascriptPack(root),
+          );
+
+          const factsMap = buildFactsMap(fileMap, { context });
 
           const call = assertLocalBinding(
             factsMap,
@@ -137,10 +141,15 @@ export function App() { return <Page />; }`,
             assert.equal(reference.originResolution, undefined);
           }
 
-          const { fileMap } = buildFileGraph(root, createJavascriptPack(root));
+          const { fileMap, context } = buildFileGraph(
+            root,
+            createJavascriptPack(root),
+          );
+
           const phases: string[] = [];
 
           const deferred = buildFactsMap(fileMap, {
+            context,
             deferTypes: true,
             onTypes: (phase) => phases.push(phase),
           });
@@ -170,7 +179,7 @@ export function App() { return <Page />; }`,
             1,
           );
 
-          const factsMap = buildFactsMap(fileMap);
+          const factsMap = buildFactsMap(fileMap, { context });
           const facts = factsMap[applicationFile]!.facts;
 
           for (const [file, name] of [
@@ -247,8 +256,12 @@ ${typeDeclarations}
 export function App() { return <><Page /><Missing /><Other />${typeUsages}</>; }`,
         }),
         (root) => {
-          const { fileMap } = buildFileGraph(root, createJavascriptPack(root));
-          const factsMap = buildFactsMap(fileMap);
+          const { fileMap, context } = buildFileGraph(
+            root,
+            createJavascriptPack(root),
+          );
+
+          const factsMap = buildFactsMap(fileMap, { context });
 
           const graph = graphOf(
             root,

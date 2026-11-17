@@ -3,6 +3,7 @@ import { Worker } from "node:worker_threads";
 import { workerExecArgv } from "../jobs/pool.ts";
 import type { SemanticResponse } from "./protocol.ts";
 import type { SemanticWorkerChannel } from "./worker-dispatch.ts";
+import { packSemanticContext } from "../transport/semantic-context.ts";
 
 const SHUTDOWN_WAIT_MS = 5000;
 
@@ -33,7 +34,12 @@ export function semanticThreadChannel(worker: Worker): SemanticWorkerChannel {
       worker.off(event, listener as (...args: unknown[]) => void),
     send(message, callback) {
       try {
-        worker.postMessage(message);
+        worker.postMessage(
+          message.type === "init"
+            ? { ...message, context: packSemanticContext(message.context) }
+            : message,
+        );
+
         callback(null);
       }
 

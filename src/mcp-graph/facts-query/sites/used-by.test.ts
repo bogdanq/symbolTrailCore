@@ -465,10 +465,12 @@ describe("graph", () => {
   it("uses is call/ref whose parent === of.symbol", () => {
     const env = usesQuery(sample(), { file: "a.js", symbol: "foo" });
     assert.equal(env.sites.length, 1);
-    assert.equal(env.sites[0].name, "bar");
-    assert.equal(env.sites[0].file, "a.js");
-    assert.equal(env.sites[0].parent, "a.js///foo/function");
-    assert.ok(!env.sites.some((s) => s.role === "decl"));
+    const site = env.sites[0];
+    assert.ok("file" in site);
+    assert.equal(site.name, "bar");
+    assert.equal(site.file, "a.js");
+    assert.equal(site.parent, "a.js///foo/function");
+    assert.ok(!env.sites.some((s) => "role" in s && s.role === "decl"));
 
     const viaView = graphQuery(sample(), {
       file: "a.js",

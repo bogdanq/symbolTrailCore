@@ -1808,6 +1808,7 @@ describe("buildFactsMaps", () => {
               snap.name,
               {
                 fileMap: snap.fileMap,
+                syntax: Object.fromEntries(snap.context?.parsed ?? []),
                 factsMap: maps[snap.name] ?? {},
                 gitMap: {
                   commits: {},

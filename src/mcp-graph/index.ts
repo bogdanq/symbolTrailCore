@@ -1,8 +1,8 @@
 /** Семь карточек SymbolTrail. Консоль — cli/. */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { toolInputSchemas } from "./tool-input";
-import { runCardToolLoaded } from "./dispatch";
+import { toolInputSchemas, type CardInput, type ToolName } from "./tool-input";
+import { runValidatedCardToolLoaded } from "./dispatch";
 import { SourceDeliverySession } from "./source-delivery/session.ts";
 
 const sourceSession = new SourceDeliverySession();
@@ -18,8 +18,11 @@ function textResult(text: string) {
   };
 }
 
-async function cardResult(name: string, args: Record<string, unknown>) {
-  const out = await runCardToolLoaded(
+async function cardResult<Name extends ToolName>(
+  name: Name,
+  args: CardInput<Name>,
+) {
+  const out = await runValidatedCardToolLoaded(
     name,
     args,
     sourceSession,
@@ -43,7 +46,7 @@ server.registerTool(
       "Indexed consumers of an identified declaration: calls and non-call uses, with enclosing source when available. Use for declaration-specific usages and use-site behavior. Without symbol, lists file declarations. Text card; follow supplied continuations.",
     inputSchema: toolInputSchemas.callers,
   },
-  async (args) => cardResult("callers", args as Record<string, unknown>),
+  async (args) => cardResult("callers", args),
 );
 
 server.registerTool(
@@ -53,7 +56,7 @@ server.registerTool(
       "Outgoing indexed calls of a selected declaration, with target addresses and available source bodies for the declaration and targets. Parameters, types and bindings are not runtime implementation proof. Text card; follow supplied continuations.",
     inputSchema: toolInputSchemas.callees,
   },
-  async (args) => cardResult("callees", args as Record<string, unknown>),
+  async (args) => cardResult("callees", args),
 );
 
 server.registerTool(
@@ -63,7 +66,7 @@ server.registerTool(
       "Find indexed locations by name, semantic q, issue, sha or file+line. Returns locations or an automatically opened callers card of consumers. Use to locate code, not to request a declaration body. Text card; follow the returned format.",
     inputSchema: toolInputSchemas.find,
   },
-  async (args) => cardResult("find", args as Record<string, unknown>),
+  async (args) => cardResult("find", args),
 );
 
 server.registerTool(
@@ -73,7 +76,7 @@ server.registerTool(
       'File import/reexport cycle edges; file selects its entire strongly connected component. scope: "repo" reports global cross-snapshot cycles without applying file/repo filters. Text card; follow supplied content continuations.',
     inputSchema: toolInputSchemas.cycles,
   },
-  async (args) => cardResult("cycles", args as Record<string, unknown>),
+  async (args) => cardResult("cycles", args),
 );
 
 server.registerTool(
@@ -83,7 +86,7 @@ server.registerTool(
       "Static unused-code candidates grouped as declarations, import bindings, exports and files without incoming uses. Possible entry files and unresolved exports stay uncertain. Returns a text card.",
     inputSchema: toolInputSchemas.dead,
   },
-  async (args) => cardResult("dead", args as Record<string, unknown>),
+  async (args) => cardResult("dead", args),
 );
 
 server.registerTool(
@@ -93,7 +96,7 @@ server.registerTool(
       "Git diff HEAD plus external usage pointers and available source context. Each query's files share one review scope. Untracked files are absent; this is evidence, not a review verdict. Reuse the supplied diff and follow supplied continuations.",
     inputSchema: toolInputSchemas.review,
   },
-  async (args) => cardResult("review", args as Record<string, unknown>),
+  async (args) => cardResult("review", args),
 );
 
 server.registerTool(
@@ -103,7 +106,7 @@ server.registerTool(
       "Area overview by snapshot-relative prefix or semantic q: production call targets from outside/inside the area, import/reexport neighbors, and Git hotspots. Not a complete declaration inventory; no source bodies. Text card; continue each required section separately.",
     inputSchema: toolInputSchemas.map,
   },
-  async (args) => cardResult("map", args as Record<string, unknown>),
+  async (args) => cardResult("map", args),
 );
 
 async function main() {

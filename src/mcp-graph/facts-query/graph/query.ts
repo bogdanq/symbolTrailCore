@@ -4,8 +4,10 @@ import { exactFileToken, parseQuery } from "../../parse-query";
 import {
   factToSite,
   factsFail,
+  type CompactFactsEnvelope,
   type FactsEnvelope,
   type FactsQuery,
+  type FullFactsEnvelope,
   type QuerySource,
 } from "../../types";
 import { withQueryRead } from "../../store";
@@ -107,6 +109,18 @@ function graphQueryCore(src: QuerySource, filled: FactsQuery): FactsEnvelope {
     },
   );
 }
+
+export function graphQuery(
+  src: QuerySource,
+  q: FactsQuery & { format: "compact" },
+): CompactFactsEnvelope;
+
+export function graphQuery(
+  src: QuerySource,
+  q: FactsQuery & { format?: Exclude<FactsQuery["format"], "compact"> },
+): FullFactsEnvelope;
+
+export function graphQuery(src: QuerySource, q: FactsQuery): FactsEnvelope;
 
 export function graphQuery(src: QuerySource, q: FactsQuery): FactsEnvelope {
   return withQueryRead(() => {

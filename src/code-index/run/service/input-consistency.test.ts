@@ -43,7 +43,7 @@ for (const extension of ["js", "ts"]) {
           const snapshot = index.snapshots[0]!;
 
           assert.deepEqual(
-            resolvedImportsOf(snapshot.fileMap, `app.${extension}`)?.get(
+            resolvedImportsOf(snapshot.context!, `app.${extension}`)?.get(
               "@target",
             ),
             { to: `a.${extension}` },

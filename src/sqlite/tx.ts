@@ -56,3 +56,22 @@ export function withImmediate(db: IndexDb, run: () => void): void {
     rollbackAfterFailure(db, cause);
   }
 }
+
+/** Удерживает транзакцию полной публикации между подготовленными записями репозиториев. */
+export async function withImmediateAsync<T>(
+  db: IndexDb,
+  run: () => T | Promise<T>,
+): Promise<T> {
+  db.exec("BEGIN IMMEDIATE");
+
+  try {
+    const result = await run();
+    db.exec("COMMIT");
+
+    return result;
+  }
+
+  catch (cause) {
+    rollbackAfterFailure(db, cause);
+  }
+}

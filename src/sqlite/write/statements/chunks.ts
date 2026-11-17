@@ -18,15 +18,15 @@ export function prepareChunkWriters(db: IndexDb) {
 
 export function prepareVectorWriters(db: IndexDb) {
   return {
-    chunkIds: db
-      .prepare<
-        [string],
-        {
-          id: bigint;
-          file: string;
-          symbol: string | null;
-        }
-      >("SELECT id, file, symbol FROM chunk WHERE repo = ?")
+    chunkBySymbol: db
+      .prepare<string[], { id: bigint }>(
+        "SELECT id FROM chunk WHERE repo = ? AND file = ? AND symbol = ? AND text = ?",
+      )
+      .safeIntegers(),
+    fileChunk: db
+      .prepare<string[], { id: bigint }>(
+        "SELECT id FROM chunk WHERE repo = ? AND file = ? AND symbol IS NULL AND text = ?",
+      )
       .safeIntegers(),
     saveVector: db.prepare(
       "INSERT OR REPLACE INTO chunk_vec_pending (chunk_id, embedding, repo) VALUES (?, ?, ?)",

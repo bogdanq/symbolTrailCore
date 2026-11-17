@@ -14,3 +14,10 @@ export type WorkerResult = {
   elapsedMs: number;
   usage?: { threadId: number; bytes: number };
 };
+
+export type WorkerWireResult =
+  | WorkerResult
+  | (Omit<WorkerResult, "parsed"> & {
+      parsed: Omit<ParsedFile, "facts" | "scopes">;
+      body: Uint8Array;
+    });

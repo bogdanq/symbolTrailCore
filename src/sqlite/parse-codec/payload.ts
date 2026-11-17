@@ -4,6 +4,7 @@ import { ParseCacheError } from "./error.ts";
 const PAYLOAD_MAGIC = Buffer.from("STPC", "ascii");
 const LEGACY_PAYLOAD_VERSION = 1;
 const PAYLOAD_VERSION = 2;
+const ARCHIVED_PAYLOAD_VERSION = 3;
 const PAYLOAD_HEADER_SIZE = PAYLOAD_MAGIC.length + 1;
 const METADATA_LENGTH_BYTES = 4;
 const METADATA_START = PAYLOAD_HEADER_SIZE + METADATA_LENGTH_BYTES;
@@ -13,7 +14,8 @@ export function hasMetadata(payload: unknown): payload is Buffer {
   return (
     Buffer.isBuffer(payload) &&
     payload.subarray(0, PAYLOAD_MAGIC.length).equals(PAYLOAD_MAGIC) &&
-    payload[PAYLOAD_MAGIC.length] === PAYLOAD_VERSION
+    (payload[PAYLOAD_MAGIC.length] === PAYLOAD_VERSION ||
+      payload[PAYLOAD_MAGIC.length] === ARCHIVED_PAYLOAD_VERSION)
   );
 }
 
@@ -31,18 +33,53 @@ function metadataEnd(payload: Buffer): number {
   return end;
 }
 
-export function encodePayload(metadata: unknown, body: unknown): Buffer {
+function encodeParts(
+  metadata: unknown,
+  body: Uint8Array,
+  version: number,
+): Buffer {
   const encoded = Buffer.from(JSON.stringify(metadata));
   const length = Buffer.alloc(METADATA_LENGTH_BYTES);
   length.writeUInt32LE(encoded.length);
 
   return Buffer.concat([
     PAYLOAD_MAGIC,
-    Buffer.from([PAYLOAD_VERSION]),
+    Buffer.from([version]),
     length,
     encoded,
-    deflateRawSync(JSON.stringify(body), { level: COMPRESSION_LEVEL }),
+    body,
   ]);
+}
+
+export function encodePayload(metadata: unknown, body: unknown): Buffer {
+  return encodeParts(
+    metadata,
+    deflateRawSync(JSON.stringify(body), { level: COMPRESSION_LEVEL }),
+    PAYLOAD_VERSION,
+  );
+}
+
+/** Архив parser IPC уже упакован и сжат; публикация добавляет только метаданные. */
+export function encodeArchivedPayload(
+  metadata: unknown,
+  body: Uint8Array,
+): Buffer {
+  return encodeParts(
+    metadata,
+    body,
+    ARCHIVED_PAYLOAD_VERSION,
+  );
+}
+
+export function bodyArchive(payload: unknown): Buffer | undefined {
+  if (
+    !Buffer.isBuffer(payload) ||
+    !payload.subarray(0, PAYLOAD_MAGIC.length).equals(PAYLOAD_MAGIC) ||
+    payload[PAYLOAD_MAGIC.length] !== ARCHIVED_PAYLOAD_VERSION
+  )
+    return undefined;
+
+  return payload.subarray(metadataEnd(payload));
 }
 
 export function metadataJson(payload: Buffer): string {

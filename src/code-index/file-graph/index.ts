@@ -17,3 +17,5 @@ export type {
   RepoEdge,
   ResolveFn,
 } from "./types.ts";
+
+export type { FileGraphContext } from "./context.ts";

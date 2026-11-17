@@ -18,6 +18,7 @@ import {
   executeCapturedRequest,
   type ExecutionContext,
 } from "./execution-context.ts";
+import type { WriteLifecycle } from "../pipeline/write-lifecycle.ts";
 
 function executeInScopes(
   context: ExecutionContext,
@@ -66,6 +67,7 @@ export function createIndexExecution(
   pipeline: typeof runIndex = runIndex,
   warmOwner?: WarmSemanticPool,
   parseOwner?: ParsePoolOwner,
+  writeLifecycle?: WriteLifecycle,
 ): IndexExecution {
   return async (request, signal, emit, verified) => {
     signal.throwIfAborted();
@@ -100,7 +102,12 @@ export function createIndexExecution(
       inputs,
       sources,
       warm,
-      pipeline,
+      pipeline: (roots, world, options) =>
+        pipeline(
+          roots,
+          world,
+          { ...options, writeLifecycle },
+        ),
       captured: new Map(),
     };
 

@@ -9,9 +9,11 @@ import type {
 import type { PreparedRoot } from "./persist-types.ts";
 import type { ParsedFile } from "../parse/parse-pool.ts";
 import type { StagedRoot } from "./publication-stage.ts";
+import type { FileGraphContext } from "../../file-graph/context.ts";
 
 /** Вычисления завершены до записи; самостоятельный persistRoot сохраняет свой публичный вход. */
 export type WriteItem = {
+  context?: FileGraphContext;
   source?: RepoSourceSnapshot;
   prepared?: PreparedRoot;
   staged?: StagedRoot;

@@ -1,16 +1,18 @@
 /** Связывание импортов и экспортов из сохранённого синтаксиса delta. */
-import { bindExportDrafts } from "../../file-graph/fill-exports.ts";
+import { createExportContext } from "../../file-graph/fill-exports.ts";
 import { createImportResolver } from "../../file-graph/resolve.ts";
 import { wireFileGraph } from "../../file-graph/wire.ts";
 import type { Node, RawImport } from "../../file-graph/types.ts";
 import type { createJavascriptPack, ExportDraft } from "../../lang/index.ts";
 import type { ParsedFile } from "../parse/parse-pool.ts";
+import type { FileGraphContext } from "../../file-graph/context.ts";
 
 export function wireDeltaGraph(
   root: string,
   pack: ReturnType<typeof createJavascriptPack>,
   fileMap: Record<string, Node>,
   parsed: Map<string, ParsedFile>,
+  context: FileGraphContext,
 ): void {
   const drafts = new Map<string, ExportDraft>();
   const importsByAbs = new Map<string, RawImport[]>();
@@ -24,7 +26,7 @@ export function wireDeltaGraph(
     importsByAbs.set(node.absPath, row.imports);
   }
 
-  bindExportDrafts(fileMap, drafts);
+  const exports = createExportContext(drafts);
 
   const extraResolve = pack.extraResolve ?? (() => []);
 
@@ -39,12 +41,14 @@ export function wireDeltaGraph(
   wireFileGraph([
     {
       fileMap,
+      context,
       extractImports: (absPath) => importsByAbs.get(absPath) ?? [],
       fillExports: (map, fileId, resolveFn) =>
         pack.fillExports(
           map,
           fileId,
           resolveFn,
+          exports,
         ),
       resolve: (importerDir, source, importerFile) => {
         const id = resolveImport(

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { embed } from "../../../code-index/chunk";
+import { embed, EMBED_DIM } from "../../../code-index/chunk";
 import type { Node } from "../../../code-index/file-graph/types";
 import { openIndex, writeRepo, type RepoMaps } from "../../../sqlite/store.ts";
 import { graphFromMaps, indexFromMaps } from "../../load.ts";
@@ -27,6 +27,7 @@ async function withSqlIndex(
     index: ReturnType<typeof indexFromMaps>,
     dbPath: string,
   ) => void | Promise<void>,
+  vectorFor: (text: string) => Promise<number[]> = embed,
 ): Promise<void> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "chunk-sql-"));
   const dbPath = path.join(dir, "index.sqlite");
@@ -82,7 +83,7 @@ async function withSqlIndex(
             span_start: 0,
             span_end: fooText.length,
             text: fooText,
-            embedding: await embed(fooText),
+            embedding: await vectorFor(fooText),
           },
           {
             file: "b.js",
@@ -90,7 +91,7 @@ async function withSqlIndex(
             span_start: 0,
             span_end: sideText.length,
             text: sideText,
-            embedding: await embed(sideText),
+            embedding: await vectorFor(sideText),
           },
         ],
       },
@@ -284,5 +285,20 @@ describe("resolve/similar SQL KNN", () => {
         env.similar.some((s) => s.file === "b.js" && s.symbol === undefined),
       );
     });
+  });
+
+  it("compact keeps similar hints from stored SQL vectors", async () => {
+    await withSqlIndex(
+      (index) => {
+        const query = { file: "a.js", symbol: "foo", include: ["similar"] };
+        const full = graphQuery(index, query);
+        const compact = graphQuery(index, { ...query, format: "compact" });
+
+        assert.ok(compact.sites.length > 0);
+        assert.ok(compact.similar?.some((hit) => hit.file === "b.js"));
+        assert.deepEqual(compact.similar, full.similar);
+      },
+      async () => Array.from({ length: EMBED_DIM }, (_, i) => Number(i === 0)),
+    );
   });
 });

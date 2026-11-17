@@ -7,13 +7,22 @@ import { closeSemanticThread } from "../thread-process.ts";
 
 /** Ошибка выполнения сохраняется и дополняется ошибками обязательного закрытия. */
 export class PoolLifecycle {
-  private readonly startupStarted = performance.now();
+  private startupStarted = performance.now();
   private resolveStarted: number | undefined;
+  private resolveFinished = false;
+  private shutdownStarted: number | undefined;
   private failure: { error: unknown } | undefined;
 
   constructor(private readonly profile: ResolveProfile | undefined) {}
 
+  /** Для warm-пула ожидание вместимости учитывается отдельно от готовности потоков. */
+  startWorkers(): void {
+    this.startupStarted = performance.now();
+  }
+
   startResolving(): void {
+    if (this.resolveStarted !== undefined) return;
+
     this.resolveStarted = performance.now();
 
     if (this.profile) {
@@ -22,9 +31,23 @@ export class PoolLifecycle {
   }
 
   finishResolving(): void {
+    if (this.resolveFinished) return;
+
+    this.resolveFinished = true;
+
     if (this.profile && this.resolveStarted !== undefined) {
       this.profile.resolveWallMs = performance.now() - this.resolveStarted;
     }
+  }
+
+  startShutdown(): void {
+    this.finishResolving();
+    this.shutdownStarted ??= performance.now();
+  }
+
+  finishShutdown(): void {
+    if (this.profile && this.shutdownStarted !== undefined)
+      this.profile.shutdownMs = performance.now() - this.shutdownStarted;
   }
 
   fail(error: unknown): void {
@@ -36,7 +59,7 @@ export class PoolLifecycle {
   }
 
   closeInline(close: () => void): void {
-    const started = performance.now();
+    this.startShutdown();
 
     try {
       close();
@@ -47,17 +70,17 @@ export class PoolLifecycle {
     }
 
     finally {
-      if (this.profile) this.profile.shutdownMs = performance.now() - started;
+      this.finishShutdown();
     }
 
     this.throwIfFailed();
   }
 
   async closeWorkers(workers: ChildProcess[]): Promise<void> {
-    const started = performance.now();
+    this.startShutdown();
     const closed = await Promise.allSettled(workers.map(closeWorker));
 
-    if (this.profile) this.profile.shutdownMs = performance.now() - started;
+    this.finishShutdown();
 
     for (const result of closed) {
       if (result.status === "rejected") this.fail(result.reason);
@@ -67,13 +90,13 @@ export class PoolLifecycle {
   }
 
   async closeThreads(workers: Worker[], force: boolean): Promise<void> {
-    const started = performance.now();
+    this.startShutdown();
 
     const closed = await Promise.allSettled(
       workers.map((worker) => closeSemanticThread(worker, force)),
     );
 
-    if (this.profile) this.profile.shutdownMs = performance.now() - started;
+    this.finishShutdown();
 
     for (const result of closed) {
       if (result.status === "rejected") this.fail(result.reason);

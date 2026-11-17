@@ -27,8 +27,12 @@ const Page = lazy(() => import("./component.${extension}").then(m => ({ default:
 export function App() { return <Page />; }`,
         }),
         (root) => {
-          const { fileMap } = buildFileGraph(root, createJavascriptPack(root));
-          const factsMap = buildFactsMap(fileMap);
+          const { fileMap, context } = buildFileGraph(
+            root,
+            createJavascriptPack(root),
+          );
+
+          const factsMap = buildFactsMap(fileMap, { context });
           const componentFile = `component.${extension}`;
 
           const component = declaration(
@@ -118,8 +122,12 @@ export function shadow(reactLazy) {
 export function App() { return <><Local /><Dropped /><Wrapped /><LayoutOnly /></>; }`,
         }),
         (root) => {
-          const { fileMap } = buildFileGraph(root, createJavascriptPack(root));
-          const factsMap = buildFactsMap(fileMap);
+          const { fileMap, context } = buildFileGraph(
+            root,
+            createJavascriptPack(root),
+          );
+
+          const factsMap = buildFactsMap(fileMap, { context });
 
           const graph = graphOf(
             root,
@@ -294,12 +302,12 @@ const Page = lazy(() => import("./${importFile}").then(m => ({
 export function App() { return <><Page /><LocalObject.default /></>; }`,
             }),
             (root) => {
-              const { fileMap } = buildFileGraph(
+              const { fileMap, context } = buildFileGraph(
                 root,
                 createJavascriptPack(root),
               );
 
-              const factsMap = buildFactsMap(fileMap);
+              const factsMap = buildFactsMap(fileMap, { context });
               const contentFacts = factsMap[contentFile]!.facts;
 
               const target = contentFacts.find(

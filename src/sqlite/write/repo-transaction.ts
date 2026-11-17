@@ -8,6 +8,8 @@ import { prepareWriters, type Writers } from "./writers";
 import { deferFactReferences } from "./fact-references";
 import { pruneCandidateTargets } from "./candidate-targets";
 import { pruneFactStrings } from "./fact-dictionary";
+import { currentRepoWriteBatch } from "./batch.ts";
+import { FULL_WRITE_FILE_INDEX } from "./full-batch.ts";
 
 type WriteOptions = { full: boolean; deferAnalyze: boolean };
 
@@ -17,18 +19,26 @@ export function withRepoWriteTransaction(
   options: WriteOptions,
   run: (writers: Writers) => void,
 ): void {
-  withImmediate(db, () => {
+  const rebuild = currentRepoWriteBatch(db)?.rebuild;
+
+  const write = () => {
     const fresh =
-      options.full && !db.prepare("SELECT 1 FROM repo LIMIT 1").get();
+      !rebuild &&
+      options.full &&
+      !db.prepare("SELECT 1 FROM repo LIMIT 1").get();
 
     const references = options.full ? deferFactReferences(db) : undefined;
     const writers = prepareWriters(db, references);
 
+    // Каскадное удаление старых файлов использует индекс FK во время полной загрузки.
+    if (rebuild?.repos.size === 0) db.exec(FULL_WRITE_FILE_INDEX.sql);
+
     // Читатель увидит восстановленные индексы вместе с публикацией.
-    if (fresh) {
+    if (fresh || rebuild?.repos.size === 0) {
       for (const index of FACT_INDEXES) db.exec(`DROP INDEX ${index.name}`);
     }
 
+    rebuild?.repos.add(repo);
     run(writers);
     flushVectorChanges(db);
     references?.finish();
@@ -37,12 +47,35 @@ export function withRepoWriteTransaction(
       for (const index of FACT_INDEXES) db.exec(index.sql);
     }
 
-    pruneCandidateTargets(db);
-    pruneFactStrings(db);
+    if (!rebuild) {
+      pruneCandidateTargets(db);
+      pruneFactStrings(db);
 
-    if (options.full && !options.deferAnalyze) db.exec("ANALYZE fact_data");
+      if (options.full && !options.deferAnalyze) db.exec("ANALYZE fact_data");
 
-    publishIndex(db);
+      publishIndex(db);
+    }
+
     forgetRepo(db, repo);
-  });
+  };
+
+  if (rebuild) {
+    try {
+      if (rebuild.failure) throw rebuild.failure.cause;
+
+      if (!options.full) {
+        throw new Error("Группа полной записи не принимает выборочный план");
+      }
+
+      write();
+    }
+
+    catch (cause) {
+      rebuild.failure ??= { cause };
+
+      throw cause;
+    }
+  }
+
+  else withImmediate(db, write);
 }

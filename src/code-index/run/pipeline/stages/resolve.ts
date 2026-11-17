@@ -1,4 +1,5 @@
 /** Подготовка семантических входов и разрешение фактов локально собранных снимков. */
+import { takeParsedFactsOf } from "../../parse/resolution-body.ts";
 import type { RepoIndex } from "../../../file-graph/repo/repo-index.ts";
 import { buildFactsMapsInParallel } from "../../resolve/resolve.ts";
 import type { IndexProgress } from "../../storage/index-progress.ts";
@@ -45,6 +46,7 @@ export async function runResolveStage(
 
   const factsByRepo = await buildFactsMapsInParallel(index.snapshots, {
     ...inputs,
+    takeParsedFacts: takeParsedFactsOf,
     onTypes: (repo, phase) => {
       progress.log(`tsc ${repo} ${phase}`);
 

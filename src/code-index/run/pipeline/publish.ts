@@ -1,5 +1,4 @@
 /** Единственная запись готовых результатов стадий в SQLite, отчёт и векторизация. */
-import { wantVectors } from "../../../cli/args.ts";
 import { logOutput } from "../../../cli/output.ts";
 import type { IndexProgress } from "../storage/index-progress.ts";
 import type { PreparedIndex } from "./input.ts";
@@ -12,8 +11,10 @@ import { prepareRootPersistence } from "./persist.ts";
 import type { RootSnapshot } from "../../file-graph/repo/repo-index.ts";
 import { openIndexRead } from "../../../sqlite/store.ts";
 import { PublicationStage } from "./publication-stage.ts";
+import type { WriteLifecycle } from "./write-lifecycle.ts";
 
 type WriteOptions = PreparedIndex & {
+  writeLifecycle?: WriteLifecycle;
   progress: IndexProgress;
   rebuild?: boolean;
   pruneRepos?: boolean;
@@ -92,15 +93,16 @@ export async function writeIndex(
   let db: ReturnType<typeof openIndexDb> | undefined;
 
   try {
-    db = openIndexDb(dbPath);
+    db = openIndexDb(dbPath, options.writeLifecycle);
 
     const loop = createWriteLoop(
       db,
       durablePrev,
       progress,
       results.resolved.changedRoots,
-      options.vectors ?? wantVectors(),
+      options.vectors ?? false,
       options.rebuild,
+      options.writeLifecycle,
     );
 
     const batchStarted = performance.now();
@@ -122,7 +124,7 @@ export async function writeIndex(
   }
 
   finally {
-    if (db) closeIndexDb(db);
+    if (db) closeIndexDb(db, options.writeLifecycle);
 
     disposePublication(publication);
   }
@@ -178,6 +180,7 @@ async function preparePublicationItem(
       item.factsMap,
       {
         source: item.source,
+        context: snapshot.context,
         readSource: sources.readSource,
         configuration: item.configuration,
         plan: item.plan,
@@ -188,6 +191,7 @@ async function preparePublicationItem(
     );
 
     sources.captureStamps(item.prepared.plan?.stamps ?? []);
+    item.plan = item.prepared.plan;
 
     if (stageRoots) {
       item.staged = stage.put(item.prepared);
@@ -211,6 +215,14 @@ async function writePublication(
 ): Promise<number> {
   let writesMs = 0;
 
+  const fullRebuild =
+    publication.length > 0 &&
+    publication.every(
+      (item) =>
+        !item.quiet &&
+        (item.prepared ? item.prepared.plan : item.plan) === null,
+    );
+
   await loop.batch(async () => {
     for (const item of publication) {
       signal?.throwIfAborted();
@@ -226,7 +238,7 @@ async function writePublication(
 
       writesMs += performance.now() - writeStarted;
     }
-  });
+  }, fullRebuild);
 
   return writesMs;
 }

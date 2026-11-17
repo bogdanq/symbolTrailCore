@@ -109,8 +109,8 @@ export function assertCliCallers(runtime: string, file: string): void {
       cli.stderr,
     );
 
-    assert.match(cli.stdout, /callers [1-9]/);
+    assert.match(cli.stdout, /^callers=[1-9]\d* files=[1-9]\d*\b/m);
     assert.match(cli.stdout, /^source (?:library|node:fs) · /m);
-    assert.doesNotMatch(cli.stdout, /^callers 0/m);
+    assert.doesNotMatch(cli.stdout, /^callers=0\b/m);
   }
 }

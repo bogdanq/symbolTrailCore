@@ -5,7 +5,7 @@ import {
   ProjectConfigurations,
   type Configuration,
 } from "../../ts-runtime/project-configurations.ts";
-import { fileKey } from "../../ts-runtime/file-key.ts";
+import { createFileKeyCache } from "../../ts-runtime/file-key.ts";
 import type { RootSnapshot } from "../../file-graph/repo/repo-index.ts";
 import type { SemanticContext } from "./protocol.ts";
 import { capturedSystem } from "../input/captured-sources.ts";
@@ -13,6 +13,7 @@ import { openSharedFileSystem } from "../../ts-runtime/shared-files.ts";
 import { createFileSystem } from "../../ts-runtime/session/file-system.ts";
 
 export class ProjectInventory {
+  readonly fileKey = createFileKeyCache();
   private readonly physicalPaths = new Map<string, string>();
   private readonly configurations = new Map<string, ProjectConfigurations>();
   readonly roots: Map<string, RootSnapshot>;
@@ -94,11 +95,11 @@ export class ProjectInventory {
 
       if (!configuration) inferred.push(file.absPath);
 
-      const key = fileKey(this.physicalPath(file.absPath));
+      const key = this.fileKey(this.physicalPath(file.absPath));
       const owners = this.fileRoots.get(key) ?? new Set<string>();
       owners.add(snapshot.name);
       this.fileRoots.set(key, owners);
-      this.fileRoots.set(fileKey(file.absPath), owners);
+      this.fileRoots.set(this.fileKey(file.absPath), owners);
     }
 
     this.inferredFiles.set(snapshot.name, inferred.sort());

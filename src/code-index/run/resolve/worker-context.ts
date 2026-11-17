@@ -4,11 +4,12 @@ import path from "node:path";
 import { subsetSharedFiles } from "../../ts-runtime/shared-files.ts";
 import type { SemanticContext } from "./protocol.ts";
 import type { SemanticTask } from "./task.ts";
-import { fileKey } from "../../ts-runtime/file-key.ts";
+import { createFileKeyCache } from "../../ts-runtime/file-key.ts";
 
 function workerSelection(
   context: SemanticContext,
   jobs: readonly SemanticTask[],
+  key: (file: string) => string,
 ) {
   const owners = new Set(jobs.flatMap((job) => (job.owner ? [job.owner] : [])));
   const roots = new Set(jobs.map((job) => job.name));
@@ -30,7 +31,7 @@ function workerSelection(
 
     if (!files) scoped = false;
 
-    else for (const file of files) visible.add(fileKey(file));
+    else for (const file of files) visible.add(key(file));
   }
 
   return { owners, needed, visible, scoped };
@@ -68,7 +69,13 @@ export function contextForWorker(
 ): SemanticContext {
   if (!context.projects || !context.dependencies) return context;
 
-  const { owners, needed, visible, scoped } = workerSelection(context, jobs);
+  const key = createFileKeyCache();
+
+  const { owners, needed, visible, scoped } = workerSelection(
+    context,
+    jobs,
+    key,
+  );
 
   const physical = new Map(context.sharedFiles?.aliases);
 
@@ -81,7 +88,7 @@ export function contextForWorker(
             fileMap: Object.fromEntries(
               Object.entries(snapshot.fileMap).filter(([, file]) =>
                 visible.has(
-                  physical.get(fileKey(file.absPath)) ?? fileKey(file.absPath),
+                  physical.get(key(file.absPath)) ?? key(file.absPath),
                 ),
               ),
             ),

@@ -1,6 +1,5 @@
 /** Восстановление синтаксиса и очистка производных рёбер перед связыванием мира. */
 import { readParsedFiles, type IndexDb } from "../../../sqlite/store.ts";
-import { bindParsedFiles } from "../parse/cache.ts";
 import type { SnapshotWork } from "./work.ts";
 
 export function restoreWorldSyntax(work: SnapshotWork, db: IndexDb) {
@@ -12,7 +11,7 @@ export function restoreWorldSyntax(work: SnapshotWork, db: IndexDb) {
         { metadataOnly: true },
       );
 
-  bindParsedFiles(work.fileMap, parsed);
+  (work.context ??= {}).parsed = parsed;
   work.syntax = Object.fromEntries(parsed);
 
   for (const node of Object.values(work.fileMap)) {

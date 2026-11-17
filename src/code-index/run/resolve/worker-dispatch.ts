@@ -8,6 +8,7 @@ import {
 import { materializeTask, type SemanticTask } from "./task.ts";
 import { legacySemanticJob } from "./fact-patch.ts";
 import type { SemanticContext, SemanticResponse } from "./protocol.ts";
+import { packSemanticJob } from "../transport/semantic-job.ts";
 
 import type {
   SemanticWorkerChannel,
@@ -30,6 +31,7 @@ class WorkerDispatcher {
   private release: (() => void) | undefined;
   private ready = false;
   private factPatches = false;
+  private packedBodies = false;
   private disposed = false;
 
   private readonly receive = (message: SemanticResponse) =>
@@ -82,6 +84,7 @@ class WorkerDispatcher {
 
           this.ready = true;
           this.factPatches = message.factPatches === true;
+          this.packedBodies = message.packedBodies === true;
 
           if (this.workerProfile) {
             this.workerProfile.readyMs =
@@ -89,6 +92,11 @@ class WorkerDispatcher {
 
             this.workerProfile.initMs = message.initMs;
           }
+
+          this.configuration.events.observe(
+            message,
+            this.configuration.worker.pid,
+          );
 
           this.configuration.events.ready();
 
@@ -107,6 +115,11 @@ class WorkerDispatcher {
 
           const job = this.active;
           this.active = undefined;
+
+          this.configuration.events.observe(
+            message,
+            this.configuration.worker.pid,
+          );
 
           if (this.configuration.profile)
             this.configuration.options.flow?.observeResult(result);
@@ -179,9 +192,13 @@ class WorkerDispatcher {
         this.configuration.options.materialize,
       );
 
-      const payload = this.factPatches
+      const semantic = this.factPatches
         ? materialized
         : legacySemanticJob(materialized);
+
+      const payload = this.packedBodies
+        ? packSemanticJob(semantic, payloadBytes(job))
+        : semantic;
 
       this.record();
 

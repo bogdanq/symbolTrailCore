@@ -603,7 +603,7 @@ describe("page data hooks", () => {
         (button) => button.textContent === "повторить",
       );
 
-      assert.ok(retry);
+      assert.ok(retry, "the error drawer must offer a retry button");
       await h.React.act(async () => retry.click());
 
       await h.waitFor(

@@ -17,12 +17,12 @@ export const load = () => flag ? import("./a") : import("./b.${extension}");
 export const missing = () => import("./missing");`,
       },
       (root) => {
-        const { fileMap, parsed } = buildFileGraph(
+        const { fileMap, parsed, context } = buildFileGraph(
           root,
           createJavascriptPack(root),
         );
 
-        const sources = resolvedImportsOf(fileMap, `app.${extension}`);
+        const sources = resolvedImportsOf(context, `app.${extension}`);
 
         assert.ok(sources);
 
@@ -78,7 +78,7 @@ export const missing = () => import("absent-package");`,
           (snapshot) => snapshot.name === "app",
         )!;
 
-        const first = resolvedImportsOf(original.fileMap, `app.${extension}`);
+        const first = resolvedImportsOf(original.context!, `app.${extension}`);
 
         assert.deepEqual(first?.get("./local"), { to: `local.${extension}` });
 
@@ -93,9 +93,9 @@ export const missing = () => import("absent-package");`,
           (snapshot) => snapshot.name === "app",
         )!;
 
-        assert.equal(
-          resolvedImportsOf(application.fileMap, `app.${extension}`),
-          undefined,
+        assert.deepEqual(
+          resolvedImportsOf(application.context!, `app.${extension}`),
+          first,
         );
 
         const imports = Object.fromEntries(
@@ -114,7 +114,7 @@ export const missing = () => import("absent-package");`,
         );
 
         const rebuilt = resolvedImportsOf(
-          application.fileMap,
+          application.context!,
           `app.${extension}`,
         );
 
@@ -130,7 +130,7 @@ export const missing = () => import("absent-package");`,
         );
 
         assert.equal(
-          resolvedImportsOf(application.fileMap, `app.${extension}`)?.size,
+          resolvedImportsOf(application.context!, `app.${extension}`)?.size,
           0,
         );
       },

@@ -28,6 +28,9 @@ export async function executePipeline(
   options?: PersistOptions,
 ): Promise<PipelineResult> {
   const { prev, plan } = change;
+  const context = options?.context ?? {};
+
+  if (options?.syntax) context.parsed = new Map(Object.entries(options.syntax));
 
   const configuration =
     options?.configuration ??
@@ -56,12 +59,14 @@ export async function executePipeline(
     factsOverride,
     options?.preparsed,
     options?.onTypes,
+    context,
   );
 
   const encodedSyntax = releasePreparedSyntax(
     fileMap,
     plan,
     options,
+    context,
   );
 
   const { gitMap, issueMap } = await finishGit(factsMap);
@@ -81,7 +86,9 @@ export async function executePipeline(
     issueMap,
     chunkMap,
     source: options?.source,
-    ...(encodedSyntax ? { encodedSyntax } : {}),
+    ...(encodedSyntax
+      ? { encodedSyntax }
+      : { syntax: Object.fromEntries(context.parsed ?? []) }),
   };
 }
 

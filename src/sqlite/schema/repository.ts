@@ -61,8 +61,12 @@ CREATE INDEX file_edge_in_other ON file_edge(to_repo, to_file) WHERE to_repo IS 
 CREATE INDEX edge_specifier_name ON edge_specifier(name);
 `;
 
-/** Адресные чтения dead; CAST сохраняет текстовый тип составного адреса ребра. */
+/** Чтения и инвалидирование; CAST сохраняет текстовый тип адреса ребра. */
 export const REPOSITORY_READ_INDEXES = [
+  {
+    name: "file_abs_path",
+    sql: "CREATE INDEX file_abs_path ON file(abs_path)",
+  },
   {
     name: "file_edge_target",
     sql: `CREATE INDEX file_edge_target ON file_edge(

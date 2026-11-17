@@ -8,7 +8,7 @@ export function installPipelineBarrier(
   hold: string,
   message: string,
 ): void {
-  const marker = "    db = openIndexDb(dbPath);";
+  const marker = "    db = openIndexDb(dbPath, options.writeLifecycle);";
 
   const pipeline = path.join(host, "src/code-index/run/pipeline/publish.ts");
 

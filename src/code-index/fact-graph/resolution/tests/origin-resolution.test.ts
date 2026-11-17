@@ -34,9 +34,12 @@ export function apply(callback${extension === "ts" ? ": () => void" : ""}) { cal
 export function missing(value${extension === "ts" ? ": any" : ""}) { value.unknown(); }`,
       },
       (root) => {
-        const { fileMap } = buildFileGraph(root, createJavascriptPack(root));
+        const { fileMap, context } = buildFileGraph(
+          root,
+          createJavascriptPack(root),
+        );
 
-        const factsMap = buildFactsMap(fileMap);
+        const factsMap = buildFactsMap(fileMap, { context });
         const facts = factsMap[`a.${extension}`]!.facts;
 
         const expected = new Map([
@@ -88,6 +91,7 @@ export function missing(value${extension === "ts" ? ": any" : ""}) { value.unkno
             "app",
             {
               fileMap,
+              syntax: Object.fromEntries(context.parsed ?? []),
               factsMap,
               gitMap: {
                 commits: {},
@@ -106,6 +110,7 @@ export function missing(value${extension === "ts" ? ": any" : ""}) { value.unkno
           const seed = readFactsMap(db, "app");
 
           const restored = buildFactsMap(fileMap, {
+            context,
             extractOnly: new Set(),
             seedFacts: seed,
           });
@@ -154,9 +159,12 @@ it("records an indexed type field as a contract, not a function implementation",
         "type C = { run: () => void };\nexport function foo(value: C) { value.run(); }",
     },
     (root) => {
-      const { fileMap } = buildFileGraph(root, createJavascriptPack(root));
+      const { fileMap, context } = buildFileGraph(
+        root,
+        createJavascriptPack(root),
+      );
 
-      const call = buildFactsMap(fileMap)["a.ts"]!.facts.find(
+      const call = buildFactsMap(fileMap, { context })["a.ts"]!.facts.find(
         (fact) => fact.role === "call" && fact.name === "run",
       );
 
@@ -186,9 +194,12 @@ it("distinguishes the resolved-signature fallback from a TypeScript symbol looku
   withFixture(
     { "a.ts": "export function foo() { return { run() {} }; }\nfoo().run();" },
     (root) => {
-      const { fileMap } = buildFileGraph(root, createJavascriptPack(root));
+      const { fileMap, context } = buildFileGraph(
+        root,
+        createJavascriptPack(root),
+      );
 
-      const call = buildFactsMap(fileMap)["a.ts"]!.facts.find(
+      const call = buildFactsMap(fileMap, { context })["a.ts"]!.facts.find(
         (fact) => fact.role === "call" && fact.name === "run",
       );
 
@@ -223,9 +234,12 @@ it("records an explicit SCIP occurrence without relabelling it as a TypeScript d
       }),
     },
     (root) => {
-      const { fileMap } = buildFileGraph(root, createJavascriptPack(root));
+      const { fileMap, context } = buildFileGraph(
+        root,
+        createJavascriptPack(root),
+      );
 
-      const call = buildFactsMap(fileMap)["a.ts"]!.facts.find(
+      const call = buildFactsMap(fileMap, { context })["a.ts"]!.facts.find(
         (fact) => fact.role === "call" && fact.name === "run",
       );
 

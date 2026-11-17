@@ -252,6 +252,11 @@ it(
       const beforeMidBuild = count("[watch] build");
       const beforeMidReady = count("[watch] ready");
 
+      const stalePublication =
+        "[watch] error: Index inputs changed before publication";
+
+      const beforeMidStale = count(stalePublication);
+
       write(
         path.join(app, "c.js"),
         "import { foo } from './a.js';\nexport const value = foo(11);\n",
@@ -268,7 +273,11 @@ it(
       );
 
       await waitFor(
-        () => count("[watch] ready") >= beforeMidReady + 2,
+        () =>
+          count("[watch] build") >= beforeMidBuild + 2 &&
+          count("[watch] ready") >= beforeMidReady + 1 &&
+          count("[watch] ready") + count(stalePublication) >=
+            beforeMidReady + beforeMidStale + 2,
         "queued save during build",
       );
 
@@ -615,7 +624,7 @@ it(
 
           assert.match(
             JSON.stringify(result.content),
-            /changed  a\.js:\d+:\d+  variable/,
+            /changed a\.js:\d+:\d+ variable/,
           );
 
           assert.doesNotMatch(smokeOutput, /\[watch\] error/);

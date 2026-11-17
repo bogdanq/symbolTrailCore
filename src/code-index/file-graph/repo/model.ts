@@ -1,9 +1,12 @@
 /** Снимок репозитория и результат подготовки файлового индекса. */
 import type { IssueTemplate } from "../../git/git-types.ts";
 import type { IndexRoot, Node } from "../types.ts";
-import type { ParsedFile } from "../../run/parse/parse-pool.ts";
+import type { ParsedFile } from "../../lang/parsed-file.ts";
 import type { RepoWritePlan } from "../../../sqlite/store.ts";
 import { foldRepoOut } from "./repo-edges.ts";
+import type { FileGraphContext } from "../context.ts";
+import type { ParseRepos } from "../parse.ts";
+import type { ParseSource } from "../../lang/parsed-file.ts";
 
 export type RootInput = {
   name?: string;
@@ -19,6 +22,7 @@ export type RootInput = {
 };
 
 export type RootSnapshot = {
+  context?: FileGraphContext;
   name: string;
   path: string;
   alias?: string;
@@ -53,6 +57,9 @@ export function toIndexRoot(snap: RootSnapshot): IndexRoot {
 }
 
 export type RepoIndexOptions = {
+  /** Async-исполнитель владеет пулом и передаваемым ему снимком байтов. */
+  parseFiles?: ParseRepos;
+  readSource?: (absPath: string) => ParseSource | undefined;
   /** Повторный прогон: файл с тем же content_hash не парсится. */
   dbPath?: string;
   /** Прошедшее время разбора; в общем пуле — от старта очереди до готовности файлов корня. */

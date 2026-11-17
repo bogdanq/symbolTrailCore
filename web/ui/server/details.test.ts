@@ -13,6 +13,7 @@ import { readDeclHead } from "./chain.ts";
 import { readFileRow } from "./files.ts";
 import { readRepoRow } from "./repos.ts";
 import { SliceNotFound } from "./sql-util.ts";
+import { seedFacts } from "./test/facts.ts";
 
 describe("point rows", () => {
   let db: IndexDb;
@@ -114,78 +115,42 @@ function seed(db: IndexDb): void {
       ('beta', 'c.js', 'a.js', 'import', 2, 'alpha');
   `);
 
-  const insertFact = db.prepare(
-    `INSERT INTO fact (repo, file, line, role, name, symbol)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-  );
-
-  const insertDecl = db.prepare(
-    `INSERT INTO decl (fact_id, signature, span_start, span_end)
-     VALUES (?, ?, ?, ?)`,
-  );
-
-  const late = insertFact.run(
+  seedFacts(
+    db,
     "alpha",
-    "a.js",
-    9,
-    "decl",
-    "late",
-    "foo",
+    {
+      "a.js": {
+        facts: [
+          {
+            role: "decl",
+            name: "late",
+            symbol: "foo",
+            line: 9,
+            signature: "late()",
+            span_start: 1,
+            span_end: 2,
+          },
+          { role: "call", name: "called", symbol: "foo", line: 1 },
+          {
+            role: "decl",
+            name: "second",
+            symbol: "foo",
+            line: 4,
+            signature: "second()",
+            span_start: 3,
+            span_end: 4,
+          },
+          {
+            role: "decl",
+            name: "first",
+            symbol: "foo",
+            line: 4,
+            signature: "first()",
+            span_start: 5,
+            span_end: 6,
+          },
+        ],
+      },
+    },
   );
-
-  insertFact.run(
-    "alpha",
-    "a.js",
-    1,
-    "call",
-    "called",
-    "foo",
-  );
-
-  const second = insertFact.run(
-    "alpha",
-    "a.js",
-    4,
-    "decl",
-    "second",
-    "foo",
-  );
-
-  const first = insertFact.run(
-    "alpha",
-    "a.js",
-    4,
-    "decl",
-    "first",
-    "foo",
-  );
-
-  insertDecl.run(
-    idOf(late.lastInsertRowid),
-    "late()",
-    1,
-    2,
-  );
-
-  insertDecl.run(
-    idOf(second.lastInsertRowid),
-    "second()",
-    3,
-    4,
-  );
-
-  insertDecl.run(
-    idOf(first.lastInsertRowid),
-    "first()",
-    5,
-    6,
-  );
-}
-
-function idOf(value: number | bigint): number {
-  if (typeof value === "bigint") {
-    return Number(value);
-  }
-
-  return value;
 }

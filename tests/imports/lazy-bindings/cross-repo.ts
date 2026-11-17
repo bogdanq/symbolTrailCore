@@ -97,7 +97,7 @@ export function App() { return <Page />; }`,
               repo: "app",
             });
 
-            assert.match(card, /definitions 1\b/);
+            assert.match(card, /definitions=1\b/);
 
             assert.ok(
               card.includes(`Component function ${componentFile}:1`),

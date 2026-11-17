@@ -7,6 +7,7 @@ import type { BindingScopes } from "../../lang/javascript/binding-scopes.ts";
 import type { WriteSites } from "../../fact-graph/semantic/write-sites.ts";
 import type { SharedFiles } from "../../ts-runtime/shared-files.ts";
 import type { SessionStatistics } from "../../fact-graph/semantic/persistent-session.ts";
+import type { PackedFacts } from "../transport/packed-facts.ts";
 
 export type SemanticUsage = {
   threadId?: number;
@@ -44,6 +45,13 @@ export type SemanticContext = {
   dependencies?: Record<string, string[]>;
 };
 
+export type SemanticWireContext = SemanticContext & {
+  packedDeclarations?: {
+    facts: PackedFacts;
+    files: [repo: string, files: [fileId: string, count: number][]][];
+  };
+};
+
 export type SemanticJob = {
   seq: number;
   name: string;
@@ -56,6 +64,12 @@ export type SemanticJob = {
   /** Перенумерация библиотек выполняется уже в изолированной копии исполнителя. */
   libRemap?: LibraryRemapping[];
   resultPatch?: true;
+};
+
+/** Архив существует только на транспорте; вычисления по-прежнему получают обычный Fact[]. */
+export type SemanticWireJob = SemanticJob & {
+  packedBody?: Uint8Array;
+  packedScopesPresent?: boolean;
 };
 
 /** null сохраняет неподтверждённую ссылку, удаляя устаревший индекс реестра. */
@@ -100,18 +114,18 @@ export type SemanticResult = {
 export type SemanticRequest =
   | {
       type: "init";
-      context: SemanticContext;
+      context: SemanticWireContext;
       generation?: number;
       warm?: boolean;
       retainSession?: boolean;
       compatibility?: string;
     }
-  | { type: "job"; job: SemanticJob; generation?: number }
+  | { type: "job"; job: SemanticWireJob; generation?: number }
   | { type: "release"; generation: number }
   | { type: "close" };
 
 export type SemanticResponse = (
-  | { type: "ready"; initMs?: number; factPatches?: true }
+  | { type: "ready"; initMs?: number; factPatches?: true; packedBodies?: true }
   | { type: "types"; name: string }
   | { type: "context"; name: string; phase: "open" | "close" }
   | { type: "native-session"; name: string; milliseconds: number }

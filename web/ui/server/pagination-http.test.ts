@@ -14,6 +14,7 @@ import type {
 import type { SourceSlice } from "../src/api/source/types.ts";
 import { slicesMiddleware } from "./slices.ts";
 import { repoRoot } from "./sql-util.ts";
+import { seedFacts } from "./test/facts.ts";
 
 let dir = "";
 let origin = "";
@@ -45,11 +46,27 @@ before(async () => {
   ).run(source);
 
   db.exec(`INSERT INTO file_edge (repo, from_file, to_file, kind) VALUES ('app', 'a.js', 'b.js', 'import');
-    INSERT INTO fact (repo, file, line, role, name, symbol, origin_file, origin_symbol) VALUES
-      ('app', 'a.js', 1, 'decl', 'foo', 'foo', NULL, NULL),
-      ('app', 'a.js', 2, 'call', 'bar', 'call', 'a.js', 'bar'),
-      ('app', 'a.js', 5, 'decl', 'bar', 'bar', NULL, NULL);
     INSERT INTO decl_line (repo, symbol, file, line_start, line_end) VALUES ('app', 'foo', 'a.js', 1, 3), ('app', 'bar', 'a.js', 5, 7);`);
+
+  seedFacts(
+    db,
+    "app",
+    {
+      "a.js": {
+        facts: [
+          { role: "decl", name: "foo", symbol: "foo", line: 1 },
+          {
+            role: "call",
+            name: "bar",
+            symbol: "call",
+            line: 2,
+            origin: { file: "a.js", symbol: "bar" },
+          },
+          { role: "decl", name: "bar", symbol: "bar", line: 5 },
+        ],
+      },
+    },
+  );
 
   server = createServer((req, res) =>
     slicesMiddleware(
@@ -160,9 +177,25 @@ it("opens symbol details by a usage position and preserves id-based requests", a
 });
 
 it("resolves graph export doors to declarations and serves their source", async () => {
-  db.exec(`INSERT INTO fact (repo, file, line, role, name, symbol, decl_kind) VALUES
-    ('app', 'a.js', 5, 'decl', 'arg', 'bar/arg', 'parameter');
-    INSERT INTO export (repo, file, name, decl_file, line) VALUES
+  seedFacts(
+    db,
+    "app",
+    {
+      "a.js": {
+        facts: [
+          {
+            role: "decl",
+            name: "arg",
+            symbol: "bar/arg",
+            line: 5,
+            declKind: "parameter",
+          },
+        ],
+      },
+    },
+  );
+
+  db.exec(`INSERT INTO export (repo, file, name, decl_file, line) VALUES
     ('app', 'a.js', 'bar', 'a.js', 5),
     ('app', 'b.js', 'nested/alias', 'a.js', 5);`);
 

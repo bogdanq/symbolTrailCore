@@ -21,7 +21,7 @@ function declarationsOf(parsed: ReadonlyMap<string, ParsedFile>): FactsMap {
 
 export function buildWalkFacts(
   input: SnapshotInput,
-  graph: Pick<WalkGraph, "fileMap" | "parsed">,
+  graph: Pick<WalkGraph, "fileMap" | "parsed" | "context">,
   selection: { full: boolean; plan: RepoWritePlan | null },
 ) {
   const { full, plan } = selection;
@@ -45,6 +45,7 @@ export function buildWalkFacts(
   const factsMap = deferredFacts
     ? declarationsOf(graph.parsed)
     : buildFactsMap(graph.fileMap, {
+        context: graph.context,
         preparsed: preparsedOf(graph.parsed),
         deferTypes: input.deferTypes,
         onTypes: (phase) => {

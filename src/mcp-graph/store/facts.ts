@@ -2,7 +2,7 @@
 import type { Fact } from "../../code-index/fact-graph";
 import type { DeclRow, GraphData } from "../types";
 import {
-  readFactFiles,
+  sqlFactsOfRepo,
   sqlDeclBySymbol,
   sqlFactsByName,
   sqlFactsOfFile,
@@ -37,21 +37,13 @@ export function factsOf(graph: GraphData, fileId: string): Fact[] {
 
 export function allFacts(graph: GraphData): DeclRow[] {
   if (graph.sql) {
-    // полный скан repo, когда имя не задано; иначе factsByName
-    const files = readFactFiles(graph.sql.db, graph.sql.repo);
-    const out: DeclRow[] = [];
+    const rows = sqlFactsOfRepo(graph.sql);
 
-    for (const file of files) {
-      for (const fact of sqlFactsOfFile(graph.sql, file)) {
-        const row: DeclRow = { file, fact };
-
-        if (graph.repo) row.repo = graph.repo;
-
-        out.push(row);
-      }
+    if (graph.repo) {
+      for (const row of rows) row.repo = graph.repo;
     }
 
-    return out;
+    return rows;
   }
 
   return [...mapFacts(graph)];

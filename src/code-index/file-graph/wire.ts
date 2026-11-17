@@ -4,6 +4,7 @@ import { addIncomingEdge, addOutgoingEdge } from "./edges/add.ts";
 import { EdgeIndexes } from "./edges/indexes.ts";
 import type { Node, RawImport, ResolveFn } from "./types.ts";
 import { bindResolvedImports, type ResolvedImport } from "./import-targets.ts";
+import type { FileGraphContext } from "./context.ts";
 
 /** Цель resolve для исходящих рёбер. `repo` только при другом снимке. */
 type WireResolveHit = { id: string; repo?: string };
@@ -15,6 +16,7 @@ type WireResolveFn = (
 ) => WireResolveHit | null;
 
 export type WireSnapshot = {
+  context?: FileGraphContext;
   /** Имя снимка; нужно для кросс-репо зеркала `in`. */
   name?: string;
   fileMap: Record<string, Node>;
@@ -35,7 +37,7 @@ type WireInput = { snapshot: WireSnapshot; nodes: Node[] };
 function wireOutgoing(input: WireInput, indexes: EdgeIndexes): void {
   const { snapshot, nodes } = input;
   const targets = new Map<string, Map<string, ResolvedImport | null>>();
-  bindResolvedImports(snapshot.fileMap, targets);
+  bindResolvedImports((snapshot.context ??= {}), targets);
 
   for (const node of nodes) {
     const importerDir = path.dirname(node.absPath);

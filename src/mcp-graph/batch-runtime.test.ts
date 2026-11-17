@@ -607,6 +607,42 @@ it(
         }
       }
 
+      const normalizedArgs = {
+        queries: [
+          {
+            name: "foo",
+            raw: true,
+            repo: " ",
+            file: " ",
+            issue: " ",
+            sha: " ",
+            more: " ",
+          },
+          { q: "", name: " ", repo: " " },
+        ],
+      };
+
+      const normalized = await freshCard("find", normalizedArgs);
+
+      assert.equal(
+        normalized,
+        await freshCard("find", {
+          queries: [{ name: "foo", raw: true }, { q: "" }],
+        }),
+      );
+
+      const normalizedCli = cli(
+        JSON.stringify({ name: "find", arguments: normalizedArgs }),
+      );
+
+      assert.equal(
+        normalizedCli.status,
+        0,
+        normalizedCli.stderr,
+      );
+
+      assert.equal(normalizedCli.stdout.trimEnd(), normalized);
+
       const preciseArgs = {
         queries: [
           { file: "same.js", symbol: "foo" },

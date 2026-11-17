@@ -1,5 +1,6 @@
 /** Первая стадия: общий CPU-разбор, готовый файловый граф и планы последующей записи. */
 import * as fs from "node:fs";
+import { parseFilesInPool } from "../../parse/parse-pool.ts";
 import { createJavascriptPack } from "../../../lang/index.ts";
 import {
   buildRepoIndexAsync,
@@ -7,7 +8,6 @@ import {
   type RootInput,
 } from "../../../file-graph/repo/repo-index.ts";
 import { openIndexRead } from "../../../../sqlite/store.ts";
-import { parsedFilesOf } from "../../parse/cache.ts";
 import type { IndexProgress } from "../../storage/index-progress.ts";
 import { computeChangeSet } from "../persist-plan.ts";
 import type { ParseStageResult } from "./types.ts";
@@ -34,6 +34,7 @@ async function prepareWritePlans(
         snapshot.exposes,
         snapshot.federationName,
         blame,
+        snapshot.context,
       );
 
       index.plans[snapshot.name] = change.plan;
@@ -67,6 +68,7 @@ export async function runParseStage(
     {
       ...(!rebuild && fs.existsSync(dbPath) ? { dbPath } : {}),
       onParseSpan: (repo, ms) => milliseconds.set(repo, ms),
+      parseFiles: parseFilesInPool,
       blame,
     },
   );
@@ -74,7 +76,7 @@ export async function runParseStage(
   for (const snapshot of index.snapshots) {
     if (index.quiet[snapshot.name]) continue;
 
-    const parsed = parsedFilesOf(snapshot.fileMap);
+    const parsed = snapshot.context?.parsed;
 
     for (const fileId of Object.keys(snapshot.fileMap)) {
       if (!parsed?.has(fileId)) {

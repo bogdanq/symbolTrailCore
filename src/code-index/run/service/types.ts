@@ -7,7 +7,7 @@ export type IndexRequest = {
   cwd: string;
   world: string;
   roots: RootInput[];
-  options: Omit<IndexOptions, "signal" | "beforePublish">;
+  options: Omit<IndexOptions, "signal" | "beforePublish" | "writeLifecycle">;
   environment: Record<string, string>;
   runtime: string;
 };

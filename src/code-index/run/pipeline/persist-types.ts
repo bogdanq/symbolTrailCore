@@ -11,6 +11,8 @@ import type {
   EncodedParsedFile,
 } from "../../../sqlite/store.ts";
 import type { ParsedFile } from "../parse/parse-pool.ts";
+import type { FileGraphContext } from "../../file-graph/context.ts";
+import type { WriteLifecycle } from "./write-lifecycle.ts";
 
 export type PersistRootResult = {
   plan: RepoWritePlan | null;
@@ -18,6 +20,9 @@ export type PersistRootResult = {
 };
 
 export type PersistOptions = {
+  writeLifecycle?: WriteLifecycle;
+  /** Рабочий контекст запуска: подготовка дополняет синтаксис, release освобождает тела. */
+  context?: FileGraphContext;
   source?: RepoSourceSnapshot;
   prepared?: PreparedRoot;
   readSource?: BuildChunkMapArgs["readSource"];
@@ -43,6 +48,7 @@ export type PersistOptions = {
 };
 
 export type PipelineResult = {
+  syntax?: Record<string, ParsedFile>;
   source?: RepoSourceSnapshot;
   configuration: Record<string, string | null>;
   factsMap: FactsMap;

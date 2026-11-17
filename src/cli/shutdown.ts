@@ -20,16 +20,21 @@ export function enterWrite(): void {
 
 export function leaveWrite(): void {
   inWrite = Math.max(0, inWrite - 1);
+
   if (stop) finishStop();
 }
 
 function finishStop(): void {
   if (inWrite > 0) return;
+
   try {
     db?.close();
-  } catch {
+  }
+
+  catch {
     /* уже закрыта */
   }
+
   db = null;
   process.exit(130);
 }
@@ -44,6 +49,16 @@ export function installShutdown(): void {
     stop = true;
     finishStop();
   };
+
   process.once("SIGINT", onStop);
   process.once("SIGTERM", onStop);
 }
+
+/** Только CLI связывает библиотечную запись с глобальными обработчиками сигналов. */
+export const cliWriteLifecycle = {
+  opened: bindIndexDb,
+  closed: clearIndexDb,
+  enterWrite,
+  leaveWrite,
+  checkpoint,
+};

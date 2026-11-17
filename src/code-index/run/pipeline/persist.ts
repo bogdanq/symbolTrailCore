@@ -1,5 +1,4 @@
 import type { FactsMap } from "../../fact-graph/model/types.ts";
-import { enterWrite, leaveWrite } from "../../../cli/shutdown.ts";
 import type { Node } from "../../file-graph/types.ts";
 import { readGitHead } from "../../git/read-session.ts";
 import type { RootInput } from "../../file-graph/repo/repo-index.ts";
@@ -8,7 +7,6 @@ import {
   updateHeadSha,
   type IndexDb,
 } from "../../../sqlite/store.ts";
-import { bindParsedFiles } from "../parse/cache.ts";
 import { computeChangeSet } from "./persist-plan.ts";
 import { executePipeline } from "./persist-build.ts";
 import { commitToDb } from "./persist-commit.ts";
@@ -41,9 +39,9 @@ export async function prepareRootPersistence(
   factsOverride?: FactsMap,
   options?: PersistOptions,
 ): Promise<PreparedRoot> {
-  if (options?.syntax) {
-    bindParsedFiles(fileMap, new Map(Object.entries(options.syntax)));
-  }
+  const context = options?.context ?? {};
+
+  if (options?.syntax) context.parsed = new Map(Object.entries(options.syntax));
 
   const change = options?.rebuild
     ? { prev: undefined, plan: null }
@@ -58,6 +56,8 @@ export async function prepareRootPersistence(
           root.sourceRoot,
           root.exposes,
           root.federationName,
+          true,
+          context,
         );
 
   const built = await executePipeline(
@@ -69,7 +69,7 @@ export async function prepareRootPersistence(
     root,
     change,
     factsOverride,
-    options,
+    { ...options, context, syntax: undefined },
   );
 
   return { plan: change.plan, built };
@@ -88,11 +88,7 @@ export async function persistRoot(
   options?: PersistOptions,
 ): Promise<PersistRootResult> {
   if (options?.quiet) {
-    if (options.syntax) {
-      bindParsedFiles(fileMap, new Map(Object.entries(options.syntax)));
-    }
-
-    enterWrite();
+    options.writeLifecycle?.enterWrite?.();
 
     try {
       options.onWrite?.("start");
@@ -108,7 +104,7 @@ export async function persistRoot(
     }
 
     finally {
-      leaveWrite();
+      options.writeLifecycle?.leaveWrite?.();
     }
 
     return { plan: null, factsMap: {} };
@@ -137,6 +133,7 @@ export async function persistRoot(
     plan,
     options?.onWrite,
     root.alias,
+    options?.writeLifecycle,
   );
 
   return { plan, factsMap: built.factsMap };

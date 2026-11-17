@@ -404,7 +404,7 @@ it("a running MCP server sees refreshed origins after successive publications", 
       arguments: { queries: [{ repo: "app", file: "b.js", symbol: "foo" }] },
     });
 
-    assert.match(JSON.stringify(initial.content), /fanIn 1/);
+    assert.match(JSON.stringify(initial.content), /fanIn=1\b/);
 
     fs.writeFileSync(
       path.join(root, "b.js"),
@@ -426,7 +426,7 @@ it("a running MCP server sees refreshed origins after successive publications", 
       },
     });
 
-    assert.match(JSON.stringify(renamed.content), /fanIn 1/);
+    assert.match(JSON.stringify(renamed.content), /fanIn=1\b/);
     assert.match(JSON.stringify(renamed.content), /a.js/);
     fs.unlinkSync(path.join(root, "b.js"));
 

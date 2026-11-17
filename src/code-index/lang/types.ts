@@ -4,6 +4,7 @@ import type {
   RawImport,
   ResolveFn,
 } from "../file-graph/types";
+import type { ExportContext } from "../file-graph/fill-exports.ts";
 
 /** Как язык подключается к `buildFileGraph`. */
 export type LanguagePack = {
@@ -15,6 +16,7 @@ export type LanguagePack = {
     fileMap: Record<string, Node>,
     fileId: string,
     resolve: ResolveFn,
+    context?: ExportContext,
   ): Record<string, ExportSite>;
   extraResolve?(
     importerDir: string,

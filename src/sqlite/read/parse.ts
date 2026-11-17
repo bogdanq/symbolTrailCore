@@ -1,6 +1,6 @@
 /** Только сырой синтаксис, снятый с тех же байтов, что сохранённый content_hash. */
-import type { ParsedFile } from "../../code-index/run/parse/parse-pool.ts";
-import { PARSE_CACHE_VERSION } from "../../code-index/run/parse/cache.ts";
+import type { ParsedFile } from "../../code-index/lang/index.ts";
+import { PARSE_CACHE_VERSION } from "../../code-index/lang/index.ts";
 import type { IndexDb } from "../open.ts";
 import { decodeParsedFile, decodeParsedMetadata } from "../parse-codec.ts";
 

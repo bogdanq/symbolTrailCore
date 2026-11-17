@@ -30,8 +30,12 @@ const FunctionPage = lazy(() => import("./function.${extension}"));
 export function App() { return <><ArrowPage /><BarrelPage /><FunctionPage /></>; }`,
         }),
         (root) => {
-          const { fileMap } = buildFileGraph(root, createJavascriptPack(root));
-          const factsMap = buildFactsMap(fileMap);
+          const { fileMap, context } = buildFileGraph(
+            root,
+            createJavascriptPack(root),
+          );
+
+          const factsMap = buildFactsMap(fileMap, { context });
 
           const graph = graphOf(
             root,
@@ -105,10 +109,15 @@ const Forwarded = lazy(() => import("./forwarder.${extension}"));
 export function App() { return <><Local /><Forwarded /></>; }`,
         }),
         (root) => {
-          const { fileMap } = buildFileGraph(root, createJavascriptPack(root));
+          const { fileMap, context } = buildFileGraph(
+            root,
+            createJavascriptPack(root),
+          );
+
           const phases: string[] = [];
 
           const deferred = buildFactsMap(fileMap, {
+            context,
             deferTypes: true,
             onTypes: (phase) => phases.push(phase),
           });
@@ -126,7 +135,7 @@ export function App() { return <><Local /><Forwarded /></>; }`,
             assert.notEqual(candidate.originResolution?.target, "declaration");
           }
 
-          const complete = buildFactsMap(fileMap);
+          const complete = buildFactsMap(fileMap, { context });
           const componentFile = `component.${extension}`;
 
           const component = declaration(

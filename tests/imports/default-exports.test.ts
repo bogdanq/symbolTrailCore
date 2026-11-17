@@ -99,7 +99,11 @@ for (const extension of ["js", "ts"]) {
           "",
         ].join("\n"),
         [`barrel.${extension}`]: `export * from "./a.${extension}";\n`,
-        [`use.${extension}`]: `import * as ns from "./barrel.${extension}";\n`,
+        [`use.${extension}`]: [
+          `import * as ns from "./barrel.${extension}";`,
+          "void ns.other;",
+          "",
+        ].join("\n"),
       },
       async (root) => {
         const { fileMap } = buildFileGraph(root, createJavascriptPack(root));
@@ -122,7 +126,7 @@ for (const extension of ["js", "ts"]) {
 
           const sql = sqlIndex(db, root);
           graph.meta.version = sql.meta.version;
-          const args = { queries: [{ file: `a.${extension}` }] };
+          const args = { queries: [{ src: `a.${extension}` }] };
 
           const text = await runCardTool(
             graph,

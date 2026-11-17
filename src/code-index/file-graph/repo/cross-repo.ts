@@ -50,7 +50,7 @@ function connectSnapshot(
   indexes: EdgeIndexes,
 ): void {
   const targets = new Map<string, Map<string, ResolvedImport | null>>();
-  bindResolvedImports(snapshot.fileMap, targets);
+  bindResolvedImports((snapshot.context ??= {}), targets);
 
   for (const node of Object.values(snapshot.fileMap)) {
     const sources = new Map<string, ResolvedImport | null>();

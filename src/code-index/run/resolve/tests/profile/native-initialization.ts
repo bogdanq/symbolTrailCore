@@ -119,6 +119,9 @@ function assertNativeProfile(profile: ResolveProfile): void {
   assert.ok(profile.workerStartupMs > 0);
   assert.ok(profile.mergeMs > 0);
   assert.ok(profile.shutdownMs > 0);
+  assert.ok(profile.projectPlanningMs > 0);
+  assert.ok(profile.sharedSourcesMs > 0);
+  assert.equal(profile.workerAcquireMs, 0);
   assert.ok(profile.totalMs >= profile.resolveWallMs + profile.workerStartupMs);
   assert.equal(profile.workers.length, 2);
 

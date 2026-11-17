@@ -700,10 +700,7 @@ export function finish(
   attachLib(src, page);
   const sites = q.countsOnly ? page : dropArgRefSites(page);
 
-  const shaped =
-    q.format === "compact"
-      ? (toCompactSites(sites) as unknown as FactSite[])
-      : sites;
+  const shaped = q.format === "compact" ? toCompactSites(sites) : sites;
 
   return {
     ...(of ? { of } : {}),

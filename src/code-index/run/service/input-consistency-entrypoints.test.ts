@@ -35,7 +35,7 @@ for (const kind of ["package", "federation"]) {
         const snapshot = index.snapshots.find((item) => item.name === "app")!;
 
         assert.deepEqual(
-          resolvedImportsOf(snapshot.fileMap, "app.ts")?.get(source),
+          resolvedImportsOf(snapshot.context!, "app.ts")?.get(source),
           { to: "a.ts", repo: "provider" },
         );
 

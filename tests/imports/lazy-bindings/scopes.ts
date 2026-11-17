@@ -66,8 +66,15 @@ export function App() { return <Page />; }`;
             );
           }
 
-          const { fileMap } = buildFileGraph(root, createJavascriptPack(root));
-          const deferred = buildFactsMap(fileMap, { deferTypes: true });
+          const { fileMap, context } = buildFileGraph(
+            root,
+            createJavascriptPack(root),
+          );
+
+          const deferred = buildFactsMap(fileMap, {
+            context,
+            deferTypes: true,
+          });
 
           const shadowed = deferred[`app.${extension}`]!.facts.find(
             (fact) =>
@@ -78,7 +85,7 @@ export function App() { return <Page />; }`;
           assert.ok(shadowed);
           assert.equal(shadowed.origin?.symbol, undefined);
 
-          const factsMap = buildFactsMap(fileMap);
+          const factsMap = buildFactsMap(fileMap, { context });
 
           const component = declaration(
             factsMap,
@@ -130,8 +137,12 @@ export function App() { return <RealPage />; }`;
           [`app.${extension}`]: application,
         }),
         (root) => {
-          const { fileMap } = buildFileGraph(root, createJavascriptPack(root));
-          const factsMap = buildFactsMap(fileMap);
+          const { fileMap, context } = buildFileGraph(
+            root,
+            createJavascriptPack(root),
+          );
+
+          const factsMap = buildFactsMap(fileMap, { context });
           const componentFile = `component.${extension}`;
 
           const component = declaration(

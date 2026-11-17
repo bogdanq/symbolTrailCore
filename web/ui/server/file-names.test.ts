@@ -147,11 +147,13 @@ describe("file body names HTTP → SQLite → JSON", () => {
       pageSize: 50,
     });
 
-    for (const extra of [
+    const missing: Record<string, string>[] = [
       { file: "missing.ts" },
       { repo: "missing" },
       { repo: "" },
-    ]) {
+    ];
+
+    for (const extra of missing) {
       assert.equal((await request(extra)).status, 404);
     }
   });

@@ -1,8 +1,14 @@
 /** Версионированный синтаксис: метаданные читаются отдельно от сжатых фактов. */
-import type { ParsedFile } from "../code-index/run/parse/parse-pool.ts";
+import {
+  archivedParsedBodyOf,
+  decodeArchivedParsedBody,
+  type ParsedFile,
+} from "../code-index/run/parse/index.ts";
 import { ParseCacheError } from "./parse-codec/error.ts";
 import {
   bodyJson,
+  bodyArchive,
+  encodeArchivedPayload,
   encodePayload,
   hasMetadata,
   metadataJson,
@@ -12,6 +18,10 @@ import { isParsedFile, parsedMetadata, record } from "./parse-codec/schema.ts";
 export type EncodedParsedFile = { contentHash: string; payload: Uint8Array };
 
 export function encodeParsedFile(parsed: ParsedFile): Buffer {
+  const archived = archivedParsedBodyOf(parsed);
+
+  if (archived) return encodeArchivedPayload(parsedMetadata(parsed), archived);
+
   return encodePayload(parsedMetadata(parsed), {
     facts: parsed.facts,
     ...(parsed.scopes ? { scopes: parsed.scopes } : {}),
@@ -57,7 +67,24 @@ export function decodeParsedMetadata(payload: unknown): ParsedFile {
 }
 
 export function decodeParsedFile(payload: unknown): ParsedFile {
-  let parsed = parseJson(bodyJson(payload));
+  const archived = bodyArchive(payload);
+
+  let parsed: unknown;
+
+  if (archived) {
+    try {
+      parsed = decodeArchivedParsedBody(archived);
+    }
+
+    catch (cause) {
+      throw new ParseCacheError(
+        "Не удалось распаковать синтаксический кэш",
+        cause,
+      );
+    }
+  }
+
+  else parsed = parseJson(bodyJson(payload));
 
   if (hasMetadata(payload)) {
     const metadata = parseJson(metadataJson(payload));

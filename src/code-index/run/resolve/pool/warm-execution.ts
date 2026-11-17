@@ -13,6 +13,7 @@ import type { WarmSlot } from "./warm-slot.ts";
 import { WarmPoolState } from "./warm-state.ts";
 import { WarmPoolCapacity } from "./warm-capacity.ts";
 import { PoolDispatch } from "./dispatch.ts";
+import { PoolLifecycle } from "./lifecycle.ts";
 
 function compatibility(context: SemanticContext): string {
   return createHash("sha256")
@@ -31,12 +32,15 @@ export class WarmPoolExecution {
   private readonly leased: WarmSlot[] = [];
   private dispatch: PoolDispatch | undefined;
   private failure: { error: unknown } | undefined;
+  private readonly lifecycle: PoolLifecycle;
 
   constructor(
     private readonly state: WarmPoolState,
     private readonly capacity: WarmPoolCapacity,
     private readonly task: PoolExecution,
-  ) {}
+  ) {
+    this.lifecycle = new PoolLifecycle(task.profile);
+  }
 
   private observe(slot: WarmSlot, response: SemanticResponse): void {
     this.state.observe(slot, response);
@@ -89,7 +93,10 @@ export class WarmPoolExecution {
 
     const released = await Promise.allSettled(
       this.leased.map((slot) =>
-        slot.release((owner, event) => this.state.observe(owner, event)),
+        slot.release((owner, event) => {
+          this.state.observe(owner, event);
+          this.task.progress.observe(event, process.pid);
+        }),
       ),
     );
 
@@ -108,6 +115,59 @@ export class WarmPoolExecution {
     else await this.capacity.trimRetainedMemory();
   }
 
+  private async acquire(): Promise<void> {
+    const started = this.task.profile ? performance.now() : 0;
+
+    try {
+      await this.capacity.acquire(this.task, this.leased);
+    }
+
+    finally {
+      if (this.task.profile)
+        this.task.profile.workerAcquireMs = performance.now() - started;
+    }
+  }
+
+  private async resolve(): Promise<void> {
+    this.lifecycle.startWorkers();
+
+    this.task.queue.assignWorkers(
+      this.leased.length,
+      this.leased.map((slot) => slot.root),
+    );
+
+    if (this.task.profile) this.task.profile.workerCount = this.leased.length;
+
+    const dispatch = new PoolDispatch(
+      this.task,
+      this.leased.length,
+      () => this.lifecycle.startResolving(),
+    );
+
+    this.dispatch = dispatch;
+    await dispatch.run((events) => this.startWorkers(events, dispatch));
+    this.lifecycle.startShutdown();
+    await this.capacity.trimIdle(false);
+  }
+
+  private async shutdown(signal?: AbortSignal): Promise<void> {
+    this.lifecycle.startShutdown();
+
+    try {
+      this.dispatch?.dispose();
+      await this.release(signal);
+
+      if (signal?.aborted)
+        await Promise.all(
+          this.leased.map((slot) => this.capacity.evict(slot, true)),
+        );
+    }
+
+    finally {
+      this.lifecycle.finishShutdown();
+    }
+  }
+
   async run(): Promise<Map<number, SemanticResult>> {
     const signal = runSignal();
     signal?.throwIfAborted();
@@ -122,21 +182,9 @@ export class WarmPoolExecution {
 
     try {
       try {
-        await this.capacity.acquire(this.task, this.leased);
+        await this.acquire();
         signal?.throwIfAborted();
-
-        this.task.queue.assignWorkers(
-          this.leased.length,
-          this.leased.map((slot) => slot.root),
-        );
-
-        if (this.task.profile)
-          this.task.profile.workerCount = this.leased.length;
-
-        const dispatch = new PoolDispatch(this.task, this.leased.length);
-        this.dispatch = dispatch;
-        await dispatch.run((events) => this.startWorkers(events, dispatch));
-        await this.capacity.trimIdle(false);
+        await this.resolve();
       }
 
       catch (error) {
@@ -144,13 +192,7 @@ export class WarmPoolExecution {
       }
 
       finally {
-        this.dispatch?.dispose();
-        await this.release(signal);
-
-        if (signal?.aborted)
-          await Promise.all(
-            this.leased.map((slot) => this.capacity.evict(slot, true)),
-          );
+        await this.shutdown(signal);
       }
 
       if (this.failure) throw this.failure.error;

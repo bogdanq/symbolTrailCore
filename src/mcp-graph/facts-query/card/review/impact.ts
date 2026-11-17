@@ -54,6 +54,8 @@ export function reviewImpact(
       isDeclDeleted(fact, hunks) || introducedName(fact, hunks);
 
     for (const site of env.sites) {
+      if (!("file" in site)) continue;
+
       if (contains(site)) continue;
 
       if (site.role === "import" && !keepImports) continue;

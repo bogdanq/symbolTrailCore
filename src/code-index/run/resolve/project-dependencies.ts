@@ -1,5 +1,4 @@
 import path from "node:path";
-import { fileKey } from "../../ts-runtime/file-key.ts";
 import type { RootSnapshot } from "../../file-graph/repo/repo-index.ts";
 import type { SemanticContext } from "./protocol.ts";
 import { ProjectInventory } from "./project-inventory.ts";
@@ -53,11 +52,12 @@ export class ProjectDependencies {
       snapshot.fileMap,
       this.inventory.system,
       this.referencesByFile,
+      snapshot.context?.parsed,
     );
 
     for (const reference of references.paths) {
       for (const root of this.inventory.fileRoots.get(
-        fileKey(this.inventory.physicalPath(reference)),
+        this.inventory.fileKey(this.inventory.physicalPath(reference)),
       ) ?? [])
         linked.add(root);
     }
@@ -68,8 +68,9 @@ export class ProjectDependencies {
 
     for (const imported of new Set(references.relativeImports)) {
       for (const candidate of relativeImportCandidates(imported)) {
-        for (const root of this.inventory.fileRoots.get(fileKey(candidate)) ??
-          [])
+        for (const root of this.inventory.fileRoots.get(
+          this.inventory.fileKey(candidate),
+        ) ?? [])
           linked.add(root);
       }
     }
@@ -98,7 +99,7 @@ export class ProjectDependencies {
 
         if (!edge.repo) {
           for (const root of this.inventory.fileRoots.get(
-            fileKey(path.resolve(snapshot.path, edge.to)),
+            this.inventory.fileKey(path.resolve(snapshot.path, edge.to)),
           ) ?? [])
             linked.add(root);
         }

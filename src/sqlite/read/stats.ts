@@ -3,7 +3,16 @@ import type { IndexDb } from "../open";
 
 export function readFactFiles(db: IndexDb, repo: string): string[] {
   const rows = db
-    .prepare("SELECT file FROM fact WHERE repo = ? GROUP BY file ORDER BY file")
+    .prepare(
+      `
+      SELECT ff.file FROM fact_file ff
+      WHERE ff.repo = ? AND EXISTS (
+        SELECT 1 FROM fact_data f
+        WHERE f.repo = ff.repo AND f.file_id = ff.id
+      )
+      ORDER BY ff.file
+    `,
+    )
     .all(repo) as { file: string }[];
 
   return rows.map((row) => row.file);

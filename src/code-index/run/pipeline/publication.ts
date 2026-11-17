@@ -55,6 +55,7 @@ export function publicationItem(
     configuration: snapshot.configuration,
     ...(snapshot.pkg ? { pkg: snapshot.pkg } : {}),
     root,
+    context: snapshot.context,
     fileMap: snapshot.fileMap,
     factsMap,
     quiet,

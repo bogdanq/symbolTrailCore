@@ -20,6 +20,7 @@ export class ProjectFileIndex {
     snapshots: readonly RootSnapshot[],
     private readonly references: ReadonlyMap<string, References>,
     readonly physicalPath: (file: string) => string,
+    private readonly key: (file: string) => string = fileKey,
   ) {
     this.roots = new Map(
       snapshots.map((snapshot) => [snapshot.name, snapshot]),
@@ -36,11 +37,12 @@ export class ProjectFileIndex {
     const files = new Set<string>();
 
     for (const file of Object.values(snapshot.fileMap)) {
-      const canonical = fileKey(this.physicalPath(file.absPath));
-      this.paths.set(fileKey(file.absPath), canonical);
+      const canonical = this.key(this.physicalPath(file.absPath));
+      const logical = this.key(file.absPath);
+      this.paths.set(logical, canonical);
       this.paths.set(canonical, canonical);
       const names = this.aliases.get(canonical) ?? new Set<string>();
-      names.add(fileKey(file.absPath));
+      names.add(logical);
       this.aliases.set(canonical, names);
       files.add(canonical);
     }
@@ -63,11 +65,11 @@ export class ProjectFileIndex {
 
   private addLinks(snapshot: RootSnapshot): void {
     for (const file of Object.values(snapshot.fileMap)) {
-      const canonical = this.paths.get(fileKey(file.absPath))!;
+      const canonical = this.paths.get(this.key(file.absPath))!;
       const selected = this.links.get(canonical) ?? new Set<string>();
 
       const add = (candidate: string) => {
-        const target = this.paths.get(fileKey(candidate));
+        const target = this.paths.get(this.key(candidate));
 
         if (target) selected.add(target);
       };
@@ -116,7 +118,7 @@ export class ProjectFileIndex {
   }
 
   underPrefix(prefix: string): readonly string[] {
-    const normalized = fileKey(this.physicalPath(prefix));
+    const normalized = this.key(this.physicalPath(prefix));
     const cached = this.prefixes.get(normalized);
 
     if (cached) return cached;

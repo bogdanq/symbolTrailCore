@@ -3,12 +3,17 @@ import type Piscina from "piscina";
 import { capturedSource } from "../input/captured-sources.ts";
 import type { ParsePoolOwner } from "./pool-owner.ts";
 import type { ParseProfile } from "./parse-profile.ts";
-import type { WorkerJob, WorkerResult } from "./worker-protocol.ts";
+import type {
+  WorkerJob,
+  WorkerResult,
+  WorkerWireResult,
+} from "./worker-protocol.ts";
+import { decodeParsedBody } from "../transport/parsed-body.ts";
 
 type CloseResult = { ok: true } | { ok: false; error: unknown };
 
 type BatchContext = {
-  pool: Piscina<WorkerJob, WorkerResult>;
+  pool: Piscina<WorkerJob, WorkerWireResult>;
   owner: ParsePoolOwner;
   signal?: AbortSignal;
   profile?: ParseProfile;
@@ -39,11 +44,24 @@ export class ParseWorkerBatch {
     profile?.submitted();
     const source = capturedSource(file.absPath);
 
-    const result = await pool.run(
+    const received = await pool.run(
       source
         ? { ...file, source: { bytes: source.bytes, hash: source.hash } }
         : file,
     );
+
+    let result: WorkerResult;
+
+    if ("body" in received) {
+      const { body, ...metadata } = received;
+
+      result = {
+        ...metadata,
+        parsed: { ...received.parsed, ...decodeParsedBody(body) },
+      };
+    }
+
+    else result = received;
 
     signal?.throwIfAborted();
     profile?.received(result.elapsedMs);

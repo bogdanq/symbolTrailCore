@@ -17,7 +17,7 @@ export async function buildDelta(
   pack: ReturnType<typeof createJavascriptPack>,
   change: IndexDelta,
 ): Promise<SnapshotWork> {
-  const { fileMap, parsed, parseMs, seed } = await prepareDeltaInput(
+  const { fileMap, parsed, context, parseMs, seed } = await prepareDeltaInput(
     input,
     pack,
     change,
@@ -38,6 +38,7 @@ export async function buildDelta(
   let tscStart = 0;
 
   const factsMap = buildFactsMap(fileMap, {
+    context,
     preparsed: preparsedOf(parsed),
     deferTypes: input.deferTypes,
     extractOnly: resolveIds,

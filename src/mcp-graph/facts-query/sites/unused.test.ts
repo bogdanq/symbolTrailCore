@@ -16,7 +16,7 @@ import {
   writeRepo,
   type RepoMaps,
 } from "../../../sqlite/store.ts";
-import type { FactsEnvelope, QuerySource } from "../../types";
+import type { FullFactsEnvelope, QuerySource } from "../../types";
 
 function unusedForFile(src: QuerySource, fileId = "a.js") {
   const files = asIndex(src)
@@ -596,7 +596,7 @@ function barrelMaps(withImporter: boolean): RepoMaps {
 }
 
 function sqlUnused(maps: RepoMaps): {
-  symbol: FactsEnvelope;
+  symbol: FullFactsEnvelope;
   catalog: ReturnType<typeof unusedForFile>;
 } {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "unused-barrel-"));

@@ -12,16 +12,17 @@ import {
   type IndexDb,
 } from "./store.ts";
 import { storageFixture } from "./test/storage.ts";
+import { FACT_INSERT_COLUMNS } from "./write/statements/facts.ts";
 
 const FILE = "папка/модуль.ts";
 const META = { root: "/app", at: "one", configuration: {} };
 const PLAN = { files: [FILE], edges: [], exports: [], blame: [] };
 
-function batchMaps() {
+function batchMaps(count = 37) {
   const maps = storageFixture();
   const [target, use] = maps.factsMap[FILE]!.facts;
 
-  const declarations = Array.from({ length: 37 }, (_, index) => ({
+  const declarations = Array.from({ length: count }, (_, index) => ({
     ...target,
     name: index === 0 ? target.name : `function${index}`,
     symbol: index === 0 ? target.symbol : `${target.symbol}${index}`,
@@ -29,10 +30,10 @@ function batchMaps() {
     signature: `function function${index}(): void`,
   }));
 
-  const calls = Array.from({ length: 37 }, (_, index) => ({
+  const calls = Array.from({ length: count }, (_, index) => ({
     ...use,
     symbol: `${use.symbol}${index}`,
-    line: index + 40,
+    line: index + count + 3,
     inClass: target.symbol,
     overrides: target.symbol,
   }));
@@ -85,7 +86,7 @@ function observeInserts(db: IndexDb): string[] {
 
 it("записывает факты, перегрузки и 1000 кандидатов пакетами при полной и выборочной записи", () => {
   const db = openIndex(":memory:");
-  const maps = batchMaps();
+  const maps = batchMaps(137);
   const inserts = observeInserts(db);
 
   try {
@@ -104,7 +105,7 @@ it("записывает факты, перегрузки и 1000 кандида
     );
 
     const revision = readPublication(db);
-    const replacement = batchMaps();
+    const replacement = batchMaps(137);
     replacement.factsMap[FILE]!.facts.pop();
 
     writeRepo(
@@ -134,13 +135,81 @@ it("записывает факты, перегрузки и 1000 кандида
     );
 
     assert.ok(factInserts.length < maps.factsMap[FILE]!.facts.length);
-    assert.ok(inserts.every((sql) => (sql.match(/\?/g)?.length ?? 0) <= 999));
+
+    assert.ok(
+      factInserts.some(
+        (sql) =>
+          (sql.match(/\?/g)?.length ?? 0) === 128 * FACT_INSERT_COLUMNS.length,
+      ),
+    );
+
+    assert.ok(
+      factInserts.every(
+        (sql) =>
+          (sql.match(/\?/g)?.length ?? 0) <= 128 * FACT_INSERT_COLUMNS.length,
+      ),
+    );
   }
 
   finally {
     db.close();
   }
 });
+
+for (const configured of [true, false]) {
+  it(`соблюдает лимит 999 параметров ${configured ? "сборки SQLite" : "при отсутствии compile option"}`, () => {
+    const db = openIndex(":memory:");
+    const prepare = db.prepare.bind(db);
+
+    db.prepare = ((sql: string) => {
+      if (sql.includes("FROM pragma_compile_options")) {
+        return prepare(
+          `SELECT 'MAX_VARIABLE_NUMBER=999' AS compile_options${configured ? "" : " WHERE 0"}`,
+        );
+      }
+
+      if (/^INSERT INTO (fact_data|decl|fact_target_candidates)\b/.test(sql)) {
+        assert.ok((sql.match(/\?/g)?.length ?? 0) <= 999);
+      }
+
+      return prepare(sql);
+    }) as typeof db.prepare;
+
+    const inserts = observeInserts(db);
+    const maps = batchMaps(137);
+
+    try {
+      for (const plan of [null, PLAN]) {
+        writeRepo(
+          db,
+          "app",
+          maps,
+          META,
+          plan,
+        );
+
+        assert.deepEqual(
+          sqlFactsOfFile({ db, repo: "app" }, FILE),
+          maps.factsMap[FILE]!.facts,
+        );
+      }
+
+      assert.ok(
+        inserts.some(
+          (sql) =>
+            sql.startsWith("INSERT INTO fact_data") &&
+            (sql.match(/\?/g)?.length ?? 0) === 29 * FACT_INSERT_COLUMNS.length,
+        ),
+      );
+
+      assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+    }
+
+    finally {
+      db.close();
+    }
+  });
+}
 
 for (const selective of [false, true]) {
   it(`откатывает уже записанные пакеты и позволяет повторить ${selective ? "выборочную" : "полную"} запись`, () => {

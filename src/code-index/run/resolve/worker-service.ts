@@ -4,6 +4,8 @@ import { closeAfterSemanticFailure } from "../../fact-graph/semantic/errors.ts";
 import type { SemanticRequest, SemanticResponse } from "./protocol.ts";
 import { threadId } from "node:worker_threads";
 import { getHeapStatistics } from "node:v8";
+import { unpackSemanticJob } from "../transport/semantic-job.ts";
+import { unpackSemanticContext } from "../transport/semantic-context.ts";
 import {
   PersistentTscSessions,
   withPersistentTscSessions,
@@ -75,18 +77,19 @@ class SemanticWorkerService {
     this.warm = message.warm === true;
     this.retainSession = message.retainSession !== false;
     this.generation = message.generation;
+    const context = unpackSemanticContext(message.context, true);
 
     this.sessions.configure(
-      message.context.projects
+      context.projects
         ? "project-owners-v1"
         : (message.compatibility ?? "warm"),
-      message.context.sharedFiles?.digest,
+      context.sharedFiles?.digest,
       true,
       this.warm && this.retainSession,
     );
 
     this.resolver = createFileResolver(
-      message.context,
+      context,
       (name) => this.respond({ type: "types", name }),
       (name, phase) => this.respond({ type: "context", name, phase }),
       profiling
@@ -101,6 +104,7 @@ class SemanticWorkerService {
     this.respond({
       type: "ready",
       factPatches: true,
+      packedBodies: true,
       ...(profiling ? { initMs: performance.now() - started } : {}),
     });
   }
@@ -110,10 +114,11 @@ class SemanticWorkerService {
 
     if (!resolver) throw new Error("Semantic worker has no context");
 
-    this.root = message.job.owner ?? message.job.name;
+    const job = unpackSemanticJob(message.job);
+    this.root = job.owner ?? job.name;
 
     const result = withPersistentTscSessions(this.sessions, () =>
-      resolver.resolveFile(message.job),
+      resolver.resolveFile(job),
     );
 
     this.respond({ type: "done", result });

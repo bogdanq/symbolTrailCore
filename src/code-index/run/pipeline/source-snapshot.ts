@@ -1,7 +1,6 @@
 /** Метаданные записи относятся к проверенным байтам compute, а не к будущему состоянию диска. */
 import fs from "node:fs";
 import { createHash } from "node:crypto";
-import { parsedFilesOf } from "../parse/cache.ts";
 import type { RootSnapshot } from "../../file-graph/repo/repo-index.ts";
 import type { Node } from "../../file-graph/types.ts";
 import { capturedSource } from "../input/captured-sources.ts";
@@ -73,7 +72,7 @@ export function publicationSources(
   function capture(node: Node) {
     const captured = captureFile(
       node.absPath,
-      parsedFilesOf(snapshot.fileMap)?.get(node.id)?.contentHash ??
+      snapshot.context?.parsed?.get(node.id)?.contentHash ??
         readFileContentHash(
           db,
           snapshot.name,

@@ -2,10 +2,7 @@
 import type { IndexDb } from "../open";
 import type { RepoMaps } from "../types";
 import { encodeParsedFile } from "../parse-codec.ts";
-import {
-  PARSE_CACHE_VERSION,
-  parsedFilesOf,
-} from "../../code-index/run/parse/cache.ts";
+import { PARSE_CACHE_VERSION } from "../../code-index/lang/index.ts";
 
 export function writeParsedFiles(
   db: IndexDb,
@@ -14,7 +11,6 @@ export function writeParsedFiles(
   fileIds: readonly string[],
 ): void {
   const syntax = maps.syntax;
-  const parsedFiles = syntax ? undefined : parsedFilesOf(maps.fileMap);
 
   const save = db.prepare(`
     INSERT INTO file_parse(repo, file, version, content_hash, payload)
@@ -27,7 +23,7 @@ export function writeParsedFiles(
 
   for (const id of fileIds) {
     const encoded = maps.encodedSyntax?.[id];
-    const parsed = syntax ? syntax[id] : parsedFiles?.get(id);
+    const parsed = syntax?.[id];
 
     const hash = encoded?.contentHash ?? parsed?.contentHash;
 

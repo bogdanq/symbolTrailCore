@@ -7,6 +7,7 @@ import type { Fact } from "../../../code-index/fact-graph/index";
 import { graphFromMaps } from "../../load";
 import { graphQuery } from "../index.ts";
 import { file } from "../fixtures.ts";
+import type { FactsQuery } from "../../types";
 
 const origin = { file: "a.js", symbol: "a.js///foo/function" };
 
@@ -235,11 +236,17 @@ describe("page limit / exclude / compact", () => {
         format: "compact",
       });
 
-      const bareRow = bare.sites[0] as unknown as Record<string, unknown>;
+      const bareRow = bare.sites[0];
       assert.deepEqual(Object.keys(bareRow).sort(), ["f", "l", "r"]);
       assert.equal(bareRow.f, "b.js");
       assert.equal(bareRow.l, 1);
       assert.equal(bareRow.r, "call");
+
+      // @ts-expect-error Компактный сайт не содержит полей полной формы.
+      assert.equal(bareRow.file, undefined);
+
+      // @ts-expect-error Origin доступен только у полной формы сайта.
+      assert.equal(bareRow.origin, undefined);
 
       const withSnippet = graphQuery(g, {
         file: "a.js",
@@ -248,13 +255,100 @@ describe("page limit / exclude / compact", () => {
         include: ["snippet"],
       });
 
-      const row = withSnippet.sites[0] as unknown as Record<string, unknown>;
+      const row = withSnippet.sites[0];
       assert.deepEqual(Object.keys(row).sort(), ["f", "l", "r", "s"]);
       assert.equal(row.s, "const fx = foo();");
     }
 
     finally {
       fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("compact preserves page selection, order, counts and cursors", () => {
+    const g = shapedGraph([
+      ...manyCalls(5),
+      {
+        role: "ref",
+        name: "fx",
+        symbol: "b.js///fx/ref",
+        line: 8,
+        access: "read",
+        origin,
+      },
+      {
+        role: "type",
+        name: "Foo",
+        symbol: "b.js///Foo/type",
+        line: 9,
+        origin,
+      },
+      {
+        role: "call",
+        name: "foo",
+        symbol: "b.js///foo/call/arg",
+        line: 10,
+        args: ["arg"],
+        origin,
+      },
+      {
+        role: "ref",
+        name: "arg",
+        symbol: "b.js///arg/ref",
+        line: 10,
+        origin,
+      },
+    ]);
+
+    const selections: FactsQuery[] = [
+      {},
+      { filter: "calls" },
+      {
+        view: "file",
+        file: "b.js",
+        symbol: undefined,
+        filter: "outbound",
+      },
+      { sitesFile: "b.js", exclude: ["binding", "import"] },
+      { exclude: ["binding", "type", "import"], mention: ["foo"] },
+      { sitesFile: "missing.js" },
+      { countsOnly: true },
+      { view: "import" },
+      { view: "find" },
+      { file: "missing.js" },
+    ];
+
+    for (const selection of selections) {
+      for (const cursor of [undefined, 2, 4, 6, 99, -1, 1.5]) {
+        const query: FactsQuery = {
+          file: "a.js",
+          symbol: "foo",
+          ...selection,
+          limit: 2,
+          cursor,
+          format: "compact",
+        };
+
+        const page = graphQuery(g, { ...query, format: "page" });
+        const compact = graphQuery(g, query);
+
+        for (const site of compact.sites) {
+          // @ts-expect-error Неизвестный формат требует сужения сайта.
+          assert.equal(site.file, undefined);
+
+          assert.ok("f" in site);
+          assert.equal(site.f, "b.js");
+        }
+
+        assert.deepEqual(compact, {
+          ...page,
+          sites: page.sites.map((site) => ({
+            f: site.file,
+            r: site.role,
+            ...(site.line != null ? { l: site.line } : {}),
+          })),
+        });
+      }
     }
   });
 });

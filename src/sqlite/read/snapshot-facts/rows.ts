@@ -1,9 +1,9 @@
 /** Пакеты ограничивают память SQL-строк; фильтр живёт до закрытия курсора. */
 import type { IndexDb } from "../../open";
 import { FACT_SELECT, type FactSqlRow } from "../fact-row";
+import { factRowBatches } from "../row-batches";
 
 const SKIP_SQL_LIMIT = 500;
-const FACT_DECODE_BATCH_SIZE = 1024;
 
 function* readWithTemporaryFilter(
   db: IndexDb,
@@ -108,22 +108,13 @@ export function* readSnapshotFactBatches(
   declarationsOnly: boolean,
   files?: readonly string[],
 ): Generator<readonly FactSqlRow[]> {
-  let batch: FactSqlRow[] = [];
-
-  for (const row of readFactRows(
-    db,
-    repoName,
-    skipFiles,
-    declarationsOnly,
-    files,
-  )) {
-    batch.push(row);
-
-    if (batch.length < FACT_DECODE_BATCH_SIZE) continue;
-
-    yield batch;
-    batch = [];
-  }
-
-  if (batch.length > 0) yield batch;
+  yield* factRowBatches(
+    readFactRows(
+      db,
+      repoName,
+      skipFiles,
+      declarationsOnly,
+      files,
+    ),
+  );
 }

@@ -2,7 +2,7 @@
 import type { FactsMap } from "../model/types.ts";
 import type { RootSnapshot } from "../../file-graph/repo/repo-index.ts";
 import type { Node } from "../../file-graph/types.ts";
-import { resolutionFilesOf } from "../../run/parse/cache.ts";
+import type { FileGraphContext } from "../../file-graph/context.ts";
 import { mergeSeedFacts } from "./cache.ts";
 import { extractFactsOf, type PreparsedFile } from "./extract.ts";
 import { stampOneSnapshot } from "./snapshot.ts";
@@ -15,6 +15,7 @@ import {
 export type { PreparsedFile } from "./extract.ts";
 
 type BuildFactsOptions = {
+  context?: FileGraphContext;
   /** Воркеры многокорневой сборки оставляют TSC родителю с полным каталогом. */
   deferTypes?: boolean;
   /** Run передаёт только сохранённые факты с допустимым для этого прогона разрешением. */
@@ -33,12 +34,14 @@ export function buildFactsMap(
 ): FactsMap {
   const extractOnly =
     options?.extractOnly ??
-    (options?.seedFacts ? resolutionFilesOf(fileMap) : undefined);
+    (options?.seedFacts ? options?.context?.resolutionFiles : undefined);
 
   const { factsMap, importedByFile, scopesByFile } = extractFactsOf(
     fileMap,
     extractOnly,
     options?.preparsed,
+    undefined,
+    options?.context,
   );
 
   mergeSeedFacts(

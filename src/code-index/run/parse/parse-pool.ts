@@ -1,10 +1,8 @@
 /** Общая очередь файлов всех репозиториев и синхронный вход отдельного builder. */
 import { jobCap } from "../jobs/pool.ts";
-import {
-  parseFileSync,
-  type ParseInput,
-  type ParsedFile,
-} from "./parse-file.ts";
+import { parseFilesSync as parseSourceFiles } from "../../file-graph/parse.ts";
+import { capturedSource } from "../input/captured-sources.ts";
+import { type ParseInput, type ParsedFile } from "./parse-file.ts";
 import { parseWithWorkers } from "./parse-workers.ts";
 import type { WorkerJob } from "./worker-protocol.ts";
 
@@ -16,17 +14,11 @@ export function parseFilesSync(
   files: readonly ParseInput[],
   onTick?: (done: number, total: number) => void,
 ): Map<string, ParsedFile> {
-  const out = new Map<string, ParsedFile>();
-  const total = files.length;
-  let done = 0;
-
-  for (const file of files) {
-    out.set(file.id, parseFileSync(file.absPath, file.id));
-    done += 1;
-    onTick?.(done, total);
-  }
-
-  return out;
+  return parseSourceFiles(
+    files,
+    onTick,
+    capturedSource,
+  );
 }
 
 export async function parseFiles(

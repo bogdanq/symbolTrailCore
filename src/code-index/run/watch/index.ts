@@ -1,5 +1,9 @@
 import * as path from "node:path";
-import { collectRun, type IndexRun } from "../../../cli/args.ts";
+import {
+  collectRun,
+  cliIndexOptions,
+  type IndexRun,
+} from "../../../cli/args.ts";
 import { readJson } from "../../../cli/io.ts";
 import { INDEX_ROOTS_FILE } from "../storage/index-meta-write.ts";
 import {
@@ -25,7 +29,7 @@ class WatchIndexController {
   private stopping = false;
   private needsRebuild = false;
   private readonly catalog = path.resolve(INDEX_ROOTS_FILE);
-  private readonly indexer = createIndexer();
+  private readonly indexer = createIndexer({ settings: cliIndexOptions() });
   private readonly publication = new AbortController();
 
   private readonly queue = createBuildQueue(
@@ -152,7 +156,7 @@ class WatchIndexController {
         createIndexRequest(
           indexed.roots,
           indexed.world,
-          { publicationOnly: true, expectedCatalog },
+          { publicationOnly: true, expectedCatalog, ...cliIndexOptions() },
         ),
         { signal: this.publication.signal },
       );

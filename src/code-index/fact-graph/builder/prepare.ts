@@ -1,6 +1,6 @@
 /** Подготовка каталога фактов и одинаковое последовательное разрешение снимков. */
 import type { RootSnapshot } from "../../file-graph/repo/repo-index.ts";
-import { resolutionFilesOf } from "../../run/parse/cache.ts";
+import type { TakeParsedFacts } from "./extract.ts";
 import { extractFactsOf, type PreparsedFile } from "./extract.ts";
 import { mergeSeedFacts } from "./cache.ts";
 import type { ImportOrigin } from "../imports/types.ts";
@@ -16,6 +16,8 @@ export type BuildFactsMapsOptions = {
   seedFacts?: Record<string, FactsMap>;
   /** Явный срез разрешения; preparsed может содержать весь кэш синтаксиса. */
   resolveOnly?: Record<string, ReadonlySet<string>>;
+  /** Внутренняя стадия владеет результатами parser IPC и может передать тело фактов. */
+  takeParsedFacts?: TakeParsedFacts;
 };
 
 export type PreparedFactsMaps = {
@@ -45,13 +47,15 @@ export function prepareFactsMaps(
 
     const extractOnly =
       options?.resolveOnly?.[snap.name] ??
-      (seed ? resolutionFilesOf(snap.fileMap) : undefined) ??
+      (seed ? snap.context?.resolutionFiles : undefined) ??
       (seed && ready ? new Set(ready.keys()) : undefined);
 
     const { factsMap, importedByFile, scopesByFile } = extractFactsOf(
       snap.fileMap,
       extractOnly,
       ready,
+      options?.takeParsedFacts,
+      snap.context,
     );
 
     if (extractOnly) {

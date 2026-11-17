@@ -1,5 +1,4 @@
 /** Единый вход индексации: parse → Git blame → TS resolve → публикация SQLite. */
-import { wantBlame } from "../../../cli/args.ts";
 import { logEvent } from "../../../cli/log.ts";
 import type { RootInput } from "../../file-graph/repo/repo-index.ts";
 import { withGitReadSession } from "../../git/read-session.ts";
@@ -30,7 +29,7 @@ export function runIndex(
       options.signal?.throwIfAborted();
       const started = performance.now();
       const progress = new IndexProgress();
-      const blame = options.blame ?? wantBlame();
+      const blame = options.blame ?? false;
 
       const input = prepareIndex(
         roots,
@@ -107,6 +106,7 @@ async function publishStages(
       rebuild: options.rebuild,
       pruneRepos: options.pruneRepos,
       vectors: options.vectors,
+      writeLifecycle: options.writeLifecycle,
       signal: options.signal,
     });
   }

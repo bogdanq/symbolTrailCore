@@ -1,5 +1,5 @@
 /** Владение соединением записи и удаление репозиториев вне выбранного индекса. */
-import { bindIndexDb, clearIndexDb } from "../../../cli/shutdown.ts";
+import type { WriteLifecycle } from "./write-lifecycle.ts";
 import { logEvent } from "../../../cli/log.ts";
 import {
   openIndex,
@@ -11,17 +11,33 @@ import {
   type RootInput,
 } from "../../file-graph/repo/repo-index.ts";
 
-export function openIndexDb(dbPath: string) {
+export function openIndexDb(dbPath: string, lifecycle?: WriteLifecycle) {
   const db = openIndex(dbPath);
 
-  bindIndexDb(db);
+  try {
+    lifecycle?.opened?.(db);
 
-  return db;
+    return db;
+  }
+
+  catch (error) {
+    db.close();
+
+    throw error;
+  }
 }
 
-export function closeIndexDb(db: { close: () => void }) {
-  clearIndexDb();
-  db.close();
+export function closeIndexDb(
+  db: { close: () => void },
+  lifecycle?: WriteLifecycle,
+) {
+  try {
+    db.close();
+  }
+
+  finally {
+    lifecycle?.closed?.();
+  }
 }
 
 export function pruneUnselectedRepos(db: IndexDb, indexed: RootInput[]): void {

@@ -7,7 +7,6 @@ import {
 } from "../../ts-runtime/shared-files.ts";
 import type { RootSnapshot } from "../../file-graph/repo/repo-index.ts";
 import { fileKey } from "../../ts-runtime/file-key.ts";
-import { parsedFilesOf } from "../parse/cache.ts";
 import type { SemanticContext } from "./protocol.ts";
 
 function expectHash(
@@ -33,7 +32,7 @@ export function sharedSourcePlan(
   const expectedHashes = new Map<string, string>();
 
   for (const snapshot of snapshots) {
-    const parsed = parsedFilesOf(snapshot.fileMap);
+    const parsed = snapshot.context?.parsed;
 
     for (const file of Object.values(snapshot.fileMap)) {
       files.add(file.absPath);

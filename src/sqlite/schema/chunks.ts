@@ -15,7 +15,6 @@ CREATE TABLE chunk (
 CREATE UNIQUE INDEX chunk_symbol_uq ON chunk(repo, file, symbol) WHERE symbol IS NOT NULL;
 CREATE UNIQUE INDEX chunk_file_uq ON chunk(repo, file) WHERE symbol IS NULL;
 CREATE INDEX chunk_repo_file ON chunk(repo, file);
-CREATE INDEX chunk_repo_file_symbol ON chunk(repo, file, symbol);
 
 CREATE TABLE chunk_vec_pending (
   chunk_id INTEGER PRIMARY KEY,

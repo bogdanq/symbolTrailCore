@@ -4,7 +4,7 @@ import {
   type EncodedParsedFile,
   type RepoWritePlan,
 } from "../../../sqlite/store.ts";
-import { bindParsedFiles, parsedFilesOf } from "../parse/cache.ts";
+import type { FileGraphContext } from "../../file-graph/context.ts";
 import type { ParsedFile } from "../parse/parse-pool.ts";
 import { emptyDraft } from "../../lang/index.ts";
 import type { PersistOptions } from "./persist-types.ts";
@@ -14,10 +14,11 @@ export function releasePreparedSyntax(
   fileMap: Record<string, Node>,
   plan: RepoWritePlan | null,
   options?: PersistOptions,
+  context: FileGraphContext = {},
 ): Record<string, EncodedParsedFile> | undefined {
   if (!options?.releaseSyntax) return undefined;
 
-  const syntax = parsedFilesOf(fileMap);
+  const syntax = context.parsed;
   const encodedSyntax: Record<string, EncodedParsedFile> = {};
 
   for (const id of plan?.files ?? Object.keys(fileMap)) {
@@ -43,7 +44,7 @@ export function releasePreparedSyntax(
     });
   }
 
-  bindParsedFiles(fileMap, metadata);
+  context.parsed = metadata;
   options.releaseSyntax();
 
   return encodedSyntax;

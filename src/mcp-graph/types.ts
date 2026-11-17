@@ -203,10 +203,9 @@ export type GitCard = {
   stale?: "working-tree";
 };
 
-export type FactsEnvelope = {
+type FactsEnvelopeFields = {
   of?: FactPoint;
   count: number;
-  sites: FactSite[];
   hits?: SearchHit[];
   files?: string[];
   why?: Why;
@@ -240,6 +239,17 @@ export type FactsEnvelope = {
     /** сколько разных файлов у этих fan-in call, включая test */
     fragilityCallers: number;
   };
+};
+
+export type FullFactsEnvelope = FactsEnvelopeFields & { sites: FactSite[] };
+
+export type CompactFactsEnvelope = FactsEnvelopeFields & {
+  sites: CompactSite[];
+};
+
+/** Форма sites определяется запросом; при неизвестном формате сайт нужно сузить. */
+export type FactsEnvelope = FactsEnvelopeFields & {
+  sites: FactSite[] | CompactSite[];
 };
 
 export type FactsQuery = PointQuery & {
@@ -331,8 +341,8 @@ export const FACTS_CAP = 40;
 
 export function factsFail(
   error: string,
-  extra: Partial<FactsEnvelope> = {},
-): FactsEnvelope {
+  extra: Partial<FullFactsEnvelope> = {},
+): FullFactsEnvelope {
   return { count: 0, sites: [], error, ...extra };
 }
 

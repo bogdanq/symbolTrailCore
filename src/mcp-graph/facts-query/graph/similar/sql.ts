@@ -46,7 +46,7 @@ export function similarFromSql(
   const exclude: { file: string; line: number }[] = [];
 
   for (const s of env.sites) {
-    if (typeof s.file !== "string" || typeof s.line !== "number") continue;
+    if (!("file" in s) || typeof s.line !== "number") continue;
 
     exclude.push({ file: s.file, line: s.line });
   }

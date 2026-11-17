@@ -10,7 +10,12 @@ import {
 } from "./facts-query/card/index.ts";
 import type { QuerySource } from "./types";
 import { readStableIndex } from "./stable-read";
-import { validateCardInput } from "./tool-input";
+import {
+  validateCardInput,
+  type CardInput,
+  type CardQuery,
+  type ToolName,
+} from "./tool-input";
 import { runCardRuntime } from "./card-runtime.ts";
 import type { SourceDeliverySession } from "./source-delivery/session.ts";
 
@@ -24,186 +29,92 @@ export const TOOL_NAMES = [
   "map",
 ] as const;
 
-export type ToolName = (typeof TOOL_NAMES)[number];
+export type { ToolName } from "./tool-input";
 
 function isToolName(name: string): name is ToolName {
   return (TOOL_NAMES as readonly string[]).includes(name);
 }
 
-function strArg(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim() ? value : undefined;
-}
-
-function numArg(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isInteger(value)
-    ? value
-    : undefined;
-}
-
-function boolArg(value: unknown): boolean | undefined {
-  return typeof value === "boolean" ? value : undefined;
-}
-
 export async function runCardTool(
   graph: QuerySource,
   name: string,
-  args: Record<string, unknown>,
+  args: unknown,
   session?: SourceDeliverySession,
 ): Promise<string> {
   if (!isToolName(name)) {
     return `Неизвестный tool: ${name}. Есть: ${TOOL_NAMES.join(", ")}`;
   }
 
-  const error = validateCardInput(name, args);
+  const result = validateCardInput(name, args);
 
-  if (error) return error;
+  if (!result.success) return result.error;
 
   return runValidatedCardTool(
     graph,
     name,
-    args,
+    result.data,
     session,
   );
 }
 
-function runValidatedCardTool(
+function runValidatedCardTool<Name extends ToolName>(
   graph: QuerySource,
-  name: ToolName,
-  args: Record<string, unknown>,
+  name: Name,
+  args: CardInput<Name>,
   session?: SourceDeliverySession,
 ): Promise<string> {
-  return runCardRuntime(
+  return runCardRuntime<CardQuery<Name>>(
     graph,
     name,
-    args.queries as Record<string, unknown>[],
-    runCardToolBody,
+    args.queries,
+    (source, _name, query) => cardAdapters[name](source, query),
     session,
   );
 }
 
-type CardAdapter = (
-  graph: QuerySource,
-  args: Record<string, unknown>,
-) => string | Promise<string>;
-
-const cardAdapters: Record<ToolName, CardAdapter> = {
-  callers(graph, args) {
-    const file = strArg(args.file);
-
-    if (!file) return "Укажи file";
-
-    return callersCard(graph, {
-      file,
-      symbol: strArg(args.symbol),
-      line: numArg(args.line),
-      repo: strArg(args.repo),
-      more: strArg(args.more),
-    });
-  },
-  callees(graph, args) {
-    const file = strArg(args.file);
-    const symbol = strArg(args.symbol);
-
-    if (!file || !symbol) return "Укажи file и symbol";
-
-    return calleesCard(graph, {
-      file,
-      symbol,
-      line: numArg(args.line),
-      repo: strArg(args.repo),
-      more: strArg(args.more),
-    });
-  },
-  find(graph, args) {
-    const findArgs = {
-      name: strArg(args.name),
-      q: typeof args.q === "string" ? args.q : undefined,
-      issue: strArg(args.issue),
-      sha: strArg(args.sha),
-      raw: boolArg(args.raw),
-      file: strArg(args.file),
-      line: numArg(args.line),
-      column: numArg(args.column),
-      repo: strArg(args.repo),
-      more: strArg(args.more),
-    };
-
-    if (
-      !findArgs.name &&
-      findArgs.q === undefined &&
-      !findArgs.issue &&
-      !findArgs.sha &&
-      !(findArgs.file && findArgs.line != null)
-    ) {
-      return "Укажи name, q, issue, sha или file+line";
-    }
-
-    return findCard(graph, findArgs);
-  },
-  cycles: (graph, args) =>
-    cyclesCard(graph, {
-      file: strArg(args.file),
-      repo: strArg(args.repo),
-      scope: strArg(args.scope),
-      more: strArg(args.more),
-    }),
-  dead: (graph, args) =>
-    deadCard(graph, {
-      src: strArg(args.src) ?? "",
-      repo: strArg(args.repo),
-      more: strArg(args.more),
-    }),
-  review(graph, args) {
-    const files = Array.isArray(args.files)
-      ? args.files.filter(
-          (f): f is string => typeof f === "string" && f.trim() !== "",
-        )
-      : [];
-
-    if (!files.length) return "Укажи files";
-
-    return reviewCard(graph, { files, repo: strArg(args.repo) });
-  },
-  map(graph, args) {
-    const prefix = strArg(args.prefix);
-    const q = typeof args.q === "string" ? args.q : undefined;
-
-    if (!prefix && q === undefined) return "Укажи prefix или q";
-
-    return mapCard(graph, {
-      prefix,
-      q,
-      repo: strArg(args.repo),
-      more: strArg(args.more),
-    });
-  },
+type CardAdapters = {
+  [Name in ToolName]: (
+    graph: QuerySource,
+    args: CardQuery<Name>,
+  ) => string | Promise<string>;
 };
 
-function runCardToolBody(
-  graph: QuerySource,
-  name: string,
-  args: Record<string, unknown>,
-): string | Promise<string> {
-  if (!isToolName(name)) {
-    return `Неизвестный tool: ${name}. Есть: ${TOOL_NAMES.join(", ")}`;
-  }
-
-  return cardAdapters[name](graph, args);
-}
+const cardAdapters: CardAdapters = {
+  callers: callersCard,
+  callees: calleesCard,
+  find: findCard,
+  cycles: cyclesCard,
+  dead: deadCard,
+  review: reviewCard,
+  map: mapCard,
+};
 
 export function runCardToolLoaded(
   name: string,
-  args: Record<string, unknown>,
+  args: unknown,
   session?: SourceDeliverySession,
 ): string | { error: string } | Promise<string | { error: string }> {
   if (!isToolName(name)) {
     return `Неизвестный tool: ${name}. Есть: ${TOOL_NAMES.join(", ")}`;
   }
 
-  const error = validateCardInput(name, args);
+  const result = validateCardInput(name, args);
 
-  if (error) return error;
+  if (!result.success) return result.error;
 
+  return runValidatedCardToolLoaded(
+    name,
+    result.data,
+    session,
+  );
+}
+
+/** Вход для данных, уже проверенных MCP SDK или validateCardInput. */
+export function runValidatedCardToolLoaded<Name extends ToolName>(
+  name: Name,
+  args: CardInput<Name>,
+  session?: SourceDeliverySession,
+): string | { error: string } | Promise<string | { error: string }> {
   return readStableIndex((graph) =>
     runValidatedCardTool(
       graph,

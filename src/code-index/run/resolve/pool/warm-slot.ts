@@ -7,6 +7,7 @@ import type {
   SemanticUsage,
 } from "../protocol.ts";
 import type { SemanticWorkerChannel } from "../worker-dispatch.ts";
+import { packSemanticContext } from "../../transport/semantic-context.ts";
 
 const RELEASE_TIMEOUT_MS = 5000;
 
@@ -88,6 +89,7 @@ export class WarmSlot {
             message.type === "init"
               ? {
                   ...message,
+                  context: packSemanticContext(message.context),
                   warm: true,
                   generation,
                   compatibility,
@@ -136,12 +138,17 @@ export class WarmSlot {
       const receive = (message: SemanticResponse) => {
         if (message.generation !== this.generation) return;
 
-        if (message.type === "released") {
+        try {
           observe(this, message);
-          finish();
+
+          if (message.type === "released") finish();
+
+          else if (message.type === "error") finish(new Error(message.message));
         }
 
-        else if (message.type === "error") finish(new Error(message.message));
+        catch (error) {
+          finish(error instanceof Error ? error : new Error(String(error)));
+        }
       };
 
       const exited = () =>

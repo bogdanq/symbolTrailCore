@@ -1,3 +1,5 @@
+import { cliWriteLifecycle } from "../../../../cli/shutdown.ts";
+import { cliIndexOptions } from "../../../../cli/args.ts";
 import * as fs from "node:fs";
 import { runIndex } from "../../pipeline/index.ts";
 import type { IndexerMessage } from "./protocol.ts";
@@ -16,6 +18,8 @@ export async function runIndexerBuild(message: IndexerMessage): Promise<void> {
     run.roots,
     run.world,
     {
+      ...cliIndexOptions(),
+      writeLifecycle: cliWriteLifecycle,
       writeCatalog: false,
       rebuild,
       changedPaths,
