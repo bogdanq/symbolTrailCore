@@ -17,6 +17,8 @@ This is four calls under one parent. `likely imported` can qualify a parent/grou
 
 Reexports are indexed file edges with saved export positions, not runtime calls. Export transitions open consumers for read/type/import uses too. Aliases open their original declaration; same-line declarations and renamed chains retain identity. `reexports unresolved` requires reindexing; complete then covers resolved places only.
 
-Symbol cards can supply current enclosing bodies and used bindings; top-level sites may have no callable parent. A supplied body suppresses its inline snippet. Symbol-site snippets are reread when rendered; relationships stay indexed. Similar gives at most six hints without continuation, not complete consumers.
+Symbol cards can supply current enclosing bodies and used bindings; top-level sites may have no callable parent. A supplied body suppresses its inline snippet. Symbol-site snippets are reread when rendered; relationships stay indexed.
+
+Similar gives at most six hints without continuation, not complete consumers.
 
 Library cards show package/name/signature, not library implementation. Consumer scope defaults to the selected file. Ordinary library `more: "all"` selects consumers across the selected repo; a manual file selects that file. Counts include the selecting use if in scope. Supplied transitions preserve candidate selections/scope.

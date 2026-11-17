@@ -15,6 +15,6 @@ selection 0+80/81 partial
    1 candidate0
 ```
 
-`dead prod=N test=M` counts candidates in the original src/repo scope, including undisplayed test declarations in M. `selection` counts displayable declarations before grouping, not files or printed lines; a manual file subset can shrink it without changing prod/test totals. Manual `more: "all"` restarts selection; manual file subsets stay within src. Use common continuation rules to complete needed text and addresses.
+`dead prod=N test=M` counts candidates in the original src/repo scope. `selection` counts displayable declarations before grouping, not files or printed lines; a manual file subset can shrink it without changing prod/test totals. Manual `more: "all"` restarts selection; manual file subsets stay within src.
 
 Source-only edits can change displayed snippets/ranges without updating indexed candidate membership. No result proves safe deletion: check possible/dynamic uses, imports, registrations and public entry points before removing candidates.

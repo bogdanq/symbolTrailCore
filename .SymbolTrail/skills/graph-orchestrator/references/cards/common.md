@@ -37,4 +37,12 @@ Reuse delivered source for the MCP session: `context already delivered` means it
 
 Bindings may include imports, reexports, aliases, external variables and registries, but discovery is bounded and can stop at ambiguity or unresolved modules. Complete delivery covers selected context, not undiscovered bindings or full value flow. Keep repo/publication boundaries and conflicting current-source/index evidence separate.
 
-Markers: `truncated` shortens metadata, not source; `context omitted … reasons unavailable` means needed source could not be verified/read and cannot be recovered by content paging; `response-too-large` means incomplete delivery. Long verified code normally continues rather than being discarded. Batch elements share the output budget; a one-element continuation can deliver a larger fragment.
+Markers:
+
+- `truncated` shortens metadata, not source.
+- `context omitted … reasons unavailable` means needed source could not be verified/read and cannot be recovered by content paging.
+- `response-too-large` means incomplete delivery.
+
+Long verified code normally continues rather than being discarded.
+
+Batch elements share the output budget; a one-element continuation can deliver a larger fragment.

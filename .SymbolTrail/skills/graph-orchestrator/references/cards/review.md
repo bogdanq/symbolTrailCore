@@ -15,6 +15,6 @@ The first declaration is affected; children are consumers outside this element's
 
 `not-indexed` means absent from the snapshot; `no-diff` means Git found no diff for an indexed file (mode-only and other non-text diffs still appear). `review-error` means Git failed, not a clean file. Common delivery/error rules apply.
 
-`context omitted … reasons unavailable` counts distinct requested ranges/repo+file pairs whose current source could not be verified/read. Inspect needed ranges separately; long verified code uses continuations. External pointers remain even when source is unavailable.
+`context omitted … reasons unavailable` counts distinct requested ranges/repo+file pairs. External pointers remain when source is unavailable.
 
 Binding pointers identify aliases used by external calls. Imports can be pointers for deleted declarations or names introduced by the diff; ordinary body edits need not report them. For removed declarations absent from the snapshot, name-search fallback can contain unresolved/same-named hits: verify their relationship before treating them as consumers. Snippets are current at delivery; relationships remain indexed.

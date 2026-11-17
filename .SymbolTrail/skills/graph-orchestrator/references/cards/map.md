@@ -7,7 +7,7 @@ Select an area by snapshot-relative file/folder `prefix` or semantic `q`; nonemp
 - `neighbors`: incoming/outgoing import/reexport file edges, including tests and other repos; counts are edges, not runtime calls.
 - `hotspots`: production files ranked by distinct blame shas, not runtime activity.
 
-Doors/inside omit declarations without corresponding calls; barrels point to declaration files. Same-named declarations retain identity; each declaration is one overview row. Map is not a complete declaration inventory and supplies no source/snippets. Missing sections do not prove absent relationships.
+Barrels point to declaration files. Same-named declarations retain identity; each declaration is one overview row. Map is not a complete declaration inventory and supplies no source/snippets. Missing sections do not prove absent relationships.
 
 Sections have independent first-page caps and continuations. `selection "doors"` counts across repos before grouping; `doors 1 of 3` is shown/total for one repo on that page. Complete each required section separately; its page selects all remaining rows and pins the area without repeating semantic search. Manual `all` restarts all sections without row caps. Other manual values are invalid except legacy section offsets; prefer supplied transitions.
 

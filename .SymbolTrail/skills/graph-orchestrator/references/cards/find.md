@@ -18,4 +18,4 @@ The two calls belong to enclosing bar; leaves can inherit the queried name. Anno
 
 Issue/sha/todo results can fold locals/parameters and descendants of anonymous declarations into named hosts. `grouping raw=N points=M` means complete covers grouped points, not every original address. Use supplied `open` for original hits or `raw: true` to bypass folding while preserving limits/selectors. Manual `all` retains folding.
 
-An empty semantic result (`no-semantic`) does not prove absent code. Locations stay indexed. Freshness follows the returned branch: callers rereads its site snippets; ordinary point lists do not guarantee current snippets. Read missing current source when its text determines the conclusion.
+`no-semantic` does not prove absent code. Point lists do not guarantee current snippets; read missing current source when its text determines the conclusion.
