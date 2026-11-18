@@ -5,6 +5,7 @@ import { ParseProfile } from "./parse-profile.ts";
 import type { WorkerJob, WorkerResult } from "./worker-protocol.ts";
 import { ParsePoolOwner, parsePoolOwner } from "./pool-owner.ts";
 import { ParseWorkerBatch } from "./worker-batch.ts";
+import { warmSemanticPool } from "../resolve/pool/warm-scope.ts";
 
 export async function parseWithWorkers(
   files: readonly WorkerJob[],
@@ -21,6 +22,11 @@ export async function parseWithWorkers(
       ? new ParseProfile(workers, files.length)
       : undefined;
 
+  const warm = warmSemanticPool();
+
+  if (warm) await warm.preparePass(workers);
+
+  signal?.throwIfAborted();
   const owner = parsePoolOwner() ?? new ParsePoolOwner(false);
   const pool = await owner.acquire(workers);
   const batch = new ParseWorkerBatch({ pool, owner, signal, profile });

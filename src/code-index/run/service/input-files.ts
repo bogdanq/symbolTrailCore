@@ -25,6 +25,13 @@ export type { InputReadStatistics } from "./input-read.ts";
 export class InputFiles {
   private readonly aliases = new Map<string, string | null>();
   private readonly files = new Map<string, FileVersion>();
+  private readonly pendingReads = new Map<string, Promise<FileVersion>>();
+
+  private readonly pendingAliases = new Map<
+    string,
+    Promise<FileVersion | null>
+  >();
+
   private readonly buffers: InputBuffers;
   revision = 0;
 
@@ -214,6 +221,37 @@ export class InputFiles {
 
     if (this.aliases.has(alias)) return this.get(file, optional);
 
+    const key = `${optional}:${alias}`;
+    const existing = this.pendingAliases.get(key);
+
+    if (existing) {
+      await existing;
+
+      return this.get(file, optional);
+    }
+
+    const work = this.captureAliasAsync(
+      file,
+      alias,
+      optional,
+    );
+
+    this.pendingAliases.set(key, work);
+
+    try {
+      return await work;
+    }
+
+    finally {
+      this.pendingAliases.delete(key);
+    }
+  }
+
+  private async captureAliasAsync(
+    file: string,
+    alias: string,
+    optional: boolean,
+  ): Promise<FileVersion | null> {
     const target = await resolveInputAliasAsync(
       alias,
       optional,
@@ -222,35 +260,25 @@ export class InputFiles {
 
     if (target === null) return null;
 
-    let captured = this.files.get(target);
+    let captured: FileVersion;
 
-    if (!captured) {
-      try {
-        captured = this.capture(
-          await readInputVersionAsync(
-            file,
-            target,
-            this.statistics,
-          ),
-        );
-      }
-
-      catch (error: unknown) {
-        if (
-          !optional ||
-          !(error instanceof Error) ||
-          !("code" in error) ||
-          error.code !== "EISDIR"
-        )
-          throw error;
-
-        this.aliases.set(alias, null);
-
-        return null;
-      }
+    try {
+      captured = await this.versionAsync(file, target);
     }
 
-    else this.statistics.reusedFiles += 1;
+    catch (error: unknown) {
+      if (
+        !optional ||
+        !(error instanceof Error) ||
+        !("code" in error) ||
+        error.code !== "EISDIR"
+      )
+        throw error;
+
+      this.aliases.set(alias, null);
+
+      return null;
+    }
 
     if (fileKey(await fs.promises.realpath(alias)) !== target)
       throw new Error(
@@ -260,5 +288,34 @@ export class InputFiles {
     this.aliases.set(alias, target);
 
     return captured;
+  }
+
+  private async versionAsync(
+    file: string,
+    target: string,
+  ): Promise<FileVersion> {
+    const existing = this.files.get(target) ?? this.pendingReads.get(target);
+
+    if (existing) {
+      this.statistics.reusedFiles += 1;
+
+      return existing;
+    }
+
+    const work = readInputVersionAsync(
+      file,
+      target,
+      this.statistics,
+    ).then((read) => this.capture(read));
+
+    this.pendingReads.set(target, work);
+
+    try {
+      return await work;
+    }
+
+    finally {
+      this.pendingReads.delete(target);
+    }
   }
 }

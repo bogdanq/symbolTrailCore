@@ -56,17 +56,26 @@ it("reuses parse threads, bounds submissions and reads the new file version", as
   assert.equal(pools.size, 1);
   assert.equal(maximum, 2);
   assert.ok(owner.bytes > 0);
-  const workers = [...pools][0]!.threads.slice();
+  const [pool] = pools;
+  assert.ok(pool);
+  const workers = pool.threads.slice();
+
+  const single = await withParsePool(owner, () =>
+    withJobBudget(2, () => parseFiles([{ id: "single.ts", absPath: file }])),
+  );
+
+  assert.equal(single.size, 1);
+  assert.equal(pools.size, 1);
   fs.writeFileSync(file, "export const second = 2;");
   const second = await run();
   assert.equal(pools.size, 1);
 
-  assert.notEqual(
-    first.get("0.ts")!.contentHash,
-    second.get("0.ts")!.contentHash,
-  );
-
-  assert.ok(second.get("0.ts")!.facts.some((fact) => fact.name === "second"));
+  const firstFile = first.get("0.ts");
+  const secondFile = second.get("0.ts");
+  assert.ok(firstFile);
+  assert.ok(secondFile);
+  assert.notEqual(firstFile.contentHash, secondFile.contentHash);
+  assert.ok(secondFile.facts.some((fact) => fact.name === "second"));
   await owner.trim();
   assert.equal(owner.bytes, 0);
 

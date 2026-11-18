@@ -1,13 +1,17 @@
 import { createHash, type Hash } from "node:crypto";
 import path from "node:path";
 import ts from "typescript";
-import { getAllFiles } from "../../file-graph/get-all-files.ts";
+import {
+  getAllFilesAsync,
+  INPUT_FILE_CONCURRENCY,
+} from "../../file-graph/get-all-files.ts";
 import { resolutionInputs } from "../../file-graph/watch.ts";
 import { runGit } from "../../git/git-run.ts";
 import { assembleJavascriptPack } from "../../lang/javascript/pack.ts";
 import type { IndexRequest } from "./types.ts";
 import type { InputFiles } from "./input-files.ts";
 import { canonical, normalizeIndexRequest } from "./request-normalization.ts";
+import { mapPool } from "../jobs/pool.ts";
 
 const SOURCE_EXTENSIONS = assembleJavascriptPack(() => []).extensions;
 
@@ -128,17 +132,24 @@ async function hashRoot(
   root: IndexRequest["roots"][number],
   configuration: unknown,
 ): Promise<void> {
-  const files = getAllFiles(
-    root.path,
-    SOURCE_EXTENSIONS,
-    [],
-    request.environment,
+  const files = (
+    await getAllFilesAsync(
+      root.path,
+      SOURCE_EXTENSIONS,
+      request.environment,
+    )
   ).sort();
+
+  const versions = await mapPool(
+    files,
+    INPUT_FILE_CONCURRENCY,
+    async (file) => [file, await fileVersion(captured, file)] as const,
+  );
 
   digest.update(JSON.stringify(["root", root]));
 
-  for (const file of files) {
-    digest.update(JSON.stringify([file, await fileVersion(captured, file)]));
+  for (const version of versions) {
+    digest.update(JSON.stringify(version));
   }
 
   digest.update(JSON.stringify(canonical(configuration)));

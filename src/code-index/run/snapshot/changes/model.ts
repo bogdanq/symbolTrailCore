@@ -49,7 +49,11 @@ export type ChangeSelection = {
 };
 
 export type FileProbe = {
-  stamp: (id: string) => { size: number; mtimeNs: string } | null;
+  stamp: (id: string) => {
+    size: number;
+    mtimeNs: string;
+    contentHash?: string;
+  } | null;
   hash: (id: string) => string | null;
 };
 

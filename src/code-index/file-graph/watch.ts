@@ -5,6 +5,15 @@ import * as path from "node:path";
 import type ts from "typescript";
 import { resolutionConfigFiles } from "./path-aliases";
 import { federationConfigFiles } from "./repo/federation-config.ts";
+import { capturedSourceState } from "../run/input/captured-sources.ts";
+
+function resolutionHash(file: string): string | null {
+  const captured = capturedSourceState(file);
+
+  if (captured.known) return captured.source?.hash ?? null;
+
+  return createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+}
 
 export function resolutionInputs(
   root: string,
@@ -18,6 +27,7 @@ export function resolutionInputs(
 ): Record<string, string | null> {
   const result: Record<string, string | null> = {};
   const src = path.resolve(root, "src");
+  const hash = contentHash ?? resolutionHash;
 
   if (alias) result.alias = alias;
 
@@ -38,9 +48,7 @@ export function resolutionInputs(
     ...(exposes === undefined ? federationConfigFiles(root) : []),
   ]) {
     try {
-      result[file] = contentHash
-        ? contentHash(file)
-        : createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+      result[file] = hash(file);
     }
 
     catch (error: unknown) {

@@ -30,9 +30,9 @@ function unavailablePath(error: unknown): boolean {
   );
 }
 
-function directoryEntries(directory: string): string[] {
+function directoryEntries(directory: string): fs.Dirent[] {
   try {
-    return fs.readdirSync(directory);
+    return fs.readdirSync(directory, { withFileTypes: true });
   }
 
   catch (error) {
@@ -59,37 +59,51 @@ function isConfigName(file: string): boolean {
   return file === "jsconfig.json" || /^tsconfig.*\.json$/i.test(file);
 }
 
-function configInDirectory(directory: string): string[] {
-  const found = new Set<string>();
-
+function collectConfigs(
+  directory: string,
+  entries: readonly fs.Dirent[],
+  found: Set<string>,
+): void {
   for (const name of CONFIG_NAMES) {
     const file = path.join(directory, name);
 
     if (fs.existsSync(file)) found.add(file);
   }
 
-  for (const name of directoryEntries(directory)) {
+  for (const entry of entries) {
+    const { name } = entry;
+
     if (!isConfigName(name)) continue;
 
     const file = path.join(directory, name);
 
-    if (pathStat(file)?.isFile()) found.add(file);
+    if (entry.isFile() || (entry.isSymbolicLink() && pathStat(file)?.isFile()))
+      found.add(file);
   }
-
-  return [...found];
 }
 
 /** Сначала предки корня, затем ограниченный обход без скрытых каталогов и зависимостей. */
 function findConfigFiles(startDirectory: string): Set<string> {
   const found = new Set<string>();
+  const rootEntries = directoryEntries(startDirectory);
   let directory = startDirectory;
 
-  for (let hop = 0; hop < MAX_ANCESTOR_DIRECTORIES; hop += 1) {
-    for (const file of configInDirectory(directory)) found.add(file);
+  collectConfigs(
+    startDirectory,
+    rootEntries,
+    found,
+  );
 
+  for (let hop = 1; hop < MAX_ANCESTOR_DIRECTORIES; hop += 1) {
     const parent = path.dirname(directory);
 
     if (parent === directory) break;
+
+    collectConfigs(
+      parent,
+      directoryEntries(parent),
+      found,
+    );
 
     directory = parent;
   }
@@ -103,14 +117,28 @@ function findConfigFiles(startDirectory: string): Set<string> {
 
     if (!current) break;
 
-    for (const file of configInDirectory(current)) found.add(file);
+    const entries =
+      current === startDirectory ? rootEntries : directoryEntries(current);
 
-    for (const name of directoryEntries(current)) {
+    if (current !== startDirectory)
+      collectConfigs(
+        current,
+        entries,
+        found,
+      );
+
+    for (const entry of entries) {
+      const { name } = entry;
+
       if (name === "node_modules" || name.startsWith(".")) continue;
 
       const file = path.join(current, name);
 
-      if (pathStat(file)?.isDirectory()) stack.push(file);
+      if (
+        entry.isDirectory() ||
+        (entry.isSymbolicLink() && pathStat(file)?.isDirectory())
+      )
+        stack.push(file);
     }
   }
 

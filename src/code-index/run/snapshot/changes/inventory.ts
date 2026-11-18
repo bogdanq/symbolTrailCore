@@ -44,11 +44,11 @@ export function withChangedStamps(
     const stamp = probe.stamp(id);
 
     if (
-      stored?.size != null &&
-      stored.mtimeNs != null &&
       stamp &&
-      stored.size === stamp.size &&
-      stored.mtimeNs === stamp.mtimeNs
+      stamp.size === stored?.size &&
+      stamp.mtimeNs === stored.mtimeNs &&
+      (stamp.contentHash === undefined ||
+        stamp.contentHash === stored.contentHash)
     )
       continue;
 

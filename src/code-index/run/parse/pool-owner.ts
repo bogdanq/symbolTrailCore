@@ -1,7 +1,7 @@
 /** Пул синтаксиса принадлежит команде; отмена и нехватка памяти освобождают его целиком. */
 import { AsyncLocalStorage } from "node:async_hooks";
 import Piscina from "piscina";
-import { workerExecArgv } from "../jobs/pool.ts";
+import { jobCap, workerExecArgv } from "../jobs/pool.ts";
 import type {
   WorkerJob,
   WorkerResult,
@@ -50,13 +50,14 @@ export class ParsePoolOwner {
 
       if (this.idleFailure) throw this.idleFailure;
 
-      if (this.pool && this.pool.maxThreads !== workers) await this.close();
+      if (this.pool && this.pool.maxThreads < workers) await this.close();
 
       this.pool ??= new Piscina<WorkerJob, WorkerWireResult>({
         // @ts-ignore
         filename: new URL("./worker-bootstrap.mjs", import.meta.url).href,
         minThreads: workers,
-        maxThreads: workers,
+        maxThreads: Math.max(workers, jobCap()),
+        idleTimeout: IDLE_MS,
         concurrentTasksPerWorker: 1,
         execArgv: workerExecArgv(),
       });

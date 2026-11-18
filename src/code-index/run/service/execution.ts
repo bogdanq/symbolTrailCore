@@ -26,12 +26,10 @@ function executeInScopes(
   jobs: number,
   owned: { warm: boolean; parse: boolean },
 ) {
-  const { inputs, warm, emit, request } = context;
+  const { inputs, warm, emit } = context;
 
-  const execute = async () => {
-    if (!request.options.publicationOnly) await warm.preparePass(jobs);
-
-    await withParsePool(parse, () =>
+  const execute = () =>
+    withParsePool(parse, () =>
       withWarmSemanticPool(warm, () =>
         withJobBudget(jobs, () =>
           withOutputSink(
@@ -45,7 +43,6 @@ function executeInScopes(
         ),
       ),
     );
-  };
 
   const cleanups = [
     () => warm.finishPass(),

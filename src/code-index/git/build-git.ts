@@ -8,6 +8,7 @@ import type { GitMap, IssueMap, IssueTemplate, ShaPoint } from "./git-types.ts";
 import { SourceLines } from "../source-lines.ts";
 import { declSegments, firstSegmentAt, type DeclRange } from "./decl-ranges.ts";
 import type { Node } from "../file-graph/types.ts";
+import { capturedSource } from "../run/input/captured-sources.ts";
 
 export { collectBlame, type BlameCollect } from "./collect-blame.ts";
 
@@ -40,13 +41,10 @@ export function emptyGitIssueMaps(issue?: IssueTemplate): GitIssueMaps {
   };
 }
 
-export function finishGitMap(
+function collectDeclarationLines(
   fileMap: Record<string, Node>,
   factsMap: FactsMap,
-  collected: BlameCollect,
-  issue?: IssueTemplate,
-): GitIssueMaps {
-  const { blame, commits, blameIds } = collected;
+) {
   const decl_lines: GitMap["decl_lines"] = {};
   const declsByFile = new Map<string, DeclRange[]>();
 
@@ -54,7 +52,15 @@ export function finishGitMap(
     let source: string;
 
     try {
-      source = fs.readFileSync(file.absPath, "utf-8");
+      const bytes = capturedSource(file.absPath)?.bytes;
+
+      source = bytes
+        ? Buffer.from(
+            bytes.buffer,
+            bytes.byteOffset,
+            bytes.byteLength,
+          ).toString("utf8")
+        : fs.readFileSync(file.absPath, "utf-8");
     }
 
     catch {
@@ -103,6 +109,13 @@ export function finishGitMap(
     declsByFile.set(file.id, fileDecls);
   }
 
+  return { decl_lines, declsByFile };
+}
+
+function collectShaPoints(
+  { blame, commits, blameIds }: BlameCollect,
+  declsByFile: ReadonlyMap<string, DeclRange[]>,
+): GitMap["sha_points"] {
   const sha_points: GitMap["sha_points"] = {};
   const seen = new Set<string>();
 
@@ -120,14 +133,10 @@ export function finishGitMap(
     for (const range of ranges) {
       if (!commits[range.sha]) continue;
 
-      for (
-        let index = firstSegmentAt(segments, range.start);
-        index < segments.length;
-        index++
-      ) {
-        const segment = segments[index]!;
+      for (let index = firstSegmentAt(segments, range.start); ; index += 1) {
+        const segment = segments[index];
 
-        if (segment.start > range.end) break;
+        if (!segment || segment.start > range.end) break;
 
         const sha = range.sha;
         const pick = segment.declaration;
@@ -146,6 +155,23 @@ export function finishGitMap(
     }
   }
 
+  return sha_points;
+}
+
+export function finishGitMap(
+  fileMap: Record<string, Node>,
+  factsMap: FactsMap,
+  collected: BlameCollect,
+  issue?: IssueTemplate,
+): GitIssueMaps {
+  const { blame, commits } = collected;
+
+  const { decl_lines, declsByFile } = collectDeclarationLines(
+    fileMap,
+    factsMap,
+  );
+
+  const sha_points = collectShaPoints(collected, declsByFile);
   const gitMap: GitMap = { commits, blame, decl_lines, sha_points };
 
   return { gitMap, issueMap: buildIssueMap(commits, issue) };

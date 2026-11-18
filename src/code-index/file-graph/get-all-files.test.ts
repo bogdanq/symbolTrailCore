@@ -6,7 +6,7 @@ import os from "os";
 import path from "path";
 import { buildFileGraph } from "./build.ts";
 import { createJavascriptPack } from "../lang/index.ts";
-import { getAllFiles } from "./get-all-files.ts";
+import { getAllFiles, getAllFilesAsync } from "./get-all-files.ts";
 import { keepIndexPath } from "./index-path.ts";
 
 const INDEX_EXT = [
@@ -123,7 +123,7 @@ describe("getAllFiles / buildFileGraph walk", () => {
     });
   }
 
-  it("uses the same Git selection on a full walk and after a directory rename", () => {
+  it("uses the same Git selection on a full walk and after a directory rename", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "files-git-selection-"));
 
     try {
@@ -171,6 +171,11 @@ describe("getAllFiles / buildFileGraph walk", () => {
         "ui/flags.d.ts",
       ]);
 
+      assert.deepEqual(
+        (await getAllFilesAsync(root, INDEX_EXT)).sort(),
+        initial.allFilePaths.slice().sort(),
+      );
+
       fs.renameSync(path.join(root, "ui"), path.join(root, "uiz"));
 
       fs.writeFileSync(
@@ -187,6 +192,11 @@ describe("getAllFiles / buildFileGraph walk", () => {
       ]);
 
       assert.equal(renamed.fileMap["a.ts"]?.out[0]?.to, "uiz/b.ts");
+
+      assert.deepEqual(
+        (await getAllFilesAsync(root, INDEX_EXT)).sort(),
+        renamed.allFilePaths.slice().sort(),
+      );
     }
 
     finally {
@@ -194,7 +204,7 @@ describe("getAllFiles / buildFileGraph walk", () => {
     }
   });
 
-  it("skips dist/build/coverage, *.generated.* and node_modules; keeps declarations and tests", () => {
+  it("skips dist/build/coverage, *.generated.* and node_modules; keeps declarations and tests", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "files-gen-"));
 
     try {
@@ -265,6 +275,14 @@ describe("getAllFiles / buildFileGraph walk", () => {
         "export const n = 1;\n",
       );
 
+      fs.symlinkSync(path.join(root, "a.ts"), path.join(root, "linked.ts"));
+
+      fs.symlinkSync(
+        path.join(root, "__tests__"),
+        path.join(root, "linked"),
+        "dir",
+      );
+
       const { fileMap, allFilePaths } = buildFileGraph(
         root,
         createJavascriptPack(root),
@@ -281,11 +299,18 @@ describe("getAllFiles / buildFileGraph walk", () => {
       assert.equal(fileMap["x.test.ts"]?.tag, "test");
       assert.equal(fileMap["__tests__/x.ts"]?.tag, "test");
       assert.equal(fileMap["node_modules/pkg.ts"], undefined);
+      assert.ok(fileMap["linked.ts"]);
+      assert.ok(fileMap["linked/x.ts"]);
       assert.equal(names.has("a.ts"), true);
       assert.equal(names.has("x.test.ts"), true);
       assert.equal(names.has("x.ts"), true);
       assert.equal(names.has("foo.d.ts"), true);
       assert.equal(names.has("pkg.ts"), false);
+
+      assert.deepEqual(
+        (await getAllFilesAsync(root, INDEX_EXT)).sort(),
+        allFilePaths.slice().sort(),
+      );
     }
 
     finally {
