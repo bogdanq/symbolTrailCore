@@ -12,7 +12,8 @@ Analysis is read-only; implement changes only when requested.
 
 ## Choose the next step
 
-- Establish the requested result, scope and next missing fact. Reuse valid evidence, paths and search results; batch independent known targets without guessing dependent ones.
+- Before each query, identify the fact you still need to answer a specific part of the task. Stop investigating that part once the evidence you have supports the answer.
+- Choose the narrowest query that can establish the missing fact. Batch independent known targets and resolve dependent targets in order.
 - Use SymbolTrail first for missing indexed declarations, targets, consumers and structural facts at each unresolved step. Honor explicit MCP requests for supported operations.
 - If an address is known and only source is missing, read that source directly; do not query `find`, `callers` or `callees` just to obtain its body.
 - Use text search for configuration, string registrations, code outside the index, or a specific link an appropriate MCP query left unresolved. If MCP is unavailable or lacks a capability, report the limitation and use permitted fallbacks for that missing evidence. Do not replace indexed navigation with a custom repository scanner.

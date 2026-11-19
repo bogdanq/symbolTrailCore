@@ -27,7 +27,8 @@ Keep three notions separate: selected indexed sites (`selection`), delivered tex
 
 - Copy returned `page`/`open`/`restart` calls unchanged, including method and every selector. Treat cursors as opaque. Track the latest continuation independently per unfinished scope; following one does not invalidate others.
 - `page` continues text or indexed items. Content tails precede address tails; retain the pending content continuation until required text and whole address commands arrive. Use delivery positions to join fragments; summaries are not source.
-- Exhaustive requests finish required content and address pages in every scope, including grouped hits and overview sections. Behavior questions may skip unrelated content once supported. Selection completeness covers the selected representation; grouped/raw distinctions stay in the method card.
+- Open `more` only when the continuation can supply evidence needed for a specific conclusion or verify completeness required by the task. Use `selection` and the `delivery` source pointer to identify what is missing. Decide separately for each batch element. A `partial` card can support a fact already shown.
+- For an exhaustive claim or a claim of absence, finish the required content and address pages in the relevant scopes, including grouped hits and overview sections. Selection completeness applies to the selected representation. See the method card for grouped and raw results.
 - `open` changes target/selection; follow it when needed. Supported manual `more: "all"` starts selection at the beginning, not at the current page, and does not reset delivered-source coverage. Manual subsets are method-specific.
 - Cursors survive backend/cache restart with the same index; content continuations also need unchanged rendered text. On changed publication/query/selection/text, use the supplied `restart`; never mix old/new pages. For an invalid cursor without restart, rerun the original query.
 
