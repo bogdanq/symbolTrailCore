@@ -1,0 +1,78 @@
+export const TYPE_NODES = new Set([
+  "type_annotation",
+  "type_identifier",
+  "predefined_type",
+  "type_arguments",
+  "type_parameters",
+  "type_parameter",
+  "generic_type",
+  "union_type",
+  "intersection_type",
+  "object_type",
+  "array_type",
+  "tuple_type",
+  "function_type",
+  "index_type",
+  "index_signature",
+  "property_signature",
+  "method_signature",
+  "call_signature",
+  "construct_signature",
+  "interface_declaration",
+  "type_alias_declaration",
+  "ambient_declaration",
+  "implements_clause",
+  "constraint",
+  "default_type",
+  "lookup_type",
+  "conditional_type",
+  "infer_type",
+  "readonly_type",
+  "literal_type",
+  "parenthesized_type",
+  "nested_type_identifier",
+  "template_literal_type",
+  "this_type",
+  "type_predicate",
+  "asserts",
+  "asserts_annotation",
+  "mapped_type_clause",
+  "flow_maybe_type",
+  "existential_type",
+  "import_type",
+  "type_query",
+]);
+
+/** Комментарии и литералы: в value-walk не заходим. Type-узлы — отдельно (`TYPE_NODES`). */
+export const SKIP_VALUE_NODES = new Set([
+  "comment",
+  "string",
+  "string_fragment",
+  "hash_bang_line",
+  "regex",
+  "number",
+  "true",
+  "false",
+  "null",
+  "undefined",
+]);
+
+export const FUNCTION_NODES = new Set([
+  "function_declaration",
+  "function_signature",
+  "generator_function_declaration",
+  "function_expression",
+  "generator_function",
+  "arrow_function",
+]);
+
+export const CLASS_NODES = new Set(["class_declaration", "class"]);
+
+export const IDENT_NODES = new Set([
+  "identifier",
+  "jsx_identifier",
+  "property_identifier",
+  "private_property_identifier",
+  "shorthand_property_identifier",
+  "shorthand_property_identifier_pattern",
+]);

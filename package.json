@@ -1,0 +1,65 @@
+{
+  "author": "Bogdan Shelomanov",
+  "license": "ISC",
+  "description": "Code Knowledge Graph for AI Agents",
+  "name": "SymbolTrail",
+  "version": "1.0.0",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "install:all": "npm install && npm --prefix web/ui install",
+    "setup": "node setup/index.mjs",
+    "filegraph": "tsx src/index.ts",
+    "filegraph:watch": "tsx src/cli/watch.ts",
+    "ui": "npm --prefix web/ui run dev",
+    "test": "node tests/run.mjs",
+    "test:core": "node tests/run.mjs core",
+    "test:ui": "node tests/run.mjs ui",
+    "test:http": "node tests/run.mjs http",
+    "test:page-hooks": "node tests/run.mjs page-hooks",
+    "typecheck": "npm run typecheck:core && npm run typecheck:ui && npm run typecheck:http",
+    "typecheck:core": "tsc -p tsconfig.json --noEmit --pretty false",
+    "typecheck:ui": "npm --prefix web/ui run typecheck",
+    "typecheck:http": "npm --prefix web/ui run typecheck:http",
+    "build": "node node_modules/typescript/bin/tsc",
+    "start": "node dist/index.js",
+    "graph": "npx --yes serve .",
+    "mcp": "tsx src/mcp-graph/index.ts",
+    "mcp:cli": "tsx src/mcp-graph/cli/index.ts",
+    "cards:compat": "node --import tsx --test src/mcp-graph/card-compatibility/compatibility.test.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "format:rules": "node scripts/code-format.mjs --check",
+    "format:rules:write": "node scripts/code-format.mjs --write",
+    "mcp-inspector": "npx @modelcontextprotocol/inspector@0.14.0 npx tsx src/mcp-graph/index.ts"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.1",
+    "@modelcontextprotocol/sdk": "^1.30.0",
+    "better-sqlite3": "12.11.1",
+    "jsonc-parser": "^3.3.1",
+    "piscina": "^5.3.2",
+    "smol-toml": "^1.9.0",
+    "tree-sitter": "^0.25.1",
+    "tree-sitter-javascript": "^0.25.0",
+    "tree-sitter-typescript": "^0.23.2",
+    "typescript": "5.9.3",
+    "watchpack": "^2.6.3",
+    "zod": "^4.4.3"
+  },
+  "optionalDependencies": {
+    "sqlite-vec": "^0.1.0"
+  },
+  "overrides": {
+    "tree-sitter": "$tree-sitter",
+    "tree-sitter-typescript": {
+      "tree-sitter-javascript": "$tree-sitter-javascript"
+    }
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.2.0",
+    "prettier": "^3.9.9",
+    "tsx": "^4.23.12"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "active": "symboltrail",
+  "db": [
+    {
+      "root": "symboltrail",
+      "roots": [
+        {
+          "path": "/path/to/symboltrail",
+          "name": "symboltrail",
+          "alias": "@symboltrail",
+          "sourceRoot": "src",
+          "issue": {
+            "re": "^(?:\\[(?=GRAPH-\\d+\\])|(?=GRAPH-\\d+(?:\\s|$)))(GRAPH-\\d+)",
+            "url": "https://tracker.example/{id}"
+          }
+        }
+      ]
+    }
+  ]
+}

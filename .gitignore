@@ -1,0 +1,10 @@
+/node_modules
+web/ui/node_modules
+web/ui/dist
+web/ui/package-lock.json
+.SymbolTrail/setup-backups/
+.SymbolTrail/db/**/index.sqlite
+.SymbolTrail/db/**/index.sqlite-wal
+.SymbolTrail/db/**/index.sqlite-shm
+.SymbolTrail/*/*.json
+package-lock.json

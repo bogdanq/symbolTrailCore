@@ -1,0 +1,42 @@
+{
+  "name": "web-ui",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "test": "node ../../tests/run.mjs ui",
+    "test:http": "node ../../tests/run.mjs http",
+    "test:page-hooks": "node ../../tests/run.mjs page-hooks",
+    "typecheck": "tsc -p tsconfig.json --noEmit --pretty false",
+    "typecheck:http": "tsc -p tsconfig.server.json --noEmit --pretty false",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.8.0",
+    "@tanstack/react-query": "^5.104.1",
+    "clsx": "^2.1.1",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "react-router-dom": "^6.30.6",
+    "react-syntax-highlighter": "^16.1.1",
+    "tailwind-merge": "^3.7.0",
+    "three": "^0.186.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/node": "^26.6.4",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@types/react-syntax-highlighter": "^15.5.13",
+    "@types/three": "^0.186.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "happy-dom": "^21.0.3",
+    "tailwindcss": "^4.3.3",
+    "typescript": "5.9.3",
+    "vite": "^6.4.5"
+  },
+  "overrides": {
+    "hastscript": "9.0.1"
+  }
+}
