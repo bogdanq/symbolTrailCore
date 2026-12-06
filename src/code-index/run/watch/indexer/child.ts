@@ -2,11 +2,18 @@ import { fork, type ChildProcess } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { wantBlame, wantVectors } from "../../../../cli/args.ts";
 import { workerExecArgv } from "../../jobs/pool.ts";
+import { runtimeEntry } from "../../../../runtime-entry.ts";
 
 export function startIndexerChild(persistent: boolean): ChildProcess {
-  return fork(
+  const entry = runtimeEntry(
     // @ts-ignore — в настройках указан CommonJS, выполнение идёт через ESM/tsx.
-    fileURLToPath(new URL("../worker.ts", import.meta.url)),
+    import.meta.url,
+    "../worker.ts",
+    "./watch-worker.mjs",
+  );
+
+  return fork(
+    fileURLToPath(entry),
     [
       ...(wantVectors() ? ["--vectors"] : []),
       ...(wantBlame() ? ["--blame"] : []),

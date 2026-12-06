@@ -4,6 +4,7 @@ export { readPublication, publishIndex } from "./publication";
 
 export {
   indexDbRelative,
+  indexDbPath,
   missingDbError,
   sanitizeWorldName,
   schemaMismatchError,

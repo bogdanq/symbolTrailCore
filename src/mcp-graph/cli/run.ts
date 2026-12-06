@@ -3,14 +3,18 @@ import { TOOL_NAMES, runCardToolLoaded } from "../dispatch";
 import { parseMcpCall } from "./parse-call";
 import { SourceDeliverySession } from "../source-delivery/session.ts";
 
+const packaged = process.argv[1]?.endsWith("query.mjs");
+const query = packaged ? "symboltrail query" : "npm run mcp:cli --";
+const server = packaged ? "symboltrail mcp" : "npm run mcp";
+
 const USAGE = `SymbolTrail MCP CLI, один вызов (тот же текст, что tool):
 
-  npm run mcp:cli -- 'callees({ queries: [{ file: "a.js", symbol: "foo" }] })'
-  npm run mcp:cli -- 'find({ queries: [{ q: "reject empty" }] })'
-  npm run mcp:cli -- 'find({ queries: [{ name: "foo" }, { name: "bar" }] })'
-  npm run mcp:cli -- 'cycles({ queries: [{}] })'
+  ${query} 'callees({ queries: [{ file: "a.js", symbol: "foo" }] })'
+  ${query} 'find({ queries: [{ q: "reject empty" }] })'
+  ${query} 'find({ queries: [{ name: "foo" }, { name: "bar" }] })'
+  ${query} 'cycles({ queries: [{}] })'
 
-stdio-сервер — npm run mcp (не эта команда). Tools: ${TOOL_NAMES.join(", ")}.
+stdio-сервер — ${server}. Tools: ${TOOL_NAMES.join(", ")}.
 `;
 
 export function cliArgv(argv = process.argv): string[] {

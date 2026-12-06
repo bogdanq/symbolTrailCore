@@ -1,9 +1,8 @@
 /** Консервативная совместимость текущих входов; завершённые вычисления здесь не кэшируются. */
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
-import path from "node:path";
 import {
-  indexDbRelative,
+  indexDbPath,
   openIndexRead,
   readPublication,
 } from "../../../sqlite/store.ts";
@@ -73,7 +72,11 @@ export async function validateIndexInputs(
 }
 
 function publicationBaseline(request: IndexRequest): string {
-  const file = path.resolve(request.cwd, indexDbRelative(request.world));
+  const file = indexDbPath(
+    request.world,
+    request.cwd,
+    request.options.dataDir,
+  );
 
   if (!fs.existsSync(file)) return "unpublished";
 

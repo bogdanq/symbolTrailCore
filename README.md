@@ -1,143 +1,128 @@
-# SymbolTrail Граф знаний о вашем коде для ИИ-агентов
+# SymbolTrail
 
-SymbolTrail — это локальный инструмент, который превращает JavaScript- и TypeScript-проекты в подробную карту (граф знаний). Он связывает функции, типы и зависимости воедино, причем работает это даже в рамках множества репозиториев.
-
-Через протокол MCP (Model Context Protocol) ИИ-агент получает идеальный контекст для любой задачи: находит нужную реализацию, прослеживает цепочки вызовов и точно оценивает, какие части проекта затронет ваша правка.
-
-Всё работает локально, данные не уходят на сторону. При этом вы можете исследовать тот же граф вручную через CLI или веб-интерфейс.
+SymbolTrail строит локальный индекс связей JavaScript и TypeScript. Индекс может включать несколько репозиториев. Исследовать вызовы, импорты и зависимости можно через MCP, CLI или веб-интерфейс.
 
 [Документация](https://bogdanq.github.io/symbolTrail/)
 
 ## Установка
 
-Нужны Node.js 20+ с npm и Git. Команды выполняются из корня SymbolTrail.
+Нужны Node.js с npm и Git.
 
-Установка зависимостей
+### Пакет из npm
+
+Установи опубликованный пакет. Команду `symboltrail` можно запускать из любой папки.
 
 ```sh
-cd ~path_to/symbolTrail
+npm install -g symboltrail
+```
+
+### Клон репозитория
+
+Установи зависимости. Команды `npm run` из этого README выполняются из корня клона.
+
+```sh
+cd /path/to/SymbolTrail
 npm run install:all
 ```
 
 ## Первый запуск
 
-В `.SymbolTrail/index-roots.json` проверь абсолютные пути `db[].roots[].path`:
-после переноса они могут указывать на прежнюю папку. Поле `active` выбирает
-набор по имени `db[].root` (по умолчанию там есть индекс, который настроен на текущий проект).
+Передай путь к проекту, который хочешь исследовать. После индексации запусти веб-интерфейс и открой адрес из терминала.
+
+### Пакет из npm
 
 ```sh
-# Собрать индекс активного набора без векторов и сбора blame
-npm run filegraph
+symboltrail index /absolute/path/to/project
+symboltrail ui
+```
 
-# Открыть интерфейс; адрес появится в терминале
+Для автоматического обновления индекса запусти `symboltrail watch` в отдельном терминале.
+
+### Клон репозитория
+
+```sh
+npm run filegraph -- /absolute/path/to/project
 npm run ui
 ```
 
-Дополнительные режимы запуска:
+Для автоматического обновления индекса запусти `npm run filegraph:watch` в отдельном терминале.
 
-```sh
-# Следить за изменениями и обновлять индекс; запускать в отдельном терминале
-npm run filegraph:watch
+### Выбор индекса
 
-# Индексировать указанный проект вместо активного набора
-npm run filegraph -- /absolute/path/to/project
+- **Пакет из npm** хранит `index-roots.json` и базы в `~/.SymbolTrail`.
+- **Клон репозитория** использует свою папку `.SymbolTrail`. В ней уже описан набор для текущего проекта.
 
-# Выбрать другой набор из index-roots.json
-FILEGRAPH_SET=my-project npm run filegraph
+В `index-roots.json` поле `active` выбирает набор по имени `db[].root`. Для разового переключения задай `FILEGRAPH_SET` перед командой. После переноса каталога проверь пути проектов в `db[].roots[].path`.
 
-# Построить индекс с векторами для поиска по смыслу; модель загрузится при запуске
-npm run filegraph -- --vectors
+### Дополнительные данные
 
-# Дополнительно собрать git blame и метаданные коммитов для поиска по issue / sha
-npm run filegraph -- --blame
-
-# Запустить MCP-сервер по stdio
-npm run mcp
-```
-
-Для CLI и MCP другой набор выбирается так же: `FILEGRAPH_SET=my-project` перед
-командой. Без этой переменной используется `active`.
-
-Сбор blame включается только флагом `--blame`. Его можно сочетать с `--vectors`
-и передавать в `npm run filegraph:watch -- --blame`, чтобы обновлять эти данные
-при наблюдении за файлами.
+- `--blame` добавляет историю строк и данные коммитов для поиска по `issue` и `sha`.
 
 ## Подключение агента
 
+`setup` настраивает MCP и копирует навыки в проект, указанный через `--project`. В `--agent` можно указать `codex`, `cursor`, `gigacode`, список через запятую или `all`.
+
+После настройки перезапусти редактор или сессию агента.
+
+### Пакет из npm
+
+Команда создает каталог `~/.SymbolTrail/index-roots.json`, в нем хранится конфиг индексов и базы данных, дальше все команды `symboltrail` работают именно с ним
+
 ```sh
-# Путь к проекту, из которого будет запущен индексатор (например главный пакет, модуль, проект)
-npm run setup -- --project /absolute/path/to/project --agent gigacode
-npm run setup -- --help
+symboltrail setup --project /absolute/path/to/project --agent gigacode
+
+# Для переноса опенспек конфига
+symboltrail setup --project /absolute/path/to/project --agent gigacode --openspec
 ```
 
-Вместо `gigacode` доступны `codex`, `cursor`, список через запятую или `all`.
-По умолчанию установщик копирует навыки и настраивает MCP. Добавь `--openspec`,
-чтобы также перенести `openspec/config.yaml` и `openspec/schemas/` со схемами и
-шаблонами. При конфликте установщик укажет пути для ручного объединения.
-После настройки перезапусти редактор или сессию агента.
+Для ручного запуска сервера по stdio используй `symboltrail mcp`. Параметры установщика выводит `symboltrail setup --help`.
+
+### Клон репозитория
+
+```sh
+npm run setup -- --project /absolute/path/to/project --agent gigacode
+
+# Для переноса опенспек конфига
+npm run setup -- --project /absolute/path/to/project --agent gigacode --openspec
+```
 
 ## CLI
 
-Один запуск выполняет одну команду и возвращает текстовую карточку.
-Путь считается от корня исходников
-индекса: при `sourceRoot: "src"` файл `src/a.js` задаётся как `a.js`.
-Для выбора репозитория добавь `repo: "имя"` из `roots[].name`.
+Один вызов CLI возвращает текстовую карточку. В примерах используется `symboltrail query`. При запуске из клона передавай то же выражение через `npm run mcp:cli --`.
 
 ```sh
 # Справка
-npm run mcp:cli -- --help
+symboltrail query --help
 
 # Поиск по имени; для поиска по смыслу используй q: "фраза" и индекс с векторами
-npm run mcp:cli -- 'find({ queries: [{ name: "foo" }] })'
+symboltrail query 'find({ queries: [{ name: "foo" }] })'
 
 # Потребители символа
-npm run mcp:cli -- 'callers({ queries: [{ file: "a.js", symbol: "foo" }] })'
+symboltrail query 'callers({ queries: [{ file: "a.js", symbol: "foo" }] })'
 
 # Исходящие вызовы
-npm run mcp:cli -- 'callees({ queries: [{ file: "a.js", symbol: "foo" }] })'
+symboltrail query 'callees({ queries: [{ file: "a.js", symbol: "foo" }] })'
 
 # Область проекта
-npm run mcp:cli -- 'map({ queries: [{ prefix: "code-index" }] })'
+symboltrail query 'map({ queries: [{ prefix: "code-index" }] })'
 
 # Циклы импортов
-npm run mcp:cli -- 'cycles({ queries: [{}] })'
+symboltrail query 'cycles({ queries: [{}] })'
 
 # Кандидаты в неиспользуемые объявления
-npm run mcp:cli -- 'dead({ queries: [{}] })'
+symboltrail query 'dead({ queries: [{}] })'
 
 # Связи изменённых объявлений и git diff для указанных файлов
-npm run mcp:cli -- 'review({ queries: [{ files: ["a.js"] }] })'
+symboltrail query 'review({ queries: [{ files: ["a.js"] }] })'
 ```
 
-В `queries` допустимы 1–8 запросов одного метода. Если ответ содержит `page`,
-скопируй вызов продолжения из него без изменений.
+```sh
+# Аналогично командам через symboltrail query
+npm run mcp:cli --help
 
-## Структура
-
-```text
-.SymbolTrail/
-  index-roots.json          пути проектов и активный набор
-  skills/                   навыки агентов и справочники
-  db/<набор>/index.sqlite    создаётся после индексации
-src/
-  index.ts                  запуск индексатора
-  cli/                      аргументы, логи и watch
-  code-index/               файловый граф, факты, Git и конвейер в run/
-  sqlite/                   чтение и запись SQLite
-  mcp-graph/                MCP-сервер, карточки и CLI в cli/
-web/ui/
-  src/                      веб-интерфейс
-  server/                   HTTP API интерфейса
-  vite.config.ts            запуск Vite и API
-setup/                      установка навыков и MCP
-tests/                      проверки
-openspec/                   конфигурация и схемы OpenSpec
-package.json                команды и зависимости
+npm run mcp:cli 'find({ queries: [{ name: "foo" }] })'
 ```
 
-## Документация разделов
-
-- [Intra: разбор одного файла](src/code-index/lang/README.md) — `src/code-index/lang/`.
-- [Файловый граф и индекс](src/code-index/README.md) — `src/code-index/` и `src/index.ts`.
-- [MCP и CLI](src/mcp-graph/README.md) — `src/mcp-graph/`.
-- [База индекса SQLite](src/sqlite/README.md) — `src/sqlite/`.
+- Путь `file` считается от корня исходников. При `sourceRoot: "src"` файл `src/a.js` задаётся как `a.js`.
+- Для выбора репозитория передай `repo` с именем из `roots[].name`.
+- В `queries` допустимы 1–8 запросов одного метода. Если ответ содержит `page`, скопируй вызов продолжения без изменений.

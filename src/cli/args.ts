@@ -1,7 +1,7 @@
 import * as path from "path";
 import { readJson } from "./io.ts";
+import { indexCatalogPath, indexHome } from "../index-home.ts";
 import {
-  INDEX_ROOTS_FILE,
   parseCatalog,
   resolveWorld,
   worldByRepoName,
@@ -29,8 +29,10 @@ function splitRootsEnv(raw: string): string[] {
 }
 
 export function toRootInputs(roots: DurableRoot[]): RootInput[] {
+  const base = path.dirname(indexHome());
+
   return roots.map((r) => {
-    const input: RootInput = { path: resolvePath(r.path) };
+    const input: RootInput = { path: path.resolve(base, r.path.trim()) };
 
     if (r.name) input.name = r.name;
 
@@ -107,7 +109,7 @@ export function collectRun(): IndexRun {
       return runFromPaths(parts.map((item) => resolvePath(item)));
   }
 
-  const catalog = parseCatalog(readJson(INDEX_ROOTS_FILE));
+  const catalog = parseCatalog(readJson(indexCatalogPath()));
   const repoName = process.env.FILEGRAPH_REPO?.trim();
 
   if (repoName) {

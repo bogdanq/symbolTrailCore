@@ -5,7 +5,7 @@ import {
   type IndexRun,
 } from "../../../cli/args.ts";
 import { readJson } from "../../../cli/io.ts";
-import { INDEX_ROOTS_FILE } from "../storage/index-meta-write.ts";
+import { indexCatalogPath } from "../../../index-home.ts";
 import {
   createIndexRequest,
   index,
@@ -28,7 +28,7 @@ class WatchIndexController {
   private run = collectRun();
   private stopping = false;
   private needsRebuild = false;
-  private readonly catalog = path.resolve(INDEX_ROOTS_FILE);
+  private readonly catalog = indexCatalogPath();
   private readonly indexer = createIndexer({ settings: cliIndexOptions() });
   private readonly publication = new AbortController();
 

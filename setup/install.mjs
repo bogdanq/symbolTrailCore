@@ -3,6 +3,7 @@ import {
   copyFileSync,
   cpSync,
   existsSync,
+  linkSync,
   lstatSync,
   mkdirSync,
   readFileSync,
@@ -10,6 +11,7 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { randomUUID, createHash } from "node:crypto";
@@ -101,6 +103,14 @@ function configText(text, file, server, toml) {
     legacy === undefined ? {} : record(legacy, `${key}.${LEGACY_SERVER_NAME}`);
 
   const nextServer = { ...legacyOptions, ...currentOptions, ...server };
+
+  if (server.env) {
+    nextServer.env = {
+      ...legacyOptions.env,
+      ...currentOptions.env,
+      ...server.env,
+    };
+  }
 
   if (
     legacy === undefined &&
@@ -269,8 +279,52 @@ function installOpenSpec(plan) {
   );
 }
 
+function ensureIndexCatalog(home, project) {
+  const file = path.join(home, "index-roots.json");
+
+  if (statSync(file, { throwIfNoEntry: false })?.isFile()) return file;
+
+  // Имя должно совпадать с именем набора при запуске index с путём.
+  const name =
+    path.basename(project).replace(/[^A-Za-z0-9._-]/g, "-") || "root";
+
+  const catalog = {
+    active: name,
+    db: [{ root: name, roots: [{ name, path: project, sourceRoot: "src" }] }],
+  };
+
+  mkdirSync(home, { recursive: true });
+
+  const temporary = `${file}.${randomUUID()}.tmp`;
+
+  try {
+    writeFileSync(
+      temporary,
+      `${JSON.stringify(
+        catalog,
+        null,
+        2,
+      )}\n`,
+      { mode: 0o600 },
+    );
+
+    linkSync(temporary, file);
+  }
+
+  catch (error) {
+    if (error.code !== "EEXIST" || !statSync(file).isFile()) throw error;
+  }
+
+  finally {
+    rmSync(temporary, { force: true });
+  }
+
+  return file;
+}
+
 export async function install(options) {
-  const { root, project, agents, skillsDir } = options;
+  const { root, project, agents, skillsDir, launcher } = options;
+  const indexHome = launcher ? process.env.SYMBOLTRAIL_HOME : undefined;
 
   const skillsRoots = [
     ...new Set(
@@ -286,15 +340,23 @@ export async function install(options) {
     randomUUID(),
   );
 
-  const server = {
-    command: "node",
-    args: [
-      "--import",
-      pathToFileURL(path.join(root, "node_modules/tsx/dist/loader.mjs")).href,
-      path.join(root, "src/mcp-graph/index.ts"),
-    ],
-    cwd: root,
-  };
+  const server = launcher
+    ? {
+        command: process.execPath,
+        args: [launcher, "mcp"],
+        env: { SYMBOLTRAIL_HOME: indexHome },
+        cwd: project,
+      }
+    : {
+        command: "node",
+        args: [
+          "--import",
+          pathToFileURL(path.join(root, "node_modules/tsx/dist/loader.mjs"))
+            .href,
+          path.join(root, "src/mcp-graph/index.ts"),
+        ],
+        cwd: root,
+      };
 
   localPath(project, backupRoot);
 
@@ -340,6 +402,11 @@ export async function install(options) {
   );
 
   const openSpec = options.includeOpenSpec ? planOpenSpec(root, project) : null;
+
+  if (indexHome) {
+    const catalog = ensureIndexCatalog(indexHome, options.index ?? project);
+    console.log(`Каталог индексов: ${catalog}`);
+  }
 
   function backup(file) {
     const destination = path.join(backupRoot, path.relative(project, file));

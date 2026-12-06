@@ -1,6 +1,7 @@
 /** Жизненный цикл потока: подтверждённое закрытие либо обязательная остановка. */
 import { Worker } from "node:worker_threads";
 import { workerExecArgv } from "../jobs/pool.ts";
+import { runtimeEntry } from "../../../runtime-entry.ts";
 import type { SemanticResponse } from "./protocol.ts";
 import type { SemanticWorkerChannel } from "./worker-dispatch.ts";
 import { packSemanticContext } from "../transport/semantic-context.ts";
@@ -8,8 +9,14 @@ import { packSemanticContext } from "../transport/semantic-context.ts";
 const SHUTDOWN_WAIT_MS = 5000;
 
 export function startSemanticThread(heapBytes?: number): Worker {
-  // @ts-expect-error tsx исполняет исходник как ESM при общем tsconfig CommonJS.
-  return new Worker(new URL("./worker-bootstrap.mjs", import.meta.url), {
+  const entry = runtimeEntry(
+    // @ts-ignore — настройки CommonJS, выполнение через ESM.
+    import.meta.url,
+    "./worker-bootstrap.mjs",
+    "./thread-worker.mjs",
+  );
+
+  return new Worker(entry, {
     execArgv: workerExecArgv(),
     ...(heapBytes === undefined
       ? {}

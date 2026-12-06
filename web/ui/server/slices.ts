@@ -1,10 +1,9 @@
 import fs from "node:fs";
-import path from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { promisify } from "node:util";
 import { constants, gzip } from "node:zlib";
 import {
-  indexDbRelative,
+  indexDbPath,
   missingDbError,
   schemaMismatchError,
 } from "../../../src/sqlite/db-path.ts";
@@ -381,7 +380,7 @@ function run<T>(world: string, read: (db: IndexDb) => T): Ok<T> | Err {
   let dbPath: string;
 
   try {
-    dbPath = path.resolve(repoRoot, indexDbRelative(world));
+    dbPath = indexDbPath(world, repoRoot);
   }
 
   catch {

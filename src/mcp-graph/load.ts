@@ -2,18 +2,18 @@
 import * as fs from "fs";
 import * as path from "path";
 import { fileURLToPath } from "url";
+import { indexCatalogPath } from "../index-home.ts";
 import type { FactsMap, LibCard } from "../code-index/fact-graph/index";
 import type { ChunkMap } from "../code-index/chunk";
 import type { GitMap, IssueMap } from "../code-index/git";
 import type { IndexRoot } from "../code-index/file-graph/types";
 import {
-  INDEX_ROOTS_FILE,
   parseCatalog,
   resolveWorld,
   type IndexCatalog,
 } from "../code-index/run/storage/index.ts";
 import {
-  indexDbRelative,
+  indexDbPath,
   listRepos,
   missingDbError,
   openIndexRead,
@@ -64,7 +64,7 @@ function errorText(err: unknown, fallback: string): string {
 
 /** `FILEGRAPH_SET` или `active`. Нет каталога и нет `FILEGRAPH_SET` — ошибка, не чужая база. */
 function catalogDbPath(): string | { error: string } {
-  const file = path.join(ROOT, INDEX_ROOTS_FILE);
+  const file = indexCatalogPath(ROOT);
   let raw: unknown;
 
   try {
@@ -93,7 +93,7 @@ function catalogDbPath(): string | { error: string } {
     if (!setName) return { error: NO_WORLD_ERROR };
 
     try {
-      return path.join(ROOT, indexDbRelative(setName));
+      return indexDbPath(setName, ROOT);
     }
 
     catch (err) {
@@ -108,7 +108,7 @@ function catalogDbPath(): string | { error: string } {
   try {
     const world = resolveWorld(catalog, name);
 
-    return path.join(ROOT, indexDbRelative(world.root));
+    return indexDbPath(world.root, ROOT);
   }
 
   catch (err) {
