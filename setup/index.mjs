@@ -19,9 +19,10 @@ function help() {
                       По умолчанию .cursor/skills, .codex/skills или
                       .gigacode/skills — для выбранного редактора.
   --index <путь>      Построить индекс указанного проекта после установки.
+  --openspec          Перенести конфигурацию, схемы и шаблоны OpenSpec.
   --help              Показать справку.
 
-setup копирует скиллы, шаблоны и YAML OpenSpec и записывает MCP-конфигурацию.
+По умолчанию setup копирует скиллы и записывает MCP-конфигурацию.
 Отличающиеся файлы OpenSpec нужно объединить вручную или с помощью агента.
 Сервер запускает редактор.
 Зависимости индексатора нужно установить отдельно до запуска setup.
@@ -37,10 +38,17 @@ function optionsFrom(args) {
     agents: "auto",
     skillsDir: null,
     index: null,
+    includeOpenSpec: false,
   };
 
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index];
+
+    if (arg === "--openspec") {
+      options.includeOpenSpec = true;
+
+      continue;
+    }
 
     if (["--project", "--agent", "--skills-dir", "--index"].includes(arg)) {
       const value = args[index + 1];
@@ -58,7 +66,9 @@ function optionsFrom(args) {
       if (arg === "--skills-dir") options.skillsDir = value;
 
       if (arg === "--index") options.index = path.resolve(value);
-    } else {
+    }
+
+    else {
       throw new Error(`Неизвестный параметр: ${arg}. См. --help.`);
     }
   }
@@ -76,11 +86,17 @@ function optionsFrom(args) {
     );
 
     if (options.agents.length === 0) options.agents = [...editors];
-  } else if (options.agents === "all") {
+  }
+
+  else if (options.agents === "all") {
     options.agents = [...editors];
-  } else {
+  }
+
+  else {
     if (selected.some((name) => !editors.includes(name))) {
-      throw new Error("--agent: допустимы cursor,codex,gigacode, all или auto.");
+      throw new Error(
+        "--agent: допустимы cursor,codex,gigacode, all или auto.",
+      );
     }
 
     options.agents = [...new Set(selected)];
@@ -135,15 +151,21 @@ async function main() {
     if (result.error) throw result.error;
 
     if (result.status !== 0) throw new Error("Не удалось построить индекс.");
-  } else {
-    console.log("Индекс создаётся отдельно: npm run filegraph -- <путь к проекту>.");
+  }
+
+  else {
+    console.log(
+      "Индекс создаётся отдельно: npm run filegraph -- <путь к проекту>.",
+    );
   }
 
   console.log("Готово. Перезапустите редактор или сессию агента.");
 }
 
 main().catch((error) => {
-  console.error(`setup: ${error instanceof Error ? error.message : String(error)}`);
+  console.error(
+    `setup: ${error instanceof Error ? error.message : String(error)}`,
+  );
 
   process.exitCode = 1;
 });

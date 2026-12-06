@@ -339,7 +339,7 @@ export async function install(options) {
     }),
   );
 
-  const openSpec = planOpenSpec(root, project);
+  const openSpec = options.includeOpenSpec ? planOpenSpec(root, project) : null;
 
   function backup(file) {
     const destination = path.join(backupRoot, path.relative(project, file));
@@ -407,7 +407,7 @@ export async function install(options) {
     }
   }
 
-  installOpenSpec(openSpec);
+  if (openSpec) installOpenSpec(openSpec);
 
   console.log(`Проект: ${project}`);
 

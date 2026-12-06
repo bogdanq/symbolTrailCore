@@ -8,19 +8,21 @@
 npm run setup -- --project /absolute/path/to/project --agent codex
 npm run setup -- --project /absolute/path/to/project --agent codex,cursor
 npm run setup -- --project /absolute/path/to/project --agent all --index /absolute/path/to/project
+npm run setup -- --project /absolute/path/to/project --agent codex --openspec
 ```
 
 - `--project <путь>` — существующий целевой проект; по умолчанию репозиторий SymbolTrail.
 - `--agent <список>` — `codex`, `cursor`, `gigacode`, список через запятую, `all` или `auto`. По умолчанию `auto`: существующие каталоги клиентов, а при их отсутствии все три клиента.
 - `--skills-dir <путь>` — относительный каталог навыков внутри целевого проекта. По умолчанию `.<клиент>/skills`; при нескольких клиентах явный каталог общий. Абсолютный путь, корень проекта и выход за его пределы не допускаются.
 - `--index <путь>` — после настройки собрать индекс указанного существующего каталога. Этот путь может отличаться от `--project`.
+- `--openspec` — дополнительно перенести конфигурацию, схемы и шаблоны OpenSpec. По умолчанию выключен.
 - `--help` — справка без установки.
 
 `setup` не устанавливает npm-зависимости. Флаги `--vectors` и `--blame` относятся к индексатору; для такой сборки запускай `filegraph` отдельно.
 
 Установщик копирует `graph-orchestrator`, `graph-bugfix` и `symboltrail-help` из `.SymbolTrail/skills/`. В целевом проекте он записывает `.codex/config.toml`, `.cursor/mcp.json` или `.gigacode/settings.json` для выбранного клиента. Конфигурация ссылается на репозиторий SymbolTrail. После его переноса повтори настройку.
 
-Установщик переносит доступные шаблоны и YAML OpenSpec. Отличающиеся файлы OpenSpec требуют отдельного объединения. Резервные копии заменяемых файлов сохраняются в `.SymbolTrail/setup-backups/` целевого проекта.
+С флагом `--openspec` установщик копирует в целевой проект `openspec/config.yaml` и `openspec/schemas/`. При конфликте он пропускает весь перенос OpenSpec и сообщает пути для ручного объединения. Резервные копии заменяемых навыков и файлов MCP-конфигурации сохраняются в `.SymbolTrail/setup-backups/` целевого проекта.
 
 ## Индексатор и watch
 
