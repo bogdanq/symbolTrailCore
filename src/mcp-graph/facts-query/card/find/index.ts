@@ -72,7 +72,7 @@ function renderSingleFind(
   if (hit.symbol && hit.role === "decl") {
     return callersCard(src, {
       file: hit.file,
-      symbol: hit.name,
+      symbol: hit.symbol,
       line: hit.line,
       repo: hit.repo ?? args.repo,
     });

@@ -3,6 +3,7 @@ export function fileHref(world: string, repo: string, file: string): string {
     .split("/")
     .map((part) => encodeURIComponent(part))
     .join("/");
+
   const worldPart = encodeURIComponent(world);
   const repoPart = encodeURIComponent(repo);
 
@@ -15,7 +16,11 @@ export function fileLineHref(
   file: string,
   line: number | undefined,
 ): string {
-  const href = fileHref(world, repo, file);
+  const href = fileHref(
+    world,
+    repo,
+    file,
+  );
 
   if (line === undefined) {
     return href;
@@ -29,24 +34,31 @@ export function symbolHref(
   repo: string,
   file: string,
   symbol: string,
-  line: number,
+  line?: number,
 ): string {
-  const params = new URLSearchParams();
-  params.set("file", file);
-  params.set("symbol", symbol);
-  params.set("line", String(line));
+  const params = new URLSearchParams({ file, symbol });
+
+  if (line !== undefined) {
+    params.set("line", String(line));
+  }
+
   const worldPart = encodeURIComponent(world);
   const repoPart = encodeURIComponent(repo);
 
   return `/w/${worldPart}/r/${repoPart}/s?${params.toString()}`;
 }
 
-export function withTest(prev: URLSearchParams, hide: boolean): URLSearchParams {
+export function withTest(
+  prev: URLSearchParams,
+  hide: boolean,
+): URLSearchParams {
   const next = new URLSearchParams(prev);
 
   if (hide) {
     next.set("test", "0");
-  } else {
+  }
+
+  else {
     next.delete("test");
   }
 

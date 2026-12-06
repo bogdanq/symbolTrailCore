@@ -25,7 +25,7 @@ export function DeclPageView({ model }: { model: DeclPageModel }) {
   }
 
   if (model.status === "empty") {
-    return <ScreenEmpty className="min-h-0 flex-1" text="пусто" />;
+    return <ScreenEmpty className="min-h-0 flex-1" text="вершины не найдены" />;
   }
 
   return (

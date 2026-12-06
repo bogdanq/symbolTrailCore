@@ -10,7 +10,7 @@ it("renders graph changes and panning while leaving an idle scene untouched", as
   await h.render(props);
   h.frame();
   assert.equal(h.stats.renders, 1);
-  assert.deepEqual(new Set(h.stats.edgeColors), new Set(["94a3b8"]));
+  assert.deepEqual(new Set(h.stats.edgeColors), new Set(["d1d5db"]));
 
   assert.ok(
     h.stats.visibleNodes > 0 && h.stats.visibleNodes < props.nodes.length / 4,
@@ -62,10 +62,13 @@ it("reuses buffers for selection, zoom and context restoration", async (t) => {
   assert.deepEqual(new Set(h.stats.edgeColors), new Set(["b45309", "0f766e"]));
   assert.deepEqual(h.stats.meshIds, meshIds);
   await zoom(h, "ближе");
+  h.frame();
+  assert.equal(h.stats.renders, 3);
+  assert.equal(h.stats.edgeColorUpdates, 0);
+  assert.deepEqual(h.stats.meshIds, meshIds);
   await settle(h);
   h.frame();
   assert.equal(h.stats.renders, 3);
-  assert.deepEqual(h.stats.meshIds, meshIds);
   h.canvas().dispatchEvent(new h.window.Event("webglcontextrestored"));
   h.frame();
   assert.equal(h.stats.renders, 4);

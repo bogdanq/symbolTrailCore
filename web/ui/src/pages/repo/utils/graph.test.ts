@@ -46,7 +46,9 @@ it("nests directory navigation targets under their actual repository", () => {
     path: "lib",
   });
 
-  assert.deepEqual(graph.edges, [{ from: source?.id, to: target.id }]);
+  assert.deepEqual(graph.edges, [
+    { from: source?.id, to: target.id, kind: "import" },
+  ]);
 
   const laid = layoutGraph(graph.nodes);
 

@@ -1,10 +1,16 @@
-import type { ChainRow } from "@/api/chain/types";
+import type { ChainRow, PropertyContract } from "@/api/chain/types";
+import {
+  declarationAt,
+  indexDeclarations,
+  isGraphUse,
+  type UseRole,
+} from "@/shared/utils/graph-relations";
 
 export type ChainNode = {
   symbol: string;
   file: string;
   line: number;
-  role: "decl" | "call" | "ref";
+  role: ChainRow["role"];
   depth: number;
   originRepo: string | null;
 };
@@ -12,13 +18,8 @@ export type ChainNode = {
 type ChainLink = {
   from: string;
   to: string;
-  role: "call" | "ref";
-};
-
-type DeclSpan = {
-  symbol: string;
-  lineStart: number;
-  lineEnd: number;
+  role: UseRole;
+  site: { name: string; line: number };
 };
 
 type Place = {
@@ -29,7 +30,8 @@ type Place = {
 type StepLink = {
   from: string;
   to: string;
-  role: "call" | "ref";
+  role: UseRole;
+  name: string;
   originRepo: string | null;
   originFile: string | null;
   file: string;
@@ -39,26 +41,10 @@ type StepLink = {
 type Reach = {
   symbol: string;
   depth: number;
-  role: "decl" | "call" | "ref";
+  role: ChainRow["role"];
   originRepo: string | null;
   via: StepLink | null;
 };
-
-function fileKey(file: string, repo: string): string {
-  return `${repo}\0${file}`;
-}
-
-function isStep(row: ChainRow): boolean {
-  if (row.originSymbol === null || row.originSymbol === "") {
-    return false;
-  }
-
-  if (row.role === "call") {
-    return true;
-  }
-
-  return row.role === "ref" && row.access === "read";
-}
 
 function preferPlace(current: Place | undefined, row: ChainRow): Place {
   if (current === undefined) {
@@ -74,31 +60,6 @@ function preferPlace(current: Place | undefined, row: ChainRow): Place {
   }
 
   return current;
-}
-
-function narrowest(decls: readonly DeclSpan[], line: number): DeclSpan | null {
-  let best: DeclSpan | null = null;
-
-  for (const decl of decls) {
-    if (line < decl.lineStart || line > decl.lineEnd) {
-      continue;
-    }
-
-    if (best === null) {
-      best = decl;
-
-      continue;
-    }
-
-    const span = decl.lineEnd - decl.lineStart;
-    const bestSpan = best.lineEnd - best.lineStart;
-
-    if (span < bestSpan || (span === bestSpan && decl.symbol < best.symbol)) {
-      best = decl;
-    }
-  }
-
-  return best;
 }
 
 function otherEnd(link: StepLink, symbol: string): string {
@@ -172,56 +133,25 @@ function placeOf(
   return { file: "", line: 0 };
 }
 
-export function buildChain(
+function chainSteps(
   rows: readonly ChainRow[],
-  rootSymbol: string,
-  maxDepth?: number,
-): { nodes: ChainNode[]; links: ChainLink[] } {
-  const spans = new Map<string, DeclSpan[]>();
-  const declPlace = new Map<string, Place>();
-
-  for (const row of rows) {
-    if (row.role !== "decl") {
-      continue;
-    }
-
-    declPlace.set(row.symbol, preferPlace(declPlace.get(row.symbol), row));
-
-    if (!Number.isFinite(row.lineStart) || !Number.isFinite(row.lineEnd)) {
-      continue;
-    }
-
-    const lineStart = row.lineStart;
-    const lineEnd = row.lineEnd;
-
-    if (lineStart === null || lineEnd === null) {
-      continue;
-    }
-
-    const key = fileKey(row.file, row.repo);
-    const list = spans.get(key) ?? [];
-    list.push({ symbol: row.symbol, lineStart, lineEnd });
-    spans.set(key, list);
-  }
-
+  byFile: ReadonlyMap<string, readonly ChainRow[]>,
+): StepLink[] {
   const steps: StepLink[] = [];
   const seenStep = new Set<string>();
 
   for (const row of rows) {
-    if (!isStep(row) || row.originSymbol === null) {
+    if (!isGraphUse(row)) {
       continue;
     }
 
-    const decl = narrowest(
-      spans.get(fileKey(row.file, row.repo)) ?? [],
-      row.line,
-    );
+    const decl = declarationAt(byFile, row);
 
     if (decl === null) {
       continue;
     }
 
-    const role = row.role === "call" ? "call" : "ref";
+    const role = row.role;
     const key = `${decl.symbol}\0${row.originSymbol}\0${role}`;
 
     if (seenStep.has(key)) {
@@ -234,6 +164,7 @@ export function buildChain(
       from: decl.symbol,
       to: row.originSymbol,
       role,
+      name: row.name,
       originRepo: row.originRepo,
       originFile: row.originFile,
       file: row.file,
@@ -241,19 +172,16 @@ export function buildChain(
     });
   }
 
+  return steps;
+}
+
+function indexSteps(steps: readonly StepLink[]) {
   const originPlace = new Map<string, Place>();
-
-  for (const step of steps) {
-    if (originPlace.has(step.to)) {
-      continue;
-    }
-
-    originPlace.set(step.to, stepPlace(step));
-  }
-
   const adjacent = new Map<string, StepLink[]>();
 
   for (const step of steps) {
+    if (!originPlace.has(step.to)) originPlace.set(step.to, stepPlace(step));
+
     const fromList = adjacent.get(step.from) ?? [];
     fromList.push(step);
     adjacent.set(step.from, fromList);
@@ -267,34 +195,30 @@ export function buildChain(
     adjacent.set(step.to, toList);
   }
 
-  if (!declPlace.has(rootSymbol) && !adjacent.has(rootSymbol)) {
-    return { nodes: [], links: [] };
-  }
+  return { adjacent, originPlace };
+}
 
-  const visited = new Set<string>([rootSymbol]);
+function walkChain(
+  adjacent: ReadonlyMap<string, readonly StepLink[]>,
+  rootSymbol: string,
+  maxDepth: number | undefined,
+): Map<string, Reach> {
+  const root: Reach = {
+    symbol: rootSymbol,
+    depth: 0,
+    role: "decl",
+    originRepo: null,
+    via: null,
+  };
 
-  const queue: Reach[] = [
-    {
-      symbol: rootSymbol,
-      depth: 0,
-      role: "decl",
-      originRepo: null,
-      via: null,
-    },
-  ];
+  const reached = new Map([[rootSymbol, root]]);
+  const queue = [root];
 
-  const reached: Reach[] = [];
-  let head = 0;
+  for (const current of queue) {
+    const depth = current.depth + 1;
 
-  while (head < queue.length) {
-    const current = queue[head];
-    head += 1;
+    if (maxDepth !== undefined && depth > maxDepth) continue;
 
-    if (current === undefined) {
-      continue;
-    }
-
-    reached.push(current);
     const links = adjacent.get(current.symbol) ?? [];
 
     const ordered = [...links].sort((left, right) =>
@@ -307,31 +231,80 @@ export function buildChain(
 
     for (const link of ordered) {
       const neighbor = otherEnd(link, current.symbol);
-      const depth = current.depth + 1;
 
-      if (visited.has(neighbor)) {
-        continue;
-      }
+      if (reached.has(neighbor)) continue;
 
-      if (maxDepth !== undefined && depth > maxDepth) {
-        continue;
-      }
-
-      visited.add(neighbor);
-
-      queue.push({
+      const next = {
         symbol: neighbor,
         depth,
         role: link.role,
         originRepo: neighbor === link.to ? link.originRepo : null,
         via: link,
-      });
+      };
+
+      reached.set(neighbor, next);
+      queue.push(next);
     }
   }
 
+  return reached;
+}
+
+export function buildChain(
+  rows: readonly ChainRow[],
+  rootSymbol: string,
+  maxDepth?: number,
+  {
+    byFile,
+    bySymbol,
+  }: ReturnType<typeof indexDeclarations> = indexDeclarations(rows),
+  contract?: PropertyContract,
+): { nodes: ChainNode[]; links: ChainLink[] } {
+  const declPlace = new Map<string, Place>();
+
+  for (const file of byFile.values()) {
+    for (const row of file) {
+      declPlace.set(row.symbol, preferPlace(declPlace.get(row.symbol), row));
+    }
+  }
+
+  const steps = chainSteps(rows, byFile);
+
+  if (
+    contract &&
+    contract.symbol !== rootSymbol &&
+    !steps.some(
+      ({ from, to, role }) =>
+        from === rootSymbol && to === contract.symbol && role === "type",
+    )
+  ) {
+    steps.push({
+      from: rootSymbol,
+      to: contract.symbol,
+      role: "type",
+      name: contract.keyName,
+      file: contract.keyFile,
+      line: contract.keyLine,
+      originRepo: contract.repo,
+      originFile: contract.file,
+    });
+  }
+
+  const { adjacent, originPlace } = indexSteps(steps);
+
+  if (!bySymbol.has(rootSymbol) && !adjacent.has(rootSymbol)) {
+    return { nodes: [], links: [] };
+  }
+
+  const reached = walkChain(
+    adjacent,
+    rootSymbol,
+    maxDepth,
+  );
+
   const nodes: ChainNode[] = [];
 
-  for (const item of reached) {
+  for (const item of reached.values()) {
     const place = placeOf(
       item.symbol,
       item.via,
@@ -352,11 +325,16 @@ export function buildChain(
   const links: ChainLink[] = [];
 
   for (const step of steps) {
-    if (!visited.has(step.from) || !visited.has(step.to)) {
+    if (!reached.has(step.from) || !reached.has(step.to)) {
       continue;
     }
 
-    links.push({ from: step.from, to: step.to, role: step.role });
+    links.push({
+      from: step.from,
+      to: step.to,
+      role: step.role,
+      site: { name: step.name, line: step.line },
+    });
   }
 
   return { nodes, links };

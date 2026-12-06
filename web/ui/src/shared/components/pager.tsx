@@ -4,6 +4,7 @@ import { surface } from "@/shared/constants/surface";
 import { usePager } from "@/shared/hooks/use-pager";
 import type { PagerModel } from "@/shared/types/table";
 import { cn } from "@/shared/utils/cn";
+import { formatNumber } from "@/shared/utils/format";
 
 type PagerProps = PagerModel & {
   className?: string;
@@ -23,7 +24,7 @@ export function Pager({ className, ...props }: PagerProps) {
         назад
       </Button>
       <span className="text-[13px] text-gray-500">
-        {pager.current + 1} / {pager.pageCount}
+        {formatNumber(pager.current + 1)} / {formatNumber(pager.pageCount)}
       </span>
       <Button
         type="button"

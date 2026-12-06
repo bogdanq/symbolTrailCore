@@ -1,5 +1,7 @@
 const KB = 1024;
 const MB = 1024 * 1024;
+const numberFormatter = new Intl.NumberFormat("ru-RU");
+
 const MONTHS = [
   "янв",
   "фев",
@@ -14,6 +16,10 @@ const MONTHS = [
   "ноя",
   "дек",
 ] as const;
+
+export function formatNumber(value: number | null | undefined): string {
+  return value == null ? "…" : numberFormatter.format(value);
+}
 
 export function formatSnapshot(iso: string | null): string {
   if (!iso) {
@@ -39,7 +45,7 @@ export function formatSnapshot(iso: string | null): string {
 
 export function formatBytes(bytes: number): string {
   if (bytes < KB) {
-    return `${bytes} Б`;
+    return `${formatNumber(bytes)} Б`;
   }
 
   if (bytes < MB) {
@@ -51,7 +57,6 @@ export function formatBytes(bytes: number): string {
 
 function round1(value: number): string {
   const rounded = Math.round(value * 10) / 10;
-  const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 
-  return text.replace(".", ",");
+  return formatNumber(rounded);
 }

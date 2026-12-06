@@ -15,6 +15,34 @@ export const repoRoot = path.resolve(
 
 export type SqlInt = number | bigint | null;
 
+export function graphUsage(alias: "f" | "c"): string {
+  return `(${alias}.role IN ('call', 'type')
+    OR (${alias}.role = 'ref' AND ${alias}.access = 'read'))`;
+}
+
+export function readFactStrings(
+  db: IndexDb,
+  ids: ReadonlySet<number>,
+): Map<number, string> {
+  if (ids.size === 0) return new Map();
+
+  const rows = db
+    .prepare<[string], { id: number; value: string }>(
+      "SELECT id, value FROM fact_string WHERE id IN (SELECT value FROM json_each(?))",
+    )
+    .all(JSON.stringify([...ids]));
+
+  return new Map(rows.map(({ id, value }) => [id, value]));
+}
+
+export function registerSearchLower(db: IndexDb): void {
+  db.function(
+    "search_lower",
+    { deterministic: true },
+    (value: unknown) => (typeof value === "string" ? value.toLowerCase() : ""),
+  );
+}
+
 export type NotFound = {
   message: string;
 };

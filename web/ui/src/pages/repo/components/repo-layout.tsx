@@ -2,10 +2,10 @@ import { Blocks } from "@/shared/components/blocks";
 import { Crumbs } from "@/shared/components/crumbs";
 import { HideTest } from "@/shared/components/hide-test";
 import { Input } from "@/shared/components/input";
+import { useDebouncedInput } from "@/shared/hooks/use-debounced-input";
 import { cn } from "@/shared/utils/cn";
 
 import type { RepoBody } from "../types/page";
-import { usePrefixInput } from "../hooks/use-prefix-input";
 import { RepoCanvasView } from "./repo-canvas";
 import { RepoDrawers } from "./repo-drawers";
 import { RepoFileTable } from "./repo-file-table";
@@ -18,7 +18,7 @@ export function RepoLayout({
   className?: string;
   body: RepoBody;
 }) {
-  const prefixInput = usePrefixInput(body.prefix, body.onPrefix);
+  const prefixInput = useDebouncedInput(body.prefix, body.onPrefix);
 
   return (
     <div

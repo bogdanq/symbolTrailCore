@@ -5,6 +5,7 @@ export type LayoutPoint = {
   x: number;
   y: number;
   span: number;
+  depth?: number;
 };
 
 export type LayoutFrame = {

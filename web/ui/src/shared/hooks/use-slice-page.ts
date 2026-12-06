@@ -7,6 +7,7 @@ import { useQueryRetry } from "./use-query-retry";
 export function useSlicePage<Row, Result extends Page<Row> = Page<Row>>(
   key: readonly string[],
   read: (page: number, pageSize: number) => Promise<Result>,
+  enabled = true,
 ) {
   const scope = JSON.stringify(key);
   const [position, setPosition] = useState({ scope, page: 0 });
@@ -16,6 +17,7 @@ export function useSlicePage<Row, Result extends Page<Row> = Page<Row>>(
   const query = useQuery({
     queryKey: [...key, page, DEFAULT_PAGE_SIZE],
     queryFn: () => read(page, DEFAULT_PAGE_SIZE),
+    enabled,
   });
 
   const lastPage = pageCountOf(query.data?.total ?? 0, DEFAULT_PAGE_SIZE) - 1;

@@ -6,7 +6,11 @@ import type { DataColumn } from "@/shared/components/data-table";
 import { surface } from "@/shared/constants/surface";
 import type { TableSort } from "@/shared/types/table";
 import { cn } from "@/shared/utils/cn";
-import { formatBytes, formatSnapshot } from "@/shared/utils/format";
+import {
+  formatBytes,
+  formatNumber,
+  formatSnapshot,
+} from "@/shared/utils/format";
 
 type RepoTableProps = {
   className?: string;
@@ -59,19 +63,19 @@ function columnsOf(world: string): DataColumn<RepoTableRow>[] {
       id: "files",
       header: "файлы",
       sortValue: (row) => row.files,
-      cell: (row) => String(row.files),
+      cell: (row) => formatNumber(row.files),
     },
     {
       id: "fanIn",
       header: "внешний fanIn",
       sortValue: (row) => row.fanIn,
-      cell: (row) => String(row.fanIn),
+      cell: (row) => formatNumber(row.fanIn),
     },
     {
       id: "sha",
       header: "число sha",
       sortValue: (row) => row.shaCount,
-      cell: (row) => String(row.shaCount),
+      cell: (row) => formatNumber(row.shaCount),
     },
     {
       id: "bytes",

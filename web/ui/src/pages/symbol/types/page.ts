@@ -4,7 +4,7 @@ import type { DrawerFeedback } from "@/shared/types/drawer";
 import type { openedOnLine } from "@/shared/utils/opened";
 import type { windowLines } from "@/shared/utils/window";
 import type { useGraphSlice } from "@/shared/hooks/use-graph-slice";
-import type { ChainNode } from "../utils/chain";
+import type { SymbolDrawerModel } from "@/shared/hooks/use-symbol-drawer";
 
 type SymbolCounts = {
   fanIn: number;
@@ -32,12 +32,7 @@ export type SymbolPageBody = {
     lines: ReturnType<typeof windowLines>;
     opened: ReturnType<typeof openedOnLine>;
   };
-  drawer: {
-    title: string;
-    row: ChainNode;
-    href: string;
-    onClose: () => void;
-  } | null;
+  drawer: SymbolDrawerModel | null;
 };
 
 export type SymbolTab = "places" | "commits" | "similar";

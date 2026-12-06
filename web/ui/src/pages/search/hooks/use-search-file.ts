@@ -4,7 +4,8 @@ import { useNavigate } from "react-router-dom";
 import { fetchSearchSource } from "@/api/search/client";
 import type { FileGroup } from "@/api/search/types";
 import { SOURCE_PAGE_SIZE } from "@/api/source/types";
-import { hrefForHit } from "@/shared/search/query";
+import { useQueryRetry } from "@/shared/hooks/use-query-retry";
+import { hrefForHit, searchOpensFile } from "@/shared/search/query";
 import type { QueryToken } from "@/shared/types/search";
 
 export function useSearchFile(
@@ -15,16 +16,10 @@ export function useSearchFile(
 ) {
   const navigate = useNavigate();
 
-  const opened =
-    tokens.some(
-      (token) => token.kind === "world" && token.value === group.world,
-    ) &&
-    tokens.some(
-      (token) => token.kind === "repo" && token.value === group.repo,
-    ) &&
-    tokens.some((token) => token.kind === "file" && token.value === group.path);
+  const opened = searchOpensFile(tokens, group);
 
   const pageSize = SOURCE_PAGE_SIZE;
+  const firstPage = Math.floor((Math.max(1, activeLine) - 1) / pageSize);
 
   const scope = JSON.stringify([
     group.world,
@@ -35,13 +30,10 @@ export function useSearchFile(
 
   const [position, setPosition] = useState({
     scope,
-    page: Math.floor((Math.max(1, activeLine) - 1) / pageSize),
+    page: firstPage,
   });
 
-  const page =
-    position.scope === scope
-      ? position.page
-      : Math.floor((Math.max(1, activeLine) - 1) / pageSize);
+  const page = position.scope === scope ? position.page : firstPage;
 
   const onPage = useCallback(
     (next: number) => setPosition({ scope, page: next }),
@@ -82,9 +74,7 @@ export function useSearchFile(
     [navigate, tokens, group, unused],
   );
 
-  const retry = useCallback(() => {
-    void source.refetch();
-  }, [source.refetch]);
+  const retry = useQueryRetry(source);
 
   const lines = useMemo(
     () => group.hits.map((hit) => ({ line: hit.line, text: hit.text })),

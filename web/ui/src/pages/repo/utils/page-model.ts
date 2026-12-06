@@ -36,6 +36,7 @@ export function canvasModel(
     nodes: view === "heat" ? [] : graph.nodes,
     edges: view === "heat" ? [] : graph.edges,
     heat: view === "heat" ? points : [],
+    ...(view === "map" ? { trace: "map" as const } : {}),
     selected,
     onSelect,
   };

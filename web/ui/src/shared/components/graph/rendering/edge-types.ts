@@ -19,6 +19,7 @@ export type LocatedEdge = {
   shift: number;
   spread: number;
   shaft: number;
+  shaftsPerPart: number;
   head: number;
 };
 
@@ -27,7 +28,12 @@ export type GraphEdgeStyle = {
   selected: string | null;
   scale: (id: string) => number;
   paint: (edge: CanvasEdge) => Color;
+  raised?: (edge: CanvasEdge) => boolean;
 };
+
+export type EdgeLabelSpan = Pick<Segment, "x1" | "y1" | "x2" | "y2">;
+
+export type EdgeAnchor = EdgeLabelSpan & { text: string };
 
 export type EdgeBox = {
   x: number;

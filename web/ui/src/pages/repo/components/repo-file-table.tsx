@@ -9,6 +9,7 @@ import { surface } from "@/shared/constants/surface";
 import type { RemoteTableModel } from "@/shared/types/table";
 import { fileHref } from "@/shared/utils/address";
 import { cn } from "@/shared/utils/cn";
+import { formatNumber } from "@/shared/utils/format";
 import { nodeId } from "@/shared/utils/node-id";
 
 type RepoFileTableProps = {
@@ -30,7 +31,9 @@ export function RepoFileTable({ world, href, table }: RepoFileTableProps) {
 
   return (
     <div className="flex shrink-0 flex-col gap-2">
-      <p className="text-[13px] text-gray-500">файлы {table.total}</p>
+      <p className="text-[13px] text-gray-500">
+        файлы {formatNumber(table.total)}
+      </p>
       <DataTable
         className="max-h-72 overflow-auto rounded-lg border border-gray-200 bg-white"
         rows={table.rows}
@@ -67,13 +70,13 @@ function columnsOf(world: string, href: string): DataColumn<FileTableRow>[] {
       id: "in",
       header: "входящие",
       sortValue: (row) => row.inCount,
-      cell: (row) => String(row.inCount),
+      cell: (row) => formatNumber(row.inCount),
     },
     {
       id: "out",
       header: "исходящие",
       sortValue: (row) => row.outCount,
-      cell: (row) => String(row.outCount),
+      cell: (row) => formatNumber(row.outCount),
     },
     {
       id: "prod",
@@ -81,7 +84,7 @@ function columnsOf(world: string, href: string): DataColumn<FileTableRow>[] {
       sortValue: (row) => row.prod,
       cell: (row) => (
         <Link to={href} className="text-[13px] text-blue-600">
-          {row.prod}
+          {formatNumber(row.prod)}
         </Link>
       ),
     },
@@ -91,7 +94,7 @@ function columnsOf(world: string, href: string): DataColumn<FileTableRow>[] {
       sortValue: (row) => row.test,
       cell: (row) => (
         <Link to={href} className="text-[13px] text-blue-600">
-          {row.test}
+          {formatNumber(row.test)}
         </Link>
       ),
     },

@@ -1,4 +1,9 @@
-import type { ChainRow } from "@/api/chain/types";
+import {
+  isChainAccess,
+  isChainRole,
+  isDeclKind,
+  type ChainRow,
+} from "@/api/chain/types";
 import {
   readKey,
   isObject,
@@ -9,28 +14,6 @@ import {
   optionalString,
   optionalNumber,
 } from "@/api/common/handlers";
-import type { Fact } from "../../../../../src/code-index/fact-graph/index.ts";
-
-function isChainRole(
-  value: unknown,
-): value is "decl" | "call" | "ref" | "type" {
-  return (
-    value === "decl" || value === "call" || value === "ref" || value === "type"
-  );
-}
-
-function isDeclKind(value: unknown): value is NonNullable<Fact["declKind"]> {
-  return (
-    value === "function" ||
-    value === "class" ||
-    value === "method" ||
-    value === "variable" ||
-    value === "parameter" ||
-    value === "type" ||
-    value === "type-parameter" ||
-    value === "object"
-  );
-}
 
 function optionalDeclKind(value: object): boolean {
   if (!Object.hasOwn(value, "declKind")) {
@@ -45,9 +28,7 @@ function optionalAccess(value: object): boolean {
     return true;
   }
 
-  const raw = readKey(value, "access");
-
-  return raw === "read" || raw === "write";
+  return isChainAccess(readKey(value, "access"));
 }
 
 export function isChainRow(value: unknown): value is ChainRow {
@@ -112,6 +93,13 @@ export function isChainRow(value: unknown): value is ChainRow {
   }
 
   if (!optionalNumber(value, "span_end")) {
+    return false;
+  }
+
+  if (
+    !optionalNumber(value, "name_start") ||
+    !optionalNumber(value, "call_start")
+  ) {
     return false;
   }
 

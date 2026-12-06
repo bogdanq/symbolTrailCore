@@ -55,7 +55,11 @@ function fileGraph(
         });
       }
 
-      graph.addEdge(from, to);
+      graph.addEdge(
+        from,
+        to,
+        edge.kind,
+      );
     }
   }
 
@@ -90,8 +94,7 @@ export function cycleView(
     keep.add(edge.to);
 
     edges.push({
-      from: edge.from,
-      to: edge.to,
+      ...edge,
       cycle: true,
     });
   }

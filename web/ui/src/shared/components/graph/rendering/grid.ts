@@ -50,9 +50,9 @@ export class GraphGrid {
         uThickness: { value: 0.02 },
         uColor: {
           value: new Vector3(
-            229 / 255,
-            231 / 255,
-            235 / 255,
+            237 / 255,
+            239 / 255,
+            242 / 255,
           ),
         },
       },

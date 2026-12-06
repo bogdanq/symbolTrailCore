@@ -42,6 +42,8 @@ export type DeclPageModel = {
   pageSize: number;
   sort: DeclSort;
   selected: string | null;
+  nameFilter: string;
+  onNameFilter: (value: string) => void;
   onPage: (page: number) => void;
   onSort: (sort: DeclSort) => void;
   onSelect: (id: string) => void;

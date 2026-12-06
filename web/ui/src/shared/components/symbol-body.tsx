@@ -1,11 +1,13 @@
 import { Link } from "react-router-dom";
 import type { ChainRow } from "@/api/chain/types";
 import type { SourceSlice } from "@/api/source/types";
+import { CodeSignature } from "@/shared/components/code-signature";
 import { Field } from "@/shared/components/field";
 import { SourcePane } from "@/shared/components/source-pane";
 import { surface } from "@/shared/constants/surface";
 import { symbolHref } from "@/shared/utils/address";
 import { cn } from "@/shared/utils/cn";
+import { formatNumber } from "@/shared/utils/format";
 import { openedOnLine } from "@/shared/utils/opened";
 import { windowLines } from "@/shared/utils/window";
 
@@ -60,22 +62,20 @@ export function SymbolBody({
         <Field label="репозиторий" value={decl.repo} />
         <Field label="файл" value={decl.file} mono />
         <Field label="строка" value={String(sourceLine)} />
-
-        {decl.signature ? (
-          <Field label="сигнатура" value={decl.signature} mono />
-        ) : null}
+        <Field label="тип" value={decl.declKind ?? "—"} />
 
         <Field
           label="Кто вызывает"
-          value={String(fanIn)}
+          value={formatNumber(fanIn)}
           title="сколько зовут"
         />
         <Field
           label="Кого вызывает"
-          value={String(fanOut)}
+          value={formatNumber(fanOut)}
           title="сколько зовёт сам"
         />
       </dl>
+      <CodeSignature signature={decl.signature} path={decl.file} />
       <div className="flex flex-wrap items-center gap-2">
         <Link
           to={symbolHref(

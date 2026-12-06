@@ -1,5 +1,5 @@
 import type { IndexDb } from "../../../src/sqlite/open.ts";
-import type { ChainRow } from "../src/api/chain/types.ts";
+import type { ChainRow, PropertyContract } from "../src/api/chain/types.ts";
 import type { NodeDetail } from "../src/api/graph/types.ts";
 import {
   testCallCount,
@@ -14,6 +14,11 @@ import { readDeclHead } from "./chain.ts";
 import { readFileRow } from "./files.ts";
 import { readHeat } from "./heat.ts";
 import { readDirectoryTarget } from "./node-directory.ts";
+import {
+  PROPERTY_CONTRACT_ORIGIN,
+  propertyContractParams,
+  readPropertyContract,
+} from "./property-contract.ts";
 
 const EMPTY_NODE: Readonly<NodeDetail> = {
   file: null,
@@ -169,53 +174,77 @@ function readSymbolNode(
   file: string,
   symbol: string,
 ): NodeDetail {
-  const rows = readNodeRows(
-    db,
-    repo,
-    symbol,
-  );
-
-  const tests = new Set(
-    db
-      .prepare<[string], { id: string }>(
-        "SELECT id FROM file WHERE repo = ? AND tag = 'test'",
-      )
-      .all(repo)
-      .map((row) => row.id),
-  );
-
-  return {
-    ...EMPTY_NODE,
-    decl: readDeclHead(
+  return db.transaction(() => {
+    const contract = readPropertyContract(
       db,
       repo,
       file,
       symbol,
-    ),
-    fanIn: symbolFanIn(rows, symbol),
-    fanOut: symbolFanOut(rows, symbol),
-    testCalls: testCallCount(
-      rows,
+    );
+
+    const rows = readNodeRows(
+      db,
+      repo,
       symbol,
-      tests,
-    ),
-    callers: callerFileCount(rows, symbol),
-    dead: prodCallMissing(
-      rows,
-      symbol,
-      tests,
-    ),
-  };
+      contract,
+    );
+
+    const tests = new Set(
+      db
+        .prepare<[string], { id: string }>(
+          "SELECT id FROM file WHERE repo = ? AND tag = 'test'",
+        )
+        .all(repo)
+        .map((row) => row.id),
+    );
+
+    return {
+      ...EMPTY_NODE,
+      decl: readDeclHead(
+        db,
+        repo,
+        file,
+        symbol,
+      ),
+      fanIn: symbolFanIn(rows, symbol),
+      fanOut: symbolFanOut(rows, symbol),
+      testCalls: testCallCount(
+        rows,
+        symbol,
+        tests,
+      ),
+      callers: callerFileCount(rows, symbol),
+      dead: prodCallMissing(
+        rows,
+        symbol,
+        tests,
+      ),
+    };
+  })();
 }
 
-function readNodeRows(db: IndexDb, repo: string, symbol: string): ChainRow[] {
+function readNodeRows(
+  db: IndexDb,
+  repo: string,
+  symbol: string,
+  contract: PropertyContract | undefined,
+): ChainRow[] {
+  const args = {
+    repo,
+    symbol,
+    ...propertyContractParams(contract),
+  };
+
   return db
-    .prepare<{ repo: string; symbol: string }, ChainRow>(
+    .prepare<typeof args, ChainRow>(
       `
     WITH selected AS MATERIALIZED (
       SELECT c.id FROM fact_string s CROSS JOIN fact_data c
       WHERE s.value = :symbol AND c.origin_symbol_id = s.id
         AND c.repo = :repo AND c.role = 'call'
+      UNION
+      SELECT f.id FROM fact_data f WHERE f.repo = :repo AND f.role = 'call'
+        AND ${PROPERTY_CONTRACT_ORIGIN}
       UNION
       SELECT f.id FROM fact_string s CROSS JOIN fact_data d
       CROSS JOIN fact_data f
@@ -225,7 +254,9 @@ function readNodeRows(db: IndexDb, repo: string, symbol: string): ChainRow[] {
         AND f.role IN ('decl', 'call')
     )
     SELECT f.repo, f.file, f.line, f.role, f.name, f.symbol,
-      f.origin_file AS originFile, f.origin_symbol AS originSymbol,
+      f.origin_file AS originFile,
+      CASE WHEN ${PROPERTY_CONTRACT_ORIGIN} THEN :symbol
+        ELSE f.origin_symbol END AS originSymbol,
       f.origin_repo AS originRepo,
       dl.line_start AS lineStart, dl.line_end AS lineEnd
     FROM selected choice CROSS JOIN fact f
@@ -234,5 +265,5 @@ function readNodeRows(db: IndexDb, repo: string, symbol: string): ChainRow[] {
     ORDER BY f.file, f.line, f.id
   `,
     )
-    .all({ repo, symbol });
+    .all(args);
 }

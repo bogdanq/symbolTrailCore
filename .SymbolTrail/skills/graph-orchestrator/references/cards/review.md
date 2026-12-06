@@ -13,7 +13,7 @@ foo a.js:10:10-12
 
 The first declaration is affected; children are consumers outside this element's reviewed files, grouped by file/parent. Coordinates can share a row but retain separate indexed call ranges/parents. The outer repo scopes consumers; repo on a declaration row identifies its target. Source blocks can supply external parents and used bindings. Reviewed files get raw diff without additional body/binding blocks.
 
-`not-indexed` means absent from the snapshot; `no-diff` means Git found no diff for an indexed file (mode-only and other non-text diffs still appear). `review-error` means Git failed, not a clean file. Common delivery/error rules apply.
+`not-indexed` means the file is absent from the snapshot. For a tracked file, get the missing diff with `git diff HEAD -- <path>` in its Git repository. `no-diff` means Git found no diff for an indexed file (mode-only and other non-text diffs still appear). `review-error` reports a Git failure. Common delivery/error rules apply.
 
 `context omitted … reasons unavailable` counts distinct requested ranges/repo+file pairs. External pointers remain when source is unavailable.
 

@@ -76,7 +76,12 @@ export function neighborGraph(input: {
       );
 
       if (sources.length > 0) {
-        for (const door of sources) graph.addEdge(door.id, neighbor);
+        for (const door of sources)
+          graph.addEdge(
+            door.id,
+            neighbor,
+            edge.kind,
+          );
 
         continue;
       }
@@ -91,7 +96,11 @@ export function neighborGraph(input: {
         directoryId === "" ? "." : directoryId,
       );
 
-      graph.addEdge(from, neighbor);
+      graph.addEdge(
+        from,
+        neighbor,
+        edge.kind,
+      );
     }
   }
 }

@@ -26,6 +26,7 @@ import {
 } from "./member-ownership.ts";
 import { visitOwnedValue } from "./value-members.ts";
 import { emitPropertyKey } from "./property-keys.ts";
+import { isConstructorName, methodName } from "./ast/names.ts";
 
 export { visitEnum } from "./value-enums.ts";
 
@@ -42,13 +43,16 @@ export function visitFunction(
 
   const assigned = assignedName(node, ctx.astParent);
 
+  const declaredName =
+    declKind === "method" ? methodName(nameNode) : nameNode?.text;
+
   const name =
-    (owner ? assigned : undefined) ?? nameNode?.text ?? assigned ?? "anonymous";
+    (owner ? assigned : undefined) ?? declaredName ?? assigned ?? "anonymous";
 
   const overrides =
     declKind === "method" &&
     owner?.declKind === "class" &&
-    name !== "constructor" &&
+    !isConstructorName(nameNode) &&
     (ctx.hasExtends ||
       node.namedChildren.some((c) => c.type === "override_modifier"))
       ? name

@@ -4,11 +4,12 @@ import path from "node:path";
 import { createServer, type Server } from "node:http";
 import { before, after, it } from "node:test";
 import { openIndex, type IndexDb } from "../../../src/sqlite/open.ts";
+import type { ChainRow } from "../src/api/chain/types.ts";
 import type { GraphPage, NodeDetail } from "../src/api/graph/types.ts";
 import type { Page, CursorPage } from "../src/api/common/types.ts";
 import type {
   SymbolCommit,
-  SymbolPlace,
+  SymbolPlacesPage,
   SimilarPage,
 } from "../src/api/symbols/types.ts";
 import type { SourceSlice } from "../src/api/source/types.ts";
@@ -147,7 +148,11 @@ it("serves the full graph, point metrics and explicit bad requests", async () =>
   assert.equal(response.status, 200);
   const graph = (await response.json()) as GraphPage;
   assert.equal(graph.totalNodes, 2);
-  assert.deepEqual(graph.edges, [{ from: "app:a.js", to: "app:b.js" }]);
+
+  assert.deepEqual(graph.edges, [
+    { from: "app:a.js", to: "app:b.js", kind: "import" },
+  ]);
+
   const node = await read<NodeDetail>("node", { id: "foo" });
   assert.equal(node.decl?.name, "foo");
   assert.equal(node.fanOut, 1);
@@ -230,15 +235,98 @@ it("serves numbered source ranges and places with snippets without eager vectors
   assert.equal(source.totalLines, 1001);
   assert.equal(source.text.split("\n")[0], "foo(200)");
 
-  const places = await read<Page<SymbolPlace>>("symbol-places", {
+  const places = await read<SymbolPlacesPage>("symbol-places", {
     symbol: "bar",
   });
 
   assert.equal(places.total, 1);
+  assert.deepEqual(places.roleCounts, { decl: 0, type: 0, ref: 0, call: 1 });
   assert.equal(places.items[0]?.position, 0);
   assert.ok(places.items[0]?.id);
   assert.match(places.items[0]?.source?.text ?? "", /foo\(1\)/);
   const similar = await read<SimilarPage>("symbol-similar");
   assert.equal(similar.hasVector, false);
   assert.deepEqual(similar.items, []);
+});
+
+it("filters declarations by name and file tag before counting and paging", async () => {
+  const initial = await read<Page<ChainRow>>("decls", { test: "0" });
+
+  db.exec(`INSERT INTO file (repo, id, abs_path, tag) VALUES
+    ('app', 'a-vertex.js', '/app/a-vertex.js', 'test'),
+    ('app', 'z-vertex.js', '/app/z-vertex.js', NULL)`);
+
+  seedFacts(
+    db,
+    "app",
+    {
+      "a-vertex.js": {
+        facts: [
+          { role: "decl", name: "Сборка%Test", symbol: "vertex", line: 1 },
+          {
+            role: "decl",
+            name: "Сборка%OnlyTest",
+            symbol: "testOnly",
+            line: 2,
+          },
+        ],
+      },
+      "z-vertex.js": {
+        facts: [
+          { role: "decl", name: "Сборка%Live", symbol: "vertex", line: 1 },
+          { role: "decl", name: "сборка%Other", symbol: "second", line: 2 },
+          { role: "decl", name: "Сборка_Other", symbol: "Сборка%ID", line: 3 },
+        ],
+      },
+    },
+  );
+
+  const search = { name: "  БОРКА%  " };
+  const all = await read<Page<ChainRow>>("decls", search);
+  assert.equal(all.total, 3);
+
+  assert.deepEqual(
+    all.items.map((row) => row.name),
+    ["сборка%Other", "Сборка%OnlyTest", "Сборка%Test"],
+  );
+
+  const visible = await read<Page<ChainRow>>("decls", {
+    ...search,
+    test: "0",
+    page: "1",
+    pageSize: "1",
+  });
+
+  assert.equal(visible.total, 2);
+  assert.equal(visible.page, 1);
+
+  assert.deepEqual(
+    visible.items.map((row) => row.name),
+    ["Сборка%Live"],
+  );
+
+  const sorted = await read<Page<ChainRow>>("decls", {
+    ...search,
+    test: "0",
+    sort: "line",
+    dir: "desc",
+    pageSize: "1",
+  });
+
+  assert.equal(sorted.total, 2);
+
+  assert.deepEqual(
+    sorted.items.map((row) => row.name),
+    ["сборка%Other"],
+  );
+
+  const withoutTests = await read<Page<ChainRow>>("decls", { test: "0" });
+  assert.equal(withoutTests.total, initial.total + 3);
+
+  assert.deepEqual(
+    withoutTests.items
+      .filter((row) => row.file === "a-vertex.js" || row.file === "z-vertex.js")
+      .map((row) => row.name),
+    ["сборка%Other", "Сборка%Live", "Сборка_Other"],
+  );
 });

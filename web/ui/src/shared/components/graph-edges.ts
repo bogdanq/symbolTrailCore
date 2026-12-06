@@ -3,10 +3,13 @@ import type { CanvasEdge } from "./graph/types";
 import type { LayoutPoint } from "./graph/layout/types";
 import type {
   EdgeMesh,
+  EdgeAnchor,
+  EdgeLabelSpan,
   GraphEdgeStyle,
   LocatedEdge,
   Segment,
 } from "./graph/rendering/edge-types";
+import type { LabelViewport } from "./graph/labels/viewport";
 import { locateEdges } from "./graph/rendering/edge-data";
 import { edgeSegments } from "./graph/rendering/edge-path";
 import {
@@ -15,16 +18,20 @@ import {
   writeEdgeMatrix,
 } from "./graph/rendering/edge-mesh";
 import { disposeInstance } from "./graph/rendering/resources";
+import { describeEdge } from "./graph/edge-label";
 
 export type { GraphEdgeStyle } from "./graph/rendering/edge-types";
 
 const REST_SHAFT_Z = -0.16;
 const REST_ARROW_Z = -0.08;
-const RAISED_SHAFT_Z = 1.15;
-const RAISED_ARROW_Z = 1.3;
+// Выделенные рёбра выше обычных, но оба слоя лежат под вершинами (z >= 0).
+const RAISED_SHAFT_Z = -0.06;
+const RAISED_ARROW_Z = -0.02;
 const SHAFT_PX = 1;
 const SHAFT_MAX = 0.045;
 const ACTIVE_EDGE_SCALE = 1.6;
+const DASH_PERIOD_PX = 9;
+const DASH_SHARE = 0.62;
 
 export class GraphEdges {
   private points: readonly LayoutPoint[] = [];
@@ -66,16 +73,14 @@ export class GraphEdges {
     changed: ReadonlySet<string> = new Set(),
   ): void {
     const all = style.unit !== this.unit;
-    const geometry = all ? this.located : this.related(changed);
+    const related = this.related(changed);
+    const geometry = all ? this.located : related;
 
     const allColors =
-      all || (this.selected === null) !== (style.selected === null);
+      Number.isNaN(this.unit) ||
+      (this.selected === null) !== (style.selected === null);
 
-    const colors = allColors
-      ? this.located
-      : this.related(
-          new Set([this.selected, style.selected].filter((id) => id !== null)),
-        );
+    const colors = allColors ? this.located : related;
 
     for (const located of geometry)
       this.writeGeometry(
@@ -86,7 +91,7 @@ export class GraphEdges {
 
     for (const located of colors) {
       const color = style.paint(located.edge);
-      const count = located.lane === null ? 1 : 3;
+      const count = (located.lane === null ? 1 : 3) * located.shaftsPerPart;
 
       for (let offset = 0; offset < count; offset += 1) {
         this.shafts?.setColorAt(located.shaft + offset, color);
@@ -130,6 +135,51 @@ export class GraphEdges {
     this.selected = style.selected;
   }
 
+  labelAnchors(
+    style: GraphEdgeStyle,
+    ids: ReadonlySet<string>,
+    view: LabelViewport,
+  ): EdgeAnchor[] {
+    const anchors: EdgeAnchor[] = [];
+
+    for (const located of this.related(ids)) {
+      const { edge } = located;
+
+      if ((!edge.kind && !edge.cycle) || !style.raised?.(edge)) continue;
+
+      let longest: EdgeLabelSpan | null = null;
+      let width = 0;
+
+      for (const part of edgeSegments(
+        located,
+        style,
+        true,
+      )) {
+        if (part === null) continue;
+
+        const visible = view.clip(part);
+
+        if (visible === null) continue;
+
+        const length = Math.hypot(
+          visible.x2 - visible.x1,
+          visible.y2 - visible.y1,
+        );
+
+        if (length <= width) continue;
+
+        width = length;
+        longest = visible;
+      }
+
+      if (longest === null) continue;
+
+      anchors.push({ ...longest, text: describeEdge(edge) });
+    }
+
+    return anchors;
+  }
+
   dispose(): void {
     for (const mesh of [this.shafts, this.heads]) {
       if (mesh !== null) disposeInstance(mesh);
@@ -159,15 +209,24 @@ export class GraphEdges {
     style: GraphEdgeStyle,
     all: boolean,
   ): void {
-    const parts = edgeSegments(located, style);
     const { edge } = located;
 
     const raised =
-      style.selected !== null &&
-      (edge.from === style.selected || edge.to === style.selected);
+      style.raised?.(edge) ??
+      (style.selected !== null &&
+        (edge.from === style.selected || edge.to === style.selected));
 
     const thicknessScale = raised ? ACTIVE_EDGE_SCALE : 1;
-    const width = Math.min(SHAFT_MAX, style.unit * SHAFT_PX) * thicknessScale;
+
+    const width = raised
+      ? style.unit * ACTIVE_EDGE_SCALE
+      : Math.min(SHAFT_MAX, style.unit * SHAFT_PX);
+
+    const parts = edgeSegments(
+      located,
+      style,
+      raised,
+    );
 
     let head: Segment | null = null;
 
@@ -179,19 +238,39 @@ export class GraphEdges {
       const length =
         part === null ? 0 : Math.hypot(part.x2 - part.x1, part.y2 - part.y1);
 
-      writeEdgeMatrix(
-        this.shafts,
-        located.shaft + index,
-        {
-          x: part === null ? 0 : (part.x1 + part.x2) / 2,
-          y: part === null ? 0 : (part.y1 + part.y2) / 2,
-          angle: part?.angle ?? 0,
-          w: part === null ? 0 : Math.max(length, 0.001),
-          h: width,
-          z: raised ? RAISED_SHAFT_Z : REST_SHAFT_Z,
-        },
-        all,
-      );
+      const capacity = located.shaftsPerPart;
+
+      const dashes =
+        capacity === 1
+          ? 1
+          : Math.max(
+              1,
+              Math.min(
+                capacity,
+                Math.round(length / (style.unit * DASH_PERIOD_PX)),
+              ),
+            );
+
+      const step = length / dashes;
+      const drawn = capacity === 1 ? step : step * DASH_SHARE;
+
+      for (let dash = 0; dash < capacity; dash += 1) {
+        const fraction = (dash + 0.5) / dashes;
+
+        writeEdgeMatrix(
+          this.shafts,
+          located.shaft + index * capacity + dash,
+          {
+            x: part === null ? 0 : part.x1 + (part.x2 - part.x1) * fraction,
+            y: part === null ? 0 : part.y1 + (part.y2 - part.y1) * fraction,
+            angle: part?.angle ?? 0,
+            w: part !== null && dash < dashes ? drawn : 0,
+            h: width,
+            z: raised ? RAISED_SHAFT_Z : REST_SHAFT_Z,
+          },
+          all,
+        );
+      }
     }
 
     writeEdgeMatrix(

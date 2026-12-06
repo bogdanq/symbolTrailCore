@@ -21,6 +21,7 @@ import { splitNodeId } from "@/shared/utils/node-id";
 import { drawerFeedback } from "@/shared/utils/drawer-feedback";
 import { DEFAULT_PAGE_SIZE } from "@/shared/utils/pagination";
 import type { WorldBody, WorldCanvas } from "../types/page";
+import { DECL_PAGE_PARAM } from "../utils/decl-query";
 import { readLevel, withLevel } from "../utils/level";
 import type { WorldLevel } from "../utils/level";
 import { REPO_SORTS, FILE_SORTS } from "../utils/table-query";
@@ -177,6 +178,7 @@ export function useWorldPage(): PageModel<WorldBody> {
       setSearch((prev) => {
         const next = withTest(prev, hidden);
         next.delete("filePage");
+        next.delete(DECL_PAGE_PARAM);
 
         return next;
       });

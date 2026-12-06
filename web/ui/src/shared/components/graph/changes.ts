@@ -14,7 +14,7 @@ export class SceneChanges {
 
   update(data: SceneData) {
     const ids = idSignature(data);
-    const edges = edgeSignature(data.edges);
+    const edges = `${data.trace ?? ""}\0${edgeSignature(data.edges)}`;
     const heat = heatSignature(data.heat);
     const spans = spanSignature(data.heat);
 

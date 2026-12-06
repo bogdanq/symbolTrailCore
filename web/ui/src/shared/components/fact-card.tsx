@@ -1,23 +1,32 @@
+import { Link } from "react-router-dom";
 import type { ChainRow } from "@/api/chain/types";
+import { CodeSignature } from "@/shared/components/code-signature";
 import { surface } from "@/shared/constants/surface";
 import { cn } from "@/shared/utils/cn";
 
 type FactCardProps = {
   className?: string;
   row: ChainRow;
+  href?: string;
 };
 
-export function FactCard({ className, row }: FactCardProps) {
+export function FactCard({ className, row, href }: FactCardProps) {
   const role = roleLabel(row.role);
 
   return (
     <section
       className={cn(
-        "flex flex-col gap-2 border-t border-gray-200 pt-3",
+        "flex flex-col gap-2 pt-3",
         "first:border-0 first:pt-0",
         className,
       )}
     >
+      {href ? (
+        <Link to={href} className={cn(surface.control, "self-start px-2 py-1")}>
+          Подробнее о символе
+        </Link>
+      ) : null}
+
       <div className="flex flex-wrap items-center gap-2">
         <span className="min-w-0 break-all font-medium text-gray-900">
           {row.name}
@@ -30,10 +39,6 @@ export function FactCard({ className, row }: FactCardProps) {
       </div>
       <dl className="grid grid-cols-[7.5rem_1fr] gap-x-3 gap-y-1">
         <MetaRow label="id" value={row.symbol} mono />
-        {row.signature ? (
-          <MetaRow label="сигнатура" value={row.signature} mono />
-        ) : null}
-
         {row.parent ? (
           <MetaRow label="родитель" value={row.parent} mono />
         ) : null}
@@ -50,6 +55,7 @@ export function FactCard({ className, row }: FactCardProps) {
           <MetaRow label="откуда" value={originText(row)} mono />
         ) : null}
       </dl>
+      <CodeSignature signature={row.signature} path={row.file} />
     </section>
   );
 }

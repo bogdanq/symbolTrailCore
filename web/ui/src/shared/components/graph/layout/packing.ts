@@ -17,8 +17,10 @@ function groupContent(group: Group, heat: boolean) {
     .sort(([left], [right]) => byName(left, right))
     .map(([, child]) => packGroup(child, heat));
 
-  const points = [...group.points].sort((left, right) =>
-    byName(left.id, right.id),
+  const points = [...group.points].sort(
+    (left, right) =>
+      (left.depth ?? Infinity) - (right.depth ?? Infinity) ||
+      byName(left.id, right.id),
   );
 
   const content = [
@@ -45,7 +47,15 @@ export function packGroup(group: Group, heat: boolean): GroupBlock {
     widest = Math.max(widest, item.w);
   }
 
-  const rowWidth = Math.max(widest, Math.sqrt(area * TREE_ASPECT) + widest / 2);
+  const shortChain =
+    group.kind === "file" &&
+    group.points.length <= 3 &&
+    group.points.every((point) => point.depth !== undefined);
+
+  const rowWidth = shortChain
+    ? group.points.length * (TREE_LEAF_WIDTH + TREE_SIBLING_GAP)
+    : Math.max(widest, Math.sqrt(area * TREE_ASPECT) + widest / 2);
+
   const items: GroupBlock["items"] = [];
   let x = 0;
   let y = 0;

@@ -1,5 +1,6 @@
 import type { ChainRow } from "@/api/chain/types";
 import type { CanvasNode } from "@/shared/components/graph-canvas";
+import { isGraphUse } from "@/shared/utils/graph-relations";
 import type { ChainNode } from "./chain";
 
 type Origins = ReadonlyMap<string, ReadonlyMap<string, ReadonlySet<string>>>;
@@ -8,14 +9,7 @@ export function indexOrigins(rows: readonly ChainRow[]): Origins {
   const origins = new Map<string, Map<string, Set<string>>>();
 
   for (const row of rows) {
-    if (
-      row.originFile === null ||
-      row.originSymbol === null ||
-      row.originSymbol === "" ||
-      (row.role !== "call" && !(row.role === "ref" && row.access === "read"))
-    ) {
-      continue;
-    }
+    if (row.originFile === null || !isGraphUse(row)) continue;
 
     const home = row.originRepo ?? row.repo;
 

@@ -12,13 +12,24 @@ export class RepoGraphBuilder {
     if (!this.nodes.has(node.id)) this.nodes.set(node.id, node);
   }
 
-  addEdge(from: string, to: string): void {
-    const key = `${from}\0${to}`;
+  addEdge(
+    from: string,
+    to: string,
+    kind: CanvasEdge["kind"],
+    site?: CanvasEdge["site"],
+  ): void {
+    const key = `${from}\0${to}\0${kind}`;
 
     if (this.seen.has(key)) return;
 
     this.seen.add(key);
-    this.edges.push({ from, to });
+
+    this.edges.push({
+      from,
+      to,
+      kind,
+      ...(site === undefined ? {} : { site }),
+    });
   }
 
   build(): RepoGraph {

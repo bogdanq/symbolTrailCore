@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { fetchRepoSlices } from "@/api/repos/client";
 import type { WorldCatalogRow } from "@/api/worlds/types";
 import { usePageRecovery } from "@/shared/hooks/use-page-recovery";
+import { useQueryRetry } from "@/shared/hooks/use-query-retry";
 import { worldCatalogOptions } from "@/shared/queries/worlds";
 import { pageNumberOf } from "@/shared/utils/pagination";
 import { CATALOG_PAGE_SIZE } from "../constants/search";
@@ -55,9 +56,7 @@ export function useCatalogBoard() {
     [searchParams, setSearchParams],
   );
 
-  const retry = useCallback(() => {
-    void catalog.refetch();
-  }, [catalog.refetch]);
+  const retry = useQueryRetry(catalog);
 
   return { catalog, repoResults, go, retry, recovering };
 }

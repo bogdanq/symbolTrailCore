@@ -38,6 +38,7 @@ describe("fileMarks", () => {
 
     const marks = fileMarks(
       [decl],
+      "work",
       "web",
       "a.js",
     );
@@ -54,6 +55,7 @@ describe("fileMarks", () => {
         row({ role: "ref", symbol: "foo", file: "a.js", line: 3 }),
         row({ role: "call", symbol: "bar", file: "b.js", line: 4 }),
       ],
+      "work",
       "web",
       "a.js",
     );

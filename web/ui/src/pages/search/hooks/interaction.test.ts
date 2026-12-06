@@ -596,7 +596,7 @@ describe("search field interaction", () => {
       initial(
         Response.json({
           groups: [],
-          total: 0,
+          total: 1_234_562,
           page: 0,
           pageSize: 50,
           unit: "hits",
@@ -605,6 +605,13 @@ describe("search field interaction", () => {
     );
 
     assert.equal(harness.progress(), null);
+
+    assert.equal(
+      harness.current().totalLabel,
+      "1\u00a0234\u00a0562 совпадения",
+    );
+
+    assert.equal(harness.current().pageLabel, "1 / 24\u00a0692");
     await harness.enter();
     assert.ok(harness.progress());
     assert.equal(harness.current().pending, false);

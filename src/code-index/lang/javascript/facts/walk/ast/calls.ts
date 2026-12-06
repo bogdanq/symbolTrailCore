@@ -1,21 +1,5 @@
-import { memberName } from "./names.ts";
+import { memberName, plainStringFragment } from "./names.ts";
 import { unwrap, type AstNode } from "./nodes.ts";
-
-/** Прямой строковый ключ без вычисления выражений и декодирования escape. */
-function subscriptName(node: AstNode): AstNode | undefined {
-  const index = unwrap(node.childForFieldName("index"));
-
-  if (
-    !index ||
-    (index.type !== "string" && index.type !== "template_string") ||
-    index.namedChildren.length !== 1
-  )
-    return undefined;
-
-  const name = index.namedChildren[0];
-
-  return name?.type === "string_fragment" ? name : undefined;
-}
 
 export function calleeOf(fn: AstNode): {
   name: string;
@@ -45,7 +29,7 @@ export function calleeOf(fn: AstNode): {
     const subscript = cur.type === "subscript_expression";
 
     const prop = subscript
-      ? subscriptName(cur)
+      ? plainStringFragment(unwrap(cur.childForFieldName("index")))
       : cur.childForFieldName("property");
 
     const receiver = cur.childForFieldName("object");

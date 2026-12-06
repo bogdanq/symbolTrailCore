@@ -360,6 +360,50 @@ describe("buildChain", () => {
     assert.equal(bySymbol.get("b")?.originRepo, "other");
   });
 
+  it("falls back to the declaration lines when a usage has no valid offset", () => {
+    const caller = row({
+      role: "decl",
+      symbol: "caller",
+      file: "a.js",
+      lineStart: 2,
+      lineEnd: 4,
+    });
+
+    const call = row({
+      role: "call",
+      symbol: "call",
+      file: "a.js",
+      line: 3,
+      originSymbol: "target",
+    });
+
+    const unrelated = row({
+      role: "decl",
+      symbol: "unrelated",
+      file: "a.js",
+      lineStart: 5,
+      lineEnd: 5,
+    });
+
+    const chain = buildChain(
+      [
+        { ...caller, span_start: 10, span_end: 30 },
+        { ...unrelated, span_start: 31, span_end: 32 },
+        { ...call, name_start: Number.NaN },
+      ],
+      "caller",
+    );
+
+    assert.deepEqual(chain.links, [
+      {
+        from: "caller",
+        to: "target",
+        role: "call",
+        site: { name: "call", line: 3 },
+      },
+    ]);
+  });
+
   it("places a symbol with no decl on the fact file and line", () => {
     const rows: ChainRow[] = [
       decl(

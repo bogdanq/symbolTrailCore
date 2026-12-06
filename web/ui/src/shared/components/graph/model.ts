@@ -1,4 +1,4 @@
-import type { CanvasNode, HeatPoint, SceneData } from "./types";
+import type { CanvasEdge, CanvasNode, HeatPoint, SceneData } from "./types";
 import type { FlowRole } from "../flow-node";
 import { maxCommits } from "./layout/heat";
 
@@ -16,23 +16,44 @@ export class GraphModel {
   maxShas = 0;
   selected: string | null = null;
   hovered: string | null = null;
-  incoming = new Set<string>();
-  outgoing = new Set<string>();
+  private readonly byFrom = new Map<string, CanvasEdge[]>();
+  private readonly byTo = new Map<string, CanvasEdge[]>();
+  private readonly incoming = new Set<string>();
+  private readonly outgoing = new Set<string>();
+  private readonly context = new Set<string>();
 
   get active(): string | null {
-    return this.hovered ?? this.selected;
+    if (this.hovered !== null) return this.hovered;
+
+    return this.selected !== null && this.catalog.has(this.selected)
+      ? this.selected
+      : null;
   }
 
   setData(data: SceneData): void {
     this.data = data;
     this.indexData();
+    this.byFrom.clear();
+    this.byTo.clear();
+
+    for (const edge of data.edges) {
+      const outgoing = this.byFrom.get(edge.from) ?? [];
+      const incoming = this.byTo.get(edge.to) ?? [];
+      outgoing.push(edge);
+      incoming.push(edge);
+      this.byFrom.set(edge.from, outgoing);
+      this.byTo.set(edge.to, incoming);
+    }
+
     this.indexNeighborhood();
   }
 
   affected(): Set<string> {
-    const ids = new Set([...this.incoming, ...this.outgoing]);
+    const ids = new Set([...this.incoming, ...this.outgoing, ...this.context]);
 
     if (this.active !== null) ids.add(this.active);
+
+    if (this.selected !== null) ids.add(this.selected);
 
     return ids;
   }
@@ -86,48 +107,42 @@ export class GraphModel {
   }
 
   private nodeRole(id: string): FlowRole {
-    if (this.active === null) {
+    const active = this.active;
+
+    if (active === null) {
       return "idle";
     }
 
-    if (id === this.active) {
-      return "selected";
-    }
+    if (id === this.selected) return "selected";
 
-    const incoming = this.incoming.has(id);
-    const outgoing = this.outgoing.has(id);
+    if (id === active) return "hovered";
 
-    if (incoming && outgoing) {
-      return "both";
-    }
+    if (this.incoming.has(id) || this.outgoing.has(id)) return "neighbor";
 
-    if (incoming) {
-      return "in";
-    }
-
-    if (outgoing) {
-      return "out";
-    }
-
-    return "dim";
+    return this.context.has(id) ? "idle" : "dim";
   }
 
   indexNeighborhood(): void {
-    this.incoming = new Set();
-    this.outgoing = new Set();
-    const selected = this.active;
+    this.incoming.clear();
+    this.outgoing.clear();
+    this.context.clear();
+    const active = this.active;
 
-    if (selected === null) {
-      return;
-    }
+    if (active === null) return;
 
-    for (const edge of this.data.edges) {
-      if (edge.to === selected && edge.from !== selected) {
-        this.incoming.add(edge.from);
-      }
+    const directions = [
+      { edges: this.byTo.get(active), end: "from", neighbors: this.incoming },
+      { edges: this.byFrom.get(active), end: "to", neighbors: this.outgoing },
+    ] as const;
 
-      if (edge.from === selected && edge.to !== selected) {
-        this.outgoing.add(edge.to);
+    for (const { edges, end, neighbors } of directions) {
+      for (const edge of edges ?? []) {
+        const neighbor = edge[end];
+
+        if (neighbor === active) continue;
+
+        const nodes = edge.kind === "parent" ? this.context : neighbors;
+        nodes.add(neighbor);
       }
     }
   }

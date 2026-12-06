@@ -6,7 +6,7 @@ import { it, mock } from "node:test";
 import Database from "better-sqlite3";
 import * as sqliteVec from "sqlite-vec";
 import { applySchema } from "../../../src/sqlite/schema.ts";
-import { readSource } from "./source.ts";
+import { readSource, readSourceBatch } from "./source.ts";
 
 it("reads bounded UTF-8 ranges with correct line numbers and invalidates the byte index after edits", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "source-range-"));
@@ -102,6 +102,31 @@ it("reads bounded UTF-8 ranges with correct line numbers and invalidates the byt
       ).endLine,
       500,
     );
+
+    const firstLine = `${" ".repeat(64 * 1024 - 1)}🎨\r\n`;
+    const lastLine = "🙂 foo()";
+    fs.writeFileSync(file, firstLine + lastLine);
+
+    const places = readSourceBatch(db, [
+      {
+        id: 1,
+        repo: "a",
+        file: "a.ts",
+        line: 2,
+        nameOffset: firstLine.length + 3,
+      },
+      {
+        id: 2,
+        repo: "a",
+        file: "a.ts",
+        line: 2,
+        nameOffset: firstLine.length + lastLine.length,
+      },
+    ]);
+
+    assert.equal(places.get(1)?.column, 4);
+    assert.equal(places.get(2)?.column, undefined);
+    assert.equal(places.get(2)?.source?.text, firstLine + lastLine);
 
     fs.writeFileSync(file, "изменён\r\n");
 

@@ -1,13 +1,32 @@
 import type { ChainRow } from "@/api/chain/types";
 import type { FileSlice } from "@/api/files/types";
+import type { CanvasNode } from "@/shared/components/graph-canvas";
+import {
+  declarationAt,
+  indexDeclarations,
+  isGraphUse,
+} from "@/shared/utils/graph-relations";
 import { nodeId } from "@/shared/utils/node-id";
 import { inPrefix } from "../prefix";
 import { RepoGraphBuilder } from "./builder";
-import { declIndex, narrowest, originHere } from "./declarations";
 import { calledOutside, doorsOf, fanInOf } from "./doors";
 import { neighborGraph } from "./neighbors";
 import { filesWithoutTests, rowsWithoutTests, testNodeIds } from "./visibility";
 import type { RepoGraph } from "./types";
+
+function symbolNode(
+  repo: string,
+  symbol: string,
+  location: { name: string; file: string; declKind?: ChainRow["declKind"] },
+): CanvasNode {
+  return {
+    id: nodeId(repo, symbol),
+    type: "symbol",
+    label: location.name,
+    file: location.file,
+    ...(location.declKind === undefined ? {} : { declKind: location.declKind }),
+  };
+}
 
 function insideGraph(
   repo: string,
@@ -15,53 +34,106 @@ function insideGraph(
   rows: readonly ChainRow[],
   graph: RepoGraphBuilder,
 ): void {
-  const decls = declIndex(rows);
+  const { bySymbol, byFile } = indexDeclarations(rows);
 
   for (const row of rows) {
-    if (row.role !== "call" || row.originSymbol === null) {
-      continue;
-    }
+    if (!isGraphUse(row)) continue;
 
     if (
       !inPrefix(row.file, prefix) ||
-      !originHere(
-        row,
-        repo,
-        prefix,
-      )
+      row.originFile === null ||
+      !inPrefix(row.originFile, prefix) ||
+      (row.originRepo !== null && row.originRepo !== repo)
     ) {
       continue;
     }
 
-    const enclosing = narrowest(
-      decls.spans.get(`${row.repo}\0${row.file}`) ?? [],
-      row.line,
-    );
+    const enclosing = declarationAt(byFile, row);
 
     if (enclosing === null) {
       continue;
     }
 
-    const caller = enclosing;
-    const callee = row.originSymbol;
-    const callerFile = decls.files.get(caller) ?? row.file;
-    const calleeFile = decls.files.get(callee) ?? row.originFile ?? row.file;
+    const from = symbolNode(
+      repo,
+      enclosing.symbol,
+      bySymbol.get(enclosing.symbol) ?? row,
+    );
 
-    graph.addNode({
-      id: nodeId(repo, caller),
-      type: "symbol",
-      label: decls.names.get(caller) ?? row.name,
-      file: callerFile,
-    });
+    const to = symbolNode(
+      repo,
+      row.originSymbol,
+      bySymbol.get(row.originSymbol) ?? {
+        name: row.name,
+        file: row.originFile,
+      },
+    );
 
-    graph.addNode({
-      id: nodeId(repo, callee),
-      type: "symbol",
-      label: decls.names.get(callee) ?? row.name,
-      file: calleeFile,
-    });
+    graph.addNode(from);
+    graph.addNode(to);
 
-    graph.addEdge(nodeId(repo, caller), nodeId(repo, callee));
+    graph.addEdge(
+      from.id,
+      to.id,
+      row.role,
+      { name: row.name, line: row.line },
+    );
+  }
+
+  addParentEdges(
+    repo,
+    prefix,
+    bySymbol,
+    graph,
+  );
+}
+
+function addParentEdges(
+  repo: string,
+  prefix: string,
+  declarations: ReadonlyMap<string, ChainRow>,
+  graph: RepoGraphBuilder,
+): void {
+  const visible = new Set(graph.nodes.keys());
+
+  for (const decl of declarations.values()) {
+    if (
+      !decl.parent ||
+      decl.parent === decl.symbol ||
+      !inPrefix(decl.file, prefix)
+    )
+      continue;
+
+    const parent = declarations.get(decl.parent);
+
+    if (!parent || !inPrefix(parent.file, prefix)) continue;
+
+    if (
+      !visible.has(nodeId(repo, parent.symbol)) &&
+      !visible.has(nodeId(repo, decl.symbol))
+    )
+      continue;
+
+    const from = symbolNode(
+      repo,
+      parent.symbol,
+      parent,
+    );
+
+    const to = symbolNode(
+      repo,
+      decl.symbol,
+      decl,
+    );
+
+    graph.addNode(from);
+    graph.addNode(to);
+
+    graph.addEdge(
+      from.id,
+      to.id,
+      "parent",
+    );
   }
 }
 

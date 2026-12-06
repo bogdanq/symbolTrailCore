@@ -10,10 +10,13 @@ import { GraphGrid } from "./rendering/grid";
 import { GraphNodes } from "./rendering/nodes";
 import { GraphPicker } from "./rendering/picking";
 import { GraphLabels } from "./labels/dom";
+import { LabelViewport } from "./labels/viewport";
 import { GraphInteraction } from "./interaction";
 import { GraphViewport } from "./viewport";
 import { SceneChanges } from "./changes";
 import { folderBox } from "./home";
+
+const EDGE_LABEL_MIN_PIXELS_PER_UNIT = 14;
 
 export class CanvasEngine {
   private readonly model = new GraphModel();
@@ -35,6 +38,7 @@ export class CanvasEngine {
     root: HTMLElement,
     labels: HTMLElement,
     private readonly onSelect: (id: string) => void,
+    onReady: () => void,
   ) {
     this.view = new GraphViewport(root, {
       render: () => this.render(),
@@ -42,7 +46,7 @@ export class CanvasEngine {
         this.writeLines();
         this.writeFrames();
       },
-      zoom: () => this.writeLines(),
+      ready: onReady,
     });
 
     const { scene, camera, renderer } = this.view;
@@ -69,6 +73,7 @@ export class CanvasEngine {
       pan: (dx, dy) => this.view.pan(dx, dy),
       select: onSelect,
       zoom: (factor) => this.zoomBy(factor),
+      settle: this.view.invalidate,
     });
 
     this.view.start();
@@ -79,6 +84,7 @@ export class CanvasEngine {
 
     const same =
       data.layout === previous.layout &&
+      data.trace === previous.trace &&
       (data.layout === "heat"
         ? data.heat === previous.heat
         : data.nodes === previous.nodes && data.edges === previous.edges);
@@ -99,7 +105,6 @@ export class CanvasEngine {
 
     if (changed.edges) {
       this.nodes.recolor();
-      this.nodes.paintScale();
       this.writeLines();
     }
 
@@ -110,9 +115,23 @@ export class CanvasEngine {
     if (this.model.selected === id) return;
 
     const previous = this.model.active;
-    const changed = this.model.affected();
+    const previousSelection = this.model.selected;
     this.model.selected = id;
-    this.refreshHighlight(previous, changed);
+    this.view.invalidate();
+
+    if (previous === this.model.active) {
+      const changed = new Set<string>();
+
+      if (previousSelection !== null) changed.add(previousSelection);
+
+      if (id !== null) changed.add(id);
+
+      this.nodes.recolor(changed);
+
+      return;
+    }
+
+    this.refreshHighlight(previous, previousSelection);
   }
 
   zoomBy(factor: number): void {
@@ -155,31 +174,33 @@ export class CanvasEngine {
     if (this.model.hovered === id) return;
 
     const previous = this.model.active;
-    const changed = this.model.affected();
     this.model.hovered = id;
     this.view.renderer.domElement.style.cursor = id === null ? "" : "pointer";
-    this.refreshHighlight(previous, changed);
+    this.view.invalidate();
+    this.refreshHighlight(previous);
   }
 
   private refreshHighlight(
     previous: string | null,
-    changed: Set<string>,
+    previousSelection: string | null = null,
   ): void {
     const id = this.model.active;
 
     if (previous === id) return;
 
+    const changed = this.model.affected();
+
+    if (previous !== null) changed.add(previous);
+
+    if (previousSelection !== null) changed.add(previousSelection);
+
     this.model.indexNeighborhood();
 
     for (const neighbor of this.model.affected()) changed.add(neighbor);
 
-    this.view.invalidate();
-
     this.nodes.recolor(
       (previous === null) !== (id === null) ? undefined : changed,
     );
-
-    this.nodes.paintScale(changed);
 
     this.lines.refresh(
       this.appearance.edgeStyle(this.view.worldPerPixel()),
@@ -198,7 +219,12 @@ export class CanvasEngine {
     this.writeLines();
     this.writeFrames();
 
-    if (resetView) this.view.reset();
+    if (resetView) {
+      const points = data.trace === "symbol" ? this.laid.points : undefined;
+      const center = points?.find(({ id }) => id === this.model.selected);
+
+      this.view.reset(points, center);
+    }
   }
 
   private homeMark() {
@@ -231,16 +257,38 @@ export class CanvasEngine {
 
   private render(): void {
     const { camera, root } = this.view;
-    this.lines.refresh(this.appearance.edgeStyle(this.view.worldPerPixel()));
-    this.frames.sync(this.view.worldPerPixel());
-    this.grid.sync(camera, root.clientHeight);
+
+    const view = new LabelViewport(
+      camera,
+      root.clientWidth,
+      root.clientHeight,
+    );
+
+    const unit = this.view.worldPerPixel();
+    const style = this.appearance.edgeStyle(unit);
+    this.grid.sync(camera, view.height);
+
+    if (!this.interaction.zooming) {
+      this.lines.refresh(style);
+      this.frames.sync(unit);
+    }
+
+    const active = this.model.active;
 
     this.labels.sync({
       model: this.model,
-      appearance: this.appearance,
-      camera,
-      width: root.clientWidth,
-      height: root.clientHeight,
+      view,
+      preview: this.model.hovered === null ? null : this.model.affected(),
+      edges:
+        active === null ||
+        (this.model.hovered === null &&
+          unit * EDGE_LABEL_MIN_PIXELS_PER_UNIT > 1)
+          ? []
+          : this.lines.labelAnchors(
+              style,
+              new Set([active]),
+              view,
+            ),
     });
   }
 }

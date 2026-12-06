@@ -1,6 +1,9 @@
-import { GraphCanvas } from "@/shared/components/graph-canvas";
+import {
+  GraphCanvas,
+  GraphCanvasLoading,
+} from "@/shared/components/graph-canvas";
 import { QueryError } from "@/shared/components/query-error";
-import { ScreenEmpty, ScreenSkeleton } from "@/shared/components/screen-state";
+import { ScreenEmpty } from "@/shared/components/screen-state";
 
 import type { RepoBody } from "../types/page";
 
@@ -10,7 +13,7 @@ export function RepoCanvasView({ canvas }: { canvas: RepoBody["canvas"] }) {
   }
 
   if (canvas.status === "pending") {
-    return <ScreenSkeleton />;
+    return <GraphCanvasLoading />;
   }
 
   if (canvas.status === "empty") {
@@ -23,6 +26,7 @@ export function RepoCanvasView({ canvas }: { canvas: RepoBody["canvas"] }) {
       nodes={canvas.nodes}
       edges={canvas.edges}
       heat={canvas.heat}
+      trace={canvas.trace}
       selected={canvas.selected}
       onSelect={canvas.onSelect}
     />

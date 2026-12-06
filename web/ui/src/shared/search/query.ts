@@ -1,5 +1,9 @@
 import type { FilterKind, QueryToken } from "@/shared/types/search";
 
+export const SEARCH_LINE_PARAM = "line";
+export const SEARCH_UNUSED_PARAM = "unused";
+export const SEARCH_UNUSED_PROD = "prod";
+
 const ALIAS: Record<string, FilterKind> = {
   world: "world",
   индекс: "world",
@@ -171,15 +175,32 @@ export function addToken(
   return [...tokens, token];
 }
 
-function tokensForFile(
-  tokens: readonly QueryToken[],
-  hit: { world: string; repo: string; path: string },
-): QueryToken[] {
-  const location: QueryToken[] = [
+type SearchFileLocation = { world: string; repo: string; path: string };
+
+function fileScopeTokens(hit: SearchFileLocation): QueryToken[] {
+  return [
     { kind: "world", value: hit.world },
     { kind: "repo", value: hit.repo },
     { kind: "file", value: hit.path },
   ];
+}
+
+export function searchOpensFile(
+  tokens: readonly QueryToken[],
+  file: SearchFileLocation,
+): boolean {
+  return fileScopeTokens(file).every((scope) =>
+    tokens.some(
+      (token) => token.kind === scope.kind && token.value === scope.value,
+    ),
+  );
+}
+
+function tokensForFile(
+  tokens: readonly QueryToken[],
+  hit: SearchFileLocation,
+): QueryToken[] {
+  const location = fileScopeTokens(hit);
 
   const rest = tokens.filter((token) => {
     if (token.kind === "file") {
@@ -196,16 +217,16 @@ function tokensForFile(
 
 export function hrefForHit(
   tokens: readonly QueryToken[],
-  hit: { world: string; repo: string; path: string; line: number },
+  hit: SearchFileLocation & { line: number },
   unused = false,
 ): string {
   const params = new URLSearchParams();
 
   params.set("q", serializeQuery(tokensForFile(tokens, hit)));
-  params.set("line", String(hit.line));
+  params.set(SEARCH_LINE_PARAM, String(hit.line));
 
   if (unused) {
-    params.set("unused", "prod");
+    params.set(SEARCH_UNUSED_PARAM, SEARCH_UNUSED_PROD);
   }
 
   return `/find?${params.toString()}`;

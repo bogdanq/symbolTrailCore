@@ -2,6 +2,7 @@ import { Separator } from "@base-ui/react/separator";
 
 import { surface } from "@/shared/constants/surface";
 import { cn } from "@/shared/utils/cn";
+import { formatNumber } from "@/shared/utils/format";
 
 import type { SymbolPageBody } from "../types/page";
 import { CHAIN_DEPTH } from "../utils/view";
@@ -25,17 +26,17 @@ export function SymbolSummary({ body }: { body: SymbolPageBody }) {
 
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[13px]">
         <dt className="text-gray-500">Кто вызывает</dt>
-        <dd className="text-gray-900">{body.counts.fanIn}</dd>
+        <dd className="text-gray-900">{formatNumber(body.counts.fanIn)}</dd>
         <dt className="text-gray-500">Кого вызывает</dt>
-        <dd className="text-gray-900">{body.counts.fanOut}</dd>
+        <dd className="text-gray-900">{formatNumber(body.counts.fanOut)}</dd>
         <dt className="text-gray-500">Вызовы из тестов</dt>
-        <dd className="text-gray-900">{body.counts.testCalls}</dd>
+        <dd className="text-gray-900">{formatNumber(body.counts.testCalls)}</dd>
         <dt className="text-gray-500">Файлы с вызовами</dt>
-        <dd className="text-gray-900">{body.counts.callers}</dd>
+        <dd className="text-gray-900">{formatNumber(body.counts.callers)}</dd>
         <dt className="text-gray-500">Вершины</dt>
-        <dd className="text-gray-900">{body.graph.totalNodes}</dd>
+        <dd className="text-gray-900">{formatNumber(body.graph.totalNodes)}</dd>
         <dt className="text-gray-500">Связи</dt>
-        <dd className="text-gray-900">{body.graph.totalEdges}</dd>
+        <dd className="text-gray-900">{formatNumber(body.graph.totalEdges)}</dd>
       </dl>
 
       <Separator orientation="horizontal" className="h-[1px] bg-gray-200" />

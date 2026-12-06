@@ -75,6 +75,17 @@ describe("point rows", () => {
     assert.equal(decl.signature, "second()");
   });
 
+  it("returns the kind of an object declaration", () => {
+    const decl = readDeclHead(
+      db,
+      "alpha",
+      "a.js",
+      "settings",
+    );
+
+    assert.equal(decl.declKind, "object");
+  });
+
   it("throws SliceNotFound when the repo, file, or decl is missing", () => {
     assert.throws(() => readRepoRow(db, "missing"), SliceNotFound);
 
@@ -148,6 +159,13 @@ function seed(db: IndexDb): void {
             signature: "first()",
             span_start: 5,
             span_end: 6,
+          },
+          {
+            role: "decl",
+            name: "settings",
+            symbol: "settings",
+            line: 12,
+            declKind: "object",
           },
         ],
       },

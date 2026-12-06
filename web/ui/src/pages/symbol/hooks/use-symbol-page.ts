@@ -5,6 +5,7 @@ import { isNotFoundError } from "@/api/common/errors";
 import { findWorld } from "@/mocks/fixture";
 import { textOf } from "@/shared/components/query-error";
 import { useQueryRetry } from "@/shared/hooks/use-query-retry";
+import { useSymbolDrawer } from "@/shared/hooks/use-symbol-drawer";
 import { declHeadOptions } from "@/shared/queries/chain";
 import { repoRowOptions } from "@/shared/queries/repos";
 import { sourceSliceOptions } from "@/shared/queries/source";
@@ -96,19 +97,6 @@ export function useSymbolPage(): PageModel<SymbolPageBody> {
     pickedParts !== null,
   );
 
-  const pickedDecl = pickedDetail.data?.decl;
-
-  const picked = pickedDecl
-    ? {
-        symbol: pickedDecl.symbol,
-        file: pickedDecl.file,
-        line: pickedDecl.line,
-        role: pickedDecl.role === "type" ? ("ref" as const) : pickedDecl.role,
-        depth: graph.nodes.find((item) => item.id === node)?.depth ?? 0,
-        originRepo: pickedDecl.originRepo,
-      }
-    : undefined;
-
   const source = useQuery(
     sourceSliceOptions(
       world,
@@ -143,6 +131,12 @@ export function useSymbolPage(): PageModel<SymbolPageBody> {
       return next;
     });
   }, [setSearch]);
+
+  const drawer = useSymbolDrawer(
+    world,
+    pickedDetail.data,
+    onClose,
+  );
 
   const retryWorldRow = useQueryRetry(worldRow);
 
@@ -253,7 +247,7 @@ export function useSymbolPage(): PageModel<SymbolPageBody> {
         pickedDetail,
         onClose,
         retryPicked,
-        picked !== undefined,
+        drawer !== null,
       ),
       counts,
       crumbs: [
@@ -269,20 +263,7 @@ export function useSymbolPage(): PageModel<SymbolPageBody> {
         lines: sourceView.lines,
         opened: sourceView.opened,
       },
-      drawer: picked
-        ? {
-            title: pickedDecl?.name ?? picked.symbol,
-            row: picked,
-            href: symbolHref(
-              worldParam,
-              repoParam,
-              picked.file,
-              picked.symbol,
-              picked.line,
-            ),
-            onClose,
-          }
-        : null,
+      drawer,
     },
   };
 }

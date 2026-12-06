@@ -21,6 +21,7 @@ export async function createReactHarness() {
     "NodeFilter",
     "Event",
     "MouseEvent",
+    "WheelEvent",
     "KeyboardEvent",
     "FocusEvent",
     "MutationObserver",

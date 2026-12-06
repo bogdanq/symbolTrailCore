@@ -7,18 +7,6 @@ export type RepoGraph = {
   directories?: ReadonlyMap<string, DirectoryTarget>;
 };
 
-export type Span = {
-  symbol: string;
-  lineStart: number;
-  lineEnd: number;
-};
-
-export type DeclIndex = {
-  spans: Map<string, Span[]>;
-  names: Map<string, string>;
-  files: Map<string, string>;
-};
-
 export type Door = {
   id: string;
   name: string;

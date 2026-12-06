@@ -89,7 +89,7 @@ it("keeps ids and call positions across a page boundary and reads each source on
   }
 });
 
-it("returns imports, type uses, reads, writes and calls with stable pages and exact targets", () => {
+it("sorts places by role before paging and counts exact targets across pages", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "place-roles-"));
   const file = path.join(dir, "uses.ts");
 
@@ -166,6 +166,7 @@ it("returns imports, type uses, reads, writes and calls with stable pages and ex
     );
 
     const items = [];
+    const roleCounts = { decl: 1, type: 3, ref: 2, call: 1 };
 
     for (let page = 0; page < 4; page += 1) {
       const result = readPlaces(
@@ -179,6 +180,7 @@ it("returns imports, type uses, reads, writes and calls with stable pages and ex
       );
 
       assert.equal(result.total, 7);
+      assert.deepEqual(result.roleCounts, roleCounts);
       assert.equal(result.page, page);
       assert.equal(result.pageSize, 2);
       items.push(...result.items);
@@ -189,19 +191,19 @@ it("returns imports, type uses, reads, writes and calls with stable pages and ex
     assert.deepEqual(
       items.map((item) => [item.repo, item.line, item.role]),
       [
+        ["a", 5, "call"],
         ["a", 1, "decl"],
         ["a", 2, "type"],
         ["a", 2, "type"],
+        ["b", 2, "type"],
         ["a", 3, "ref"],
         ["a", 4, "ref"],
-        ["a", 5, "call"],
-        ["b", 2, "type"],
       ],
     );
 
     assert.deepEqual(
       items.map((item) => item.nth),
-      [0, 0, 1, 0, 0, 0, 0],
+      [0, 0, 0, 1, 0, 0, 0],
     );
 
     assert.ok(items.every((item) => item.args.length === 0));
@@ -220,6 +222,7 @@ it("returns imports, type uses, reads, writes and calls with stable pages and ex
     );
 
     assert.equal(empty.total, 7);
+    assert.deepEqual(empty.roleCounts, roleCounts);
     assert.deepEqual(empty.items, []);
   }
 

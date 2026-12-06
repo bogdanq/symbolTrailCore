@@ -4,6 +4,7 @@ import {
   matchLibCard,
   type Fact,
 } from "../../../code-index/fact-graph";
+import { factsByName } from "../../store";
 import {
   factsFail,
   type FactsQuery,
@@ -85,6 +86,55 @@ function usageHit(
   return hit;
 }
 
+/** Короткое имя на строке ключа может совпадать с именем, выведенным для стрелки. */
+function keyBeforeArrow(
+  graph: GraphData,
+  file: string,
+  declaration: Fact,
+): Fact | undefined {
+  const start = declaration.span_start;
+
+  if (
+    declaration.declKind !== "function" ||
+    !declaration.signature?.endsWith("=>") ||
+    start == null
+  )
+    return undefined;
+
+  const sameScope = factsByName(
+    graph,
+    declaration.name,
+    file,
+  ).filter(
+    ({ fact }) =>
+      fact.line === declaration.line &&
+      fact.inClass === declaration.inClass &&
+      fact.inFunction === declaration.inFunction,
+  );
+
+  const keys = sameScope.filter(
+    ({ fact }) =>
+      fact.referenceKind === "property-key" &&
+      fact.name_start != null &&
+      fact.name_end != null &&
+      fact.name_end <= start,
+  );
+
+  const key = keys[0]?.fact;
+
+  if (keys.length !== 1 || !key?.origin?.symbol || key.targetCandidates)
+    return undefined;
+
+  const shorthand = sameScope.some(
+    ({ fact }) =>
+      fact.role === "ref" &&
+      fact.referenceKind == null &&
+      fact.name_start === key.name_start,
+  );
+
+  return shorthand ? undefined : key;
+}
+
 export function selectUsage(
   src: QuerySource,
   graph: GraphData,
@@ -96,8 +146,18 @@ export function selectUsage(
   if (
     located.fact?.role === "decl" &&
     (query.line == null || located.fact.line === query.line)
-  )
-    return located;
+  ) {
+    const key =
+      query.line != null && query.symbol === located.fact.name
+        ? keyBeforeArrow(
+            graph,
+            located.fileId,
+            located.fact,
+          )
+        : undefined;
+
+    return key ? { ...located, fact: key } : located;
+  }
 
   const candidates = factsOf(graph, located.fileId).filter(
     (fact) =>
