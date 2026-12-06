@@ -32,7 +32,7 @@ it(
 
     const sources = new SourceRegistry();
 
-    const pipeline: typeof runIndex = async (_roots, _world, options) => {
+    const pipeline: typeof runIndex = async () => {
       const context = await acquireSharedContext({
         snapshots: [snapshot],
         declarations: { app: {} },
@@ -63,8 +63,6 @@ it(
       );
 
       session.close();
-      assert.ok(options?.beforePublish);
-      await options.beforePublish();
     };
 
     const command = await runTestCommand(

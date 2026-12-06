@@ -1,9 +1,8 @@
-/** Один физический файл читается и хешируется один раз за фазу проверки. */
+/** Один физический файл читается и хешируется один раз за захват входов. */
 import fs from "node:fs";
 import { fileKey } from "../../ts-runtime/file-key.ts";
 import type { CapturedSource } from "../input/captured-sources.ts";
 import type ts from "typescript";
-import { typescriptText } from "../../ts-runtime/source-text.ts";
 import {
   configurationSystem,
   readOptionalInput,
@@ -44,10 +43,7 @@ export class InputFiles {
     reusedFiles: 0,
   };
 
-  constructor(
-    private readonly retainBytes: boolean,
-    options: InputCaptureOptions = {},
-  ) {
+  constructor(options: InputCaptureOptions = {}) {
     this.buffers = new InputBuffers(options, () => {
       this.revision += 1;
     });
@@ -64,7 +60,7 @@ export class InputFiles {
     const target = this.aliases.get(alias) ?? alias;
     const captured = this.files.get(target);
 
-    if (!captured?.bytes) return undefined;
+    if (!captured) return undefined;
 
     return {
       path: captured.path,
@@ -87,68 +83,35 @@ export class InputFiles {
   };
 
   configurationSystem(system: ts.System): ts.System {
-    return configurationSystem(system, (file, configuration) =>
-      this.readOptional(file, configuration),
-    );
+    return configurationSystem(system, (file) => this.readOptional(file));
   }
 
-  private readOptional(
-    file: string,
-    configuration = false,
-  ): FileVersion | null {
+  private readOptional(file: string): FileVersion | null {
     return readOptionalInput(
       file,
-      configuration,
-      (path, optional, config) =>
-        this.get(
-          path,
-          optional,
-          config,
-        ),
+      (path) => this.get(path, true),
       (path) => this.aliases.set(fileKey(path), null),
     );
   }
 
-  async validateAgainst(current: InputFiles): Promise<void> {
-    for (const [alias, target] of this.aliases) {
-      const observed = await current.getAsync(alias, true);
-      const expected = target ? this.files.get(target) : undefined;
-
-      if (
-        (observed?.path ?? null) !== target ||
-        observed?.hash !== expected?.hash
-      )
-        throw new Error(`Index inputs changed before publication: ${alias}`);
-    }
-  }
-
-  private capture(
-    read: ReturnType<typeof readInputVersion>,
-    configuration = false,
-  ): FileVersion {
+  private capture(read: ReturnType<typeof readInputVersion>): FileVersion {
     const { version, bytes } = read;
-    const captured: FileVersion = version;
 
-    if (configuration && !this.retainBytes)
-      captured.configurationText = typescriptText(bytes);
-
-    if (this.retainBytes)
-      captured.bytes = this.buffers.retain(
+    const captured: FileVersion = {
+      ...version,
+      bytes: this.buffers.retain(
         version.path,
         version.hash,
         bytes,
-      );
+      ),
+    };
 
     this.files.set(version.path, captured);
 
     return captured;
   }
 
-  private version(
-    file: string,
-    target: string,
-    configuration = false,
-  ): FileVersion {
+  private version(file: string, target: string): FileVersion {
     const cached = this.files.get(target);
 
     if (cached) {
@@ -163,15 +126,10 @@ export class InputFiles {
         target,
         this.statistics,
       ),
-      configuration,
     );
   }
 
-  get(
-    file: string,
-    optional = false,
-    configuration = false,
-  ): FileVersion | null {
+  get(file: string, optional = false): FileVersion | null {
     const alias = fileKey(file);
     const known = this.aliases.get(alias);
 
@@ -200,11 +158,7 @@ export class InputFiles {
 
     if (target === null) return null;
 
-    const captured = this.version(
-      file,
-      target,
-      configuration,
-    );
+    const captured = this.version(file, target);
 
     if (fileKey(fs.realpathSync.native(alias)) !== target)
       throw new Error(

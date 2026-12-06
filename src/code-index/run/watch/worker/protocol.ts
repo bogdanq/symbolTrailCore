@@ -1,5 +1,6 @@
 import type { IndexRun } from "../../../../cli/args.ts";
 import { isExposes } from "../../../file-graph/exposes.ts";
+import { normalizeIndexExclusions } from "../../../file-graph/index-path.ts";
 import type { RootInput } from "../../../file-graph/repo/repo-index.ts";
 
 export type IndexerMessage = {
@@ -63,6 +64,8 @@ function isRootInput(value: unknown): value is RootInput {
     (typeof value.federationName !== "string" || !value.federationName.trim())
   )
     return false;
+
+  if (value.exclude !== undefined) normalizeIndexExclusions(value.exclude);
 
   if (value.issue === undefined) return true;
 

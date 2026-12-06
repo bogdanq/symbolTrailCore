@@ -249,13 +249,8 @@ it(
         `burst produces one build; catalog writes do not loop\n${output}`,
       );
 
-      const beforeMidBuild = count("[watch] build");
+      const beforeMidStart = count("index start");
       const beforeMidReady = count("[watch] ready");
-
-      const stalePublication =
-        "[watch] error: Index inputs changed before publication";
-
-      const beforeMidStale = count(stalePublication);
 
       write(
         path.join(app, "c.js"),
@@ -263,8 +258,8 @@ it(
       );
 
       await waitFor(
-        () => count("[watch] build") > beforeMidBuild,
-        "build started",
+        () => count("index start") > beforeMidStart,
+        "build started after input capture",
       );
 
       write(
@@ -273,11 +268,7 @@ it(
       );
 
       await waitFor(
-        () =>
-          count("[watch] build") >= beforeMidBuild + 2 &&
-          count("[watch] ready") >= beforeMidReady + 1 &&
-          count("[watch] ready") + count(stalePublication) >=
-            beforeMidReady + beforeMidStale + 2,
+        () => count("[watch] ready") >= beforeMidReady + 2,
         "queued save during build",
       );
 

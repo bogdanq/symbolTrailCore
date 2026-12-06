@@ -11,6 +11,8 @@ import type { ParseSource } from "../../lang/parsed-file.ts";
 export type RootInput = {
   name?: string;
   path: string;
+  /** Пути относительно корня. Завершающая косая черта обозначает каталог. */
+  exclude?: readonly string[];
   alias?: string;
   /** Корень исходников для публичных импортов; file id остаётся относительным к path. */
   sourceRoot?: string;

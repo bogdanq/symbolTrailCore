@@ -10,7 +10,7 @@ import {
 } from "../../../sqlite/store.ts";
 import { createIndexRequest, createIndexService } from "./client.ts";
 import { fixture } from "./fingerprint-fixture.ts";
-import { captureIndexRequest, validateIndexInputs } from "./fingerprint.ts";
+import { captureIndexRequest } from "./fingerprint.ts";
 
 for (const extension of ["js", "ts"]) {
   it(`publishes an index with a path alias pointing to a directory (${extension})`, async (test) => {
@@ -72,7 +72,7 @@ for (const extension of ["js", "ts"]) {
 }
 
 for (const symlink of [false, true]) {
-  it(`validates an unchanged optional directory${symlink ? " symlink" : ""}`, async (test) => {
+  it(`captures an optional directory${symlink ? " symlink" : ""} as absent`, async (test) => {
     const request = fixture(test);
     const directory = path.join(request.cwd, "candidate");
     fs.mkdirSync(directory);
@@ -82,16 +82,11 @@ for (const symlink of [false, true]) {
 
     const baseline = await captureIndexRequest(request);
     assert.equal(baseline.inputs.files.captureUsed(candidate), undefined);
-
-    await validateIndexInputs(
-      request,
-      baseline.inputs,
-      [],
-    );
+    assert.ok(baseline.inputs.files.has(candidate));
   });
 }
 
-it("rejects an optional directory that becomes a file before publication", async (test) => {
+it("keeps an optional directory absent after it becomes a file", async (test) => {
   const request = fixture(test);
   const candidate = path.join(request.cwd, "candidate");
   fs.mkdirSync(candidate);
@@ -100,17 +95,10 @@ it("rejects an optional directory that becomes a file before publication", async
   fs.rmdirSync(candidate);
   fs.writeFileSync(candidate, "now a file");
 
-  await assert.rejects(
-    validateIndexInputs(
-      request,
-      baseline.inputs,
-      [],
-    ),
-    /Index inputs changed before publication/,
-  );
+  assert.equal(baseline.inputs.files.captureUsed(candidate), undefined);
 });
 
-it("rejects a captured file that becomes a directory before publication", async (test) => {
+it("keeps captured bytes when a file becomes a directory", async (test) => {
   const request = fixture(test);
   const candidate = path.join(request.cwd, "candidate");
   fs.writeFileSync(candidate, "original file");
@@ -119,12 +107,7 @@ it("rejects a captured file that becomes a directory before publication", async 
   fs.unlinkSync(candidate);
   fs.mkdirSync(candidate);
 
-  await assert.rejects(
-    validateIndexInputs(
-      request,
-      baseline.inputs,
-      [],
-    ),
-    /Index inputs changed before publication/,
-  );
+  const captured = baseline.inputs.files.captureUsed(candidate);
+  assert.ok(captured);
+  assert.equal(Buffer.from(captured.bytes).toString(), "original file");
 });

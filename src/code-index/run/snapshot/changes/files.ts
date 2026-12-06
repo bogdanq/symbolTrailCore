@@ -1,5 +1,6 @@
 import * as path from "node:path";
 import { getAllFiles } from "../../../file-graph/get-all-files.ts";
+import type { IndexExclusions } from "../../../file-graph/index-path.ts";
 import { contentHashOf, fileStampOf } from "../../../../sqlite/store.ts";
 import type { GitPaths } from "../../../git/git-changes.ts";
 import type { FileProbe } from "./model.ts";
@@ -9,11 +10,16 @@ import { capturedSource } from "../../input/captured-sources.ts";
 export function listDiskPaths(
   root: string,
   extensions: readonly string[],
+  exclusions?: IndexExclusions,
 ): GitPaths {
+  const files = getAllFiles(
+    root,
+    extensions,
+    { exclusions },
+  );
+
   const present = new Set(
-    getAllFiles(root, [...extensions]).map((file) =>
-      path.relative(root, file).split(path.sep).join("/"),
-    ),
+    files.map((file) => path.relative(root, file).split(path.sep).join("/")),
   );
 
   return {

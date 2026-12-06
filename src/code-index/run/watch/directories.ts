@@ -1,7 +1,13 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { skipIndexDir } from "../../file-graph/index-path.ts";
-import { isInside, isResolutionConfigName, readFileStat } from "./paths.ts";
+import {
+  isInside,
+  isResolutionConfigName,
+  readFileStat,
+  watchPathExcluded,
+  type WatchRoot,
+} from "./paths.ts";
 
 const CONFIG_ANCESTORS = 8;
 
@@ -12,13 +18,13 @@ type WatchDirectory = {
 
 /** План подписок: исходные деревья и неглубокое наблюдение за метаданными. */
 export function collectWatchDirectories(
-  roots: readonly string[],
+  roots: readonly WatchRoot[],
   configs: ReadonlySet<string>,
   catalog: string,
 ): Map<string, WatchDirectory> {
   const directories = new Map<string, boolean>();
 
-  for (const root of roots) {
+  for (const { path: root } of roots) {
     addDirectory(
       directories,
       root,
@@ -56,32 +62,33 @@ export function collectWatchDirectories(
     false,
   );
 
-  const recursive = [...directories]
-    .filter(([, nested]) => nested)
-    .map(([directory]) => directory);
+  const locations = [...directories].map(([directory, nested]) => ({
+    directory,
+    nested,
+    physical: fs.realpathSync(directory),
+  }));
 
-  const physical = new Map(
-    [...directories.keys()].map((directory) => [
-      directory,
-      fs.realpathSync(directory),
-    ]),
-  );
+  const recursive = locations.filter((location) => location.nested);
 
   const metadata = [...configs, catalog];
-  const targets = [...new Set([...roots, ...metadata])];
+
+  const targets = [
+    ...new Set([...roots.map((root) => root.path), ...metadata]),
+  ];
+
   const selected = new Map<string, WatchDirectory>();
 
-  for (const [directory, nested] of directories) {
+  for (const { directory, nested, physical } of locations) {
     if (
       nested &&
       recursive.some(
         (parent) =>
-          parent !== directory &&
-          isInside(parent, directory) &&
-          physical.get(directory) ===
+          parent.directory !== directory &&
+          isInside(parent.directory, directory) &&
+          physical ===
             path.resolve(
-              physical.get(parent)!,
-              path.relative(parent, directory),
+              parent.physical,
+              path.relative(parent.directory, directory),
             ),
       )
     ) {
@@ -89,7 +96,9 @@ export function collectWatchDirectories(
     }
 
     const sourceRoots = nested
-      ? roots.filter((root) => isInside(directory, root)).sort()
+      ? roots
+          .filter((root) => isInside(directory, root.path))
+          .sort((left, right) => left.path.localeCompare(right.path))
       : [];
 
     const files = (nested ? metadata : targets)
@@ -98,9 +107,9 @@ export function collectWatchDirectories(
 
     selected.set(directory, {
       key: JSON.stringify([
-        physical.get(directory),
+        physical,
         nested,
-        sourceRoots,
+        sourceRoots.map((root) => [root.path, root.exclusions?.paths]),
         files,
       ]),
       ignored: nested
@@ -125,24 +134,28 @@ export function collectWatchDirectories(
 /** Явно выбранный вложенный корень разрешён даже внутри исключённого дерева. */
 function ignoreSource(
   file: string,
-  roots: readonly string[],
+  roots: readonly WatchRoot[],
   metadata: readonly string[],
 ): boolean {
   if (metadata.some((target) => isInside(file, target))) return false;
 
-  for (const root of roots) {
+  for (const { path: root, exclusions } of roots) {
     if (isInside(file, root)) return false;
 
     if (!isInside(root, file)) continue;
 
-    const parts = path.relative(root, file).split(path.sep);
-
-    if (parts.slice(0, -1).some(skipIndexDir)) continue;
-
-    const name = parts[parts.length - 1]!;
+    if (
+      watchPathExcluded(
+        path.relative(root, file),
+        exclusions,
+        () => readFileStat(file),
+      )
+    )
+      continue;
 
     // Скрытые исходные файлы допустимы; исключаем именно каталоги.
-    if (skipIndexDir(name) && readFileStat(file)?.isDirectory()) continue;
+    if (skipIndexDir(path.basename(file)) && readFileStat(file)?.isDirectory())
+      continue;
 
     return false;
   }

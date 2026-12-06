@@ -4,6 +4,7 @@ import type { IssueTemplate } from "../../../git/git-types.ts";
 export type DurableRoot = {
   name?: string;
   path: string;
+  exclude?: readonly string[];
   alias?: string;
   sourceRoot?: string;
   exposes?: Record<string, string>;

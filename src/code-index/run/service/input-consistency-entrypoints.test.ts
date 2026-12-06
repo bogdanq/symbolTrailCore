@@ -22,7 +22,7 @@ for (const kind of ["package", "federation"]) {
     const execute = createIndexExecution(
       new SourceRegistry(),
       BUDGET,
-      async (roots, _world, options) => {
+      async (roots) => {
         const index = buildRepoIndex(
           roots,
           createJavascriptPack,
@@ -40,7 +40,6 @@ for (const kind of ["package", "federation"]) {
         );
 
         fs.writeFileSync(config, original);
-        await options?.beforePublish?.();
       },
     );
 

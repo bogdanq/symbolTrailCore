@@ -4,11 +4,7 @@ import path from "node:path";
 import { it } from "node:test";
 import { fileKey } from "../../ts-runtime/file-key.ts";
 import { fixture } from "./fingerprint-fixture.ts";
-import {
-  captureIndexRequest,
-  normalizeIndexRequest,
-  validateIndexInputs,
-} from "./fingerprint.ts";
+import { captureIndexRequest, normalizeIndexRequest } from "./fingerprint.ts";
 import type { IndexRequest } from "./types.ts";
 
 it("hashes source bytes even when size and mtime match, and includes the file list", async (test) => {
@@ -38,7 +34,7 @@ it("hashes source bytes even when size and mtime match, and includes the file li
   assert.equal((await captureIndexRequest(request)).fingerprint, initial);
 });
 
-it("deduplicates physical source reads across overlapping roots and symlink aliases in both phases", async (test) => {
+it("deduplicates physical source reads across overlapping roots and symlink aliases", async (test) => {
   const request = fixture(test);
   const source = path.join(request.cwd, "a/index.ts");
   fs.symlinkSync(source, path.join(request.cwd, "a/linked.ts"));
@@ -50,17 +46,30 @@ it("deduplicates physical source reads across overlapping roots and symlink alia
 
   const prepared = await captureIndexRequest(request);
   assert.equal(prepared.inputs.files.statistics.files, 2);
-
-  const final = await validateIndexInputs(
-    request,
-    prepared.inputs,
-    [],
-  );
-
-  assert.equal(final.files, 2);
 });
 
-it("reads configuration and inherited configuration bytes once per validation phase", async (test) => {
+it("ignores excluded source bytes and fingerprints exclusions per root", async (test) => {
+  const request = fixture(test);
+  const root = path.join(request.cwd, "a");
+  fs.mkdirSync(path.join(root, "generated"));
+  const source = path.join(root, "generated/skip.ts");
+  fs.writeFileSync(source, "export const skip = 1;");
+
+  const excluded: IndexRequest = {
+    ...request,
+    roots: request.roots.map((item) =>
+      item.path === "a" ? { ...item, exclude: ["generated/"] } : item,
+    ),
+  };
+
+  const version = (await captureIndexRequest(excluded)).fingerprint;
+  fs.writeFileSync(source, "export const skip = 2;");
+  assert.equal((await captureIndexRequest(excluded)).fingerprint, version);
+
+  assert.notEqual((await captureIndexRequest(request)).fingerprint, version);
+});
+
+it("reads configuration and inherited configuration bytes once per capture", async (test) => {
   const request = fixture(test);
 
   request.roots = [
@@ -92,15 +101,9 @@ it("reads configuration and inherited configuration bytes once per validation ph
     },
   );
 
-  const prepared = await captureIndexRequest(request);
+  await captureIndexRequest(request);
 
-  await validateIndexInputs(
-    request,
-    prepared.inputs,
-    [],
-  );
-
-  for (const file of watched) assert.equal(counts.get(file), 2);
+  for (const file of watched) assert.equal(counts.get(file), 1);
 });
 
 it("normalizes object order and changed paths while preserving root order and environment", async (test) => {

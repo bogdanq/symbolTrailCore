@@ -1,6 +1,7 @@
 import * as path from "node:path";
 import type { IssueTemplate } from "../../../git/git-types.ts";
 import { isExposes } from "../../../file-graph/exposes.ts";
+import { normalizeIndexExclusions } from "../../../file-graph/index-path.ts";
 import { inFieldOrder, type DurableRoot } from "./model.ts";
 
 export function parseIssue(raw: unknown): IssueTemplate | undefined {
@@ -33,6 +34,7 @@ export function memberFrom(raw: unknown): DurableRoot | null {
   const rec = raw as {
     name?: unknown;
     path?: unknown;
+    exclude?: unknown;
     alias?: unknown;
     sourceRoot?: unknown;
     exposes?: unknown;
@@ -43,6 +45,9 @@ export function memberFrom(raw: unknown): DurableRoot | null {
   if (typeof rec.path !== "string" || rec.path.trim().length === 0) return null;
 
   const next: DurableRoot = { path: rec.path };
+
+  if (rec.exclude !== undefined)
+    next.exclude = normalizeIndexExclusions(rec.exclude);
 
   if (typeof rec.name === "string" && rec.name.trim())
     next.name = rec.name.trim();
@@ -90,6 +95,9 @@ export function mergeRootOptions(
     const exposes = root.exposes ?? match?.exposes;
     const federationName = root.federationName ?? match?.federationName;
     const next: DurableRoot = { ...root };
+
+    if (root.exclude !== undefined)
+      next.exclude = normalizeIndexExclusions(root.exclude);
 
     if (alias) next.alias = alias;
 

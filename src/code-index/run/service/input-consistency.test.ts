@@ -5,6 +5,7 @@ import { it } from "node:test";
 import { resolvedImportsOf } from "../../file-graph/import-targets.ts";
 import { buildRepoIndex } from "../../file-graph/repo/repo-index.ts";
 import { createJavascriptPack } from "../../lang/index.ts";
+import { capturedSource } from "../input/captured-sources.ts";
 import { acquireSharedContext } from "../resolve/source-provider.ts";
 import { createIndexRequest } from "./client.ts";
 import { createIndexExecution } from "./execution.ts";
@@ -25,12 +26,10 @@ for (const extension of ["js", "ts"]) {
         inherited,
       );
 
-      let authorized = false;
-
       const execute = createIndexExecution(
         new SourceRegistry(),
         BUDGET,
-        async (roots, _world, options) => {
+        async (roots) => {
           const index = buildRepoIndex(
             roots,
             createJavascriptPack,
@@ -55,9 +54,6 @@ for (const extension of ["js", "ts"]) {
             snapshots: index.snapshots,
             declarations: { app: {} },
           });
-
-          await options?.beforePublish?.();
-          authorized = true;
         },
       );
 
@@ -66,13 +62,11 @@ for (const extension of ["js", "ts"]) {
         new AbortController().signal,
         () => {},
       );
-
-      assert.equal(authorized, true);
     });
   }
 }
 
-it("rejects a newly used nested config that disappears before publication", async (test) => {
+it("keeps a newly used nested config after it disappears from disk", async (test) => {
   const root = fixture(test);
   fs.mkdirSync(path.join(root, "nested"));
 
@@ -100,34 +94,27 @@ it("rejects a newly used nested config that disappears before publication", asyn
     },
   );
 
-  let authorized = false;
-
   const execute = createIndexExecution(
     new SourceRegistry(),
     BUDGET,
-    async (roots, _world, options) => {
-      fs.writeFileSync(
-        nested,
-        JSON.stringify({
-          compilerOptions: { baseUrl: "..", paths: { "@target": ["b.ts"] } },
-        }),
-      );
+    async (roots) => {
+      const config = JSON.stringify({
+        compilerOptions: { baseUrl: "..", paths: { "@target": ["b.ts"] } },
+      });
 
+      fs.writeFileSync(nested, config);
       buildRepoIndex(roots, createJavascriptPack);
       fs.unlinkSync(nested);
-      await options?.beforePublish?.();
-      authorized = true;
+
+      const captured = capturedSource(nested);
+      assert.ok(captured);
+      assert.equal(Buffer.from(captured.bytes).toString(), config);
     },
   );
 
-  await assert.rejects(
-    execute(
-      request,
-      new AbortController().signal,
-      () => {},
-    ),
-    /changed|disappeared|ENOENT/,
+  await execute(
+    request,
+    new AbortController().signal,
+    () => {},
   );
-
-  assert.equal(authorized, false);
 });

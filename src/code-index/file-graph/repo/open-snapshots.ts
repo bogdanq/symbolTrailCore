@@ -18,6 +18,7 @@ import { invalidateDependents } from "../../run/snapshot/dependents.ts";
 import { readPkgName } from "./pkg-exports.ts";
 import { resolutionInputs } from "../watch.ts";
 import type { RootInput, RootSnapshot } from "./model.ts";
+import { indexExclusions } from "../index-path.ts";
 
 export function snapshotName(input: RootInput): string {
   const abs = path.resolve(input.path);
@@ -57,23 +58,22 @@ export function openSnapshots(
     );
 
     const pack = createPack(absPath);
+    const exclusions = indexExclusions(input.exclude);
     const pkg = readPkgName(absPath, input.alias);
     const prev = db ? readStoredRepoState(db, name) : undefined;
 
     const storedBlame =
       blame && db && prev ? readBlameFiles(db, name) : undefined;
 
-    const change = selectIndexChange(
-      absPath,
-      pack.extensions,
+    const change = selectIndexChange({
+      root: absPath,
+      extensions: pack.extensions,
       prev,
       storedBlame,
-      input.alias,
-      input.sourceRoot,
-      input.exposes,
-      input.federationName,
-      blame,
-    );
+      resolution: input,
+      collectBlame: blame,
+      exclusions,
+    });
 
     if (db && prev && change.kind === "delta") {
       change.plan = invalidateDependents(
@@ -88,7 +88,14 @@ export function openSnapshots(
     const fileMap =
       change.kind === "walk"
         ? createFileMap(
-            createRelativePath(getAllFiles(absPath, pack.extensions), absPath),
+            createRelativePath(
+              getAllFiles(
+                absPath,
+                pack.extensions,
+                { exclusions },
+              ),
+              absPath,
+            ),
           )
         : skeletonMap(absPath, change.fileIds);
 

@@ -1,5 +1,6 @@
 /** Полный обход: ранний blame → разбор → план → факты → Git → результат. */
 import { getAllFiles } from "../../file-graph/get-all-files.ts";
+import { indexExclusions } from "../../file-graph/index-path.ts";
 import { createFileMap, createRelativePath } from "../../file-graph/nodes.ts";
 import type { createJavascriptPack } from "../../lang/index.ts";
 import type { IndexWalk } from "./changes.ts";
@@ -22,7 +23,11 @@ export async function buildWalk(
   stored?: SnapshotStored,
 ): Promise<SnapshotWork> {
   const nodes = createRelativePath(
-    getAllFiles(input.path, pack.extensions),
+    getAllFiles(
+      input.path,
+      pack.extensions,
+      { exclusions: indexExclusions(input.exclude) },
+    ),
     input.path,
   );
 

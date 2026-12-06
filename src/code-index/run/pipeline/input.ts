@@ -116,6 +116,8 @@ export function writeIndexCatalog(input: PreparedIndex, world: string): void {
   const roots = input.indexed.map((item): DurableRoot => {
     const row: DurableRoot = { name: snapshotName(item), path: item.path };
 
+    if (item.exclude !== undefined) row.exclude = item.exclude;
+
     if (item.alias) row.alias = item.alias;
 
     if (item.sourceRoot) row.sourceRoot = item.sourceRoot;

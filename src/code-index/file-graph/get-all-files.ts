@@ -1,7 +1,11 @@
 /** Рекурсивный обход с общим фильтром каталогов и файлов индекса. */
 import * as fs from "fs";
 import * as path from "path";
-import { keepIndexPath, skipIndexDir } from "./index-path.ts";
+import {
+  keepIndexPath,
+  skipIndexDir,
+  type IndexExclusions,
+} from "./index-path.ts";
 import { listGitFiles } from "../git/git-changes.ts";
 import { mapPool } from "../run/jobs/pool.ts";
 import { capturedSourceState } from "../run/input/captured-sources.ts";
@@ -9,16 +13,55 @@ import { missingPath } from "../ts-runtime/file-errors.ts";
 
 export const INPUT_FILE_CONCURRENCY = 16;
 
-export function getAllFiles(
-  dirPath: string,
-  extensions: string[],
-  arrayOfFiles: string[] = [],
-  environment?: NodeJS.ProcessEnv,
-): string[] {
-  const gitFiles = listGitFiles(
-    dirPath,
+type FileListOptions = {
+  environment?: NodeJS.ProcessEnv;
+  exclusions?: IndexExclusions;
+};
+
+function listIndexGitFiles(
+  root: string,
+  extensions: readonly string[],
+  { environment, exclusions }: FileListOptions,
+): string[] | null {
+  const files = listGitFiles(
+    root,
     extensions,
     environment,
+  );
+
+  if (!files || !exclusions) return files;
+
+  return files.filter((id) => !exclusions.matchesFile(id));
+}
+
+function keepDiskEntry(
+  relative: string,
+  directory: boolean,
+  extensions: readonly string[],
+  exclusions?: IndexExclusions,
+): boolean {
+  if (directory)
+    return (
+      !skipIndexDir(path.basename(relative)) &&
+      !exclusions?.matchesDirectory(relative)
+    );
+
+  return (
+    !exclusions?.matchesFile(relative) && keepIndexPath(relative, extensions)
+  );
+}
+
+export function getAllFiles(
+  dirPath: string,
+  extensions: readonly string[],
+  options: FileListOptions = {},
+): string[] {
+  const files: string[] = [];
+
+  const gitFiles = listIndexGitFiles(
+    dirPath,
+    extensions,
+    options,
   );
 
   if (gitFiles) {
@@ -27,13 +70,13 @@ export function getAllFiles(
       const captured = capturedSourceState(filePath);
 
       if (captured.known) {
-        if (captured.source) arrayOfFiles.push(filePath);
+        if (captured.source) files.push(filePath);
 
         continue;
       }
 
       try {
-        if (fs.statSync(filePath).isFile()) arrayOfFiles.push(filePath);
+        if (fs.statSync(filePath).isFile()) files.push(filePath);
       }
 
       catch (error: unknown) {
@@ -41,45 +84,51 @@ export function getAllFiles(
       }
     }
 
-    return arrayOfFiles;
+    return files;
   }
 
   function walk(dir: string): void {
-    const files = fs.readdirSync(dir, { withFileTypes: true });
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
 
-    for (const entry of files) {
-      const filePath = path.join(dir, entry.name);
+    for (const entry of entries) {
+      const file = path.join(dir, entry.name);
 
       const stat =
-        entry.isFile() || entry.isDirectory() ? entry : fs.statSync(filePath);
+        entry.isFile() || entry.isDirectory() ? entry : fs.statSync(file);
 
-      if (stat.isDirectory()) {
-        if (!skipIndexDir(entry.name)) walk(filePath);
-      }
+      const directory = stat.isDirectory();
 
-      else {
-        const rel = path.relative(dirPath, filePath);
+      if (
+        !keepDiskEntry(
+          path.relative(dirPath, file),
+          directory,
+          extensions,
+          options.exclusions,
+        )
+      )
+        continue;
 
-        if (keepIndexPath(rel, extensions)) arrayOfFiles.push(filePath);
-      }
+      if (directory) walk(file);
+
+      else files.push(file);
     }
   }
 
   walk(dirPath);
 
-  return arrayOfFiles;
+  return files;
 }
 
 /** Проверка входов не сериализует задержки stat каждого исходника. */
 export async function getAllFilesAsync(
   dirPath: string,
-  extensions: string[],
-  environment?: NodeJS.ProcessEnv,
+  extensions: readonly string[],
+  options: FileListOptions = {},
 ): Promise<string[]> {
-  const gitFiles = listGitFiles(
+  const gitFiles = listIndexGitFiles(
     dirPath,
     extensions,
-    environment,
+    options,
   );
 
   if (gitFiles) {
@@ -130,13 +179,22 @@ export async function getAllFilesAsync(
     for (const entry of entries) {
       const file = path.join(directory, entry.name);
 
-      if (entry.isDirectory() || directoryByName.get(entry.name)) {
-        if (!skipIndexDir(entry.name)) await walk(file);
-      }
+      const nested =
+        entry.isDirectory() || directoryByName.get(entry.name) === true;
 
-      else if (keepIndexPath(path.relative(dirPath, file), extensions)) {
-        files.push(file);
-      }
+      if (
+        !keepDiskEntry(
+          path.relative(dirPath, file),
+          nested,
+          extensions,
+          options.exclusions,
+        )
+      )
+        continue;
+
+      if (nested) await walk(file);
+
+      else files.push(file);
     }
   }
 

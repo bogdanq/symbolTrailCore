@@ -15,7 +15,7 @@ export async function parseWalkGraph(
   const graph = buildFileGraph(
     input.path,
     pack,
-    { parsed: initialParsed },
+    { parsed: initialParsed, exclude: input.exclude },
   );
 
   return { ...graph, parseMs };

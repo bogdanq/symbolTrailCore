@@ -10,9 +10,85 @@ const SKIP_DIR_NAMES = new Set([
   "indexes",
 ]);
 
+const INVALID_EXCLUSION =
+  "exclude entries must be relative paths inside the root";
+
+const DRIVE_PREFIX = /^[a-z]:/i;
+
 /** Каталог исключён по имени или является скрытым. */
 export function skipIndexDir(name: string): boolean {
   return SKIP_DIR_NAMES.has(name) || name.startsWith(".");
+}
+
+export function normalizeIndexExclusions(value: unknown): string[] {
+  if (!Array.isArray(value))
+    throw new Error("exclude must be an array of relative paths");
+
+  const paths = new Set<string>();
+  const entries: unknown[] = value;
+
+  for (const entry of entries) {
+    if (typeof entry !== "string" || !entry.trim() || entry.includes("\0"))
+      throw new Error(INVALID_EXCLUSION);
+
+    const portable = entry.replace(/\\/g, "/");
+
+    const parts = portable.split("/").filter((part) => part && part !== ".");
+
+    const [first] = parts;
+
+    if (
+      path.posix.isAbsolute(portable) ||
+      !first ||
+      DRIVE_PREFIX.test(first) ||
+      parts.includes("..")
+    )
+      throw new Error(INVALID_EXCLUSION);
+
+    paths.add(parts.join("/") + (portable.endsWith("/") ? "/" : ""));
+  }
+
+  return [...paths].sort();
+}
+
+export type IndexExclusions = {
+  paths: readonly string[];
+  matchesFile: (relative: string) => boolean;
+  matchesDirectory: (relative: string) => boolean;
+};
+
+export function indexExclusions(
+  exclude?: readonly string[],
+): IndexExclusions | undefined {
+  if (exclude === undefined) return undefined;
+
+  const paths = normalizeIndexExclusions(exclude);
+
+  if (!paths.length) return undefined;
+
+  const rules = new Set(paths);
+
+  function matches(relative: string): boolean {
+    const id = relative.replace(/\\/g, "/");
+
+    if (rules.has(id)) return true;
+
+    for (
+      let end = id.lastIndexOf("/");
+      end > 0;
+      end = id.lastIndexOf("/", end - 1)
+    ) {
+      if (rules.has(id.slice(0, end + 1))) return true;
+    }
+
+    return false;
+  }
+
+  return {
+    paths,
+    matchesFile: matches,
+    matchesDirectory: (relative) => matches(relative + "/"),
+  };
 }
 
 function keepIndexFile(name: string, extensions: readonly string[]): boolean {

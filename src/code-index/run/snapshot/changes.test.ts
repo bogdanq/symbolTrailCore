@@ -69,12 +69,12 @@ it("fills only missing blame on a clean Git snapshot without scheduling parse", 
   const { root, git, state } = fixture(test);
   const head = git(["rev-parse", "HEAD"]);
 
-  const change = selectIndexChange(
+  const change = selectIndexChange({
     root,
-    [".js"],
-    state(head),
-    [{ file: "a.js", sha: head }],
-  );
+    extensions: [".js"],
+    prev: state(head),
+    storedBlame: [{ file: "a.js", sha: head }],
+  });
 
   assert.equal(change.kind, "delta");
 
@@ -118,17 +118,13 @@ it("does not inspect blame ancestors or demand missing history when collection i
 
   syncBuiltinESMExports();
 
-  const change = selectIndexChange(
+  const change = selectIndexChange({
     root,
-    [".js"],
-    previous,
-    [{ file: "a.js", sha: "f".repeat(40) }],
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    false,
-  );
+    extensions: [".js"],
+    prev: previous,
+    storedBlame: [{ file: "a.js", sha: "f".repeat(40) }],
+    collectBlame: false,
+  });
 
   assert.equal(change.kind, "quiet");
   assert.equal(ancestors, 0);
@@ -142,20 +138,16 @@ it("keeps committed-file blame invalidation when the same bytes were indexed bef
   git(["add", "a.js"]);
   git(["commit", "-qm", "commit previously indexed bytes"]);
 
-  const change = selectIndexChange(
+  const change = selectIndexChange({
     root,
-    [".js"],
-    previous,
-    [
+    extensions: [".js"],
+    prev: previous,
+    storedBlame: [
       { file: "a.js", sha: oldHead },
       { file: "b.js", sha: oldHead },
     ],
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    false,
-  );
+    collectBlame: false,
+  });
 
   assert.equal(change.kind, "delta");
 
@@ -169,12 +161,12 @@ it("keeps committed-file blame invalidation when the same bytes were indexed bef
 it("keeps non-Git snapshots quiet even when they have no blame rows", (test) => {
   const { root, state } = fixture(test, false);
 
-  const change = selectIndexChange(
+  const change = selectIndexChange({
     root,
-    [".js"],
-    state(null),
-    [],
-  );
+    extensions: [".js"],
+    prev: state(null),
+    storedBlame: [],
+  });
 
   assert.equal(change.kind, "quiet");
 });
@@ -188,12 +180,12 @@ it("fills missing history after a previously non-Git snapshot acquires HEAD", (t
   git(["add", "."]);
   git(["commit", "-qm", "first Git head"]);
 
-  const change = selectIndexChange(
+  const change = selectIndexChange({
     root,
-    [".js"],
-    previous,
-    [],
-  );
+    extensions: [".js"],
+    prev: previous,
+    storedBlame: [],
+  });
 
   assert.equal(change.kind, "delta");
 

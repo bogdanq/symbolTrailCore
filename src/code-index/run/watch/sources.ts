@@ -1,6 +1,7 @@
 import * as path from "node:path";
 import type { IndexRun } from "../../../cli/args.ts";
 import { resolutionConfigFiles } from "../../file-graph/path-aliases.ts";
+import { indexExclusions } from "../../file-graph/index-path.ts";
 import { classifyWatchEvent, type WatchKind } from "./classify.ts";
 import { collectWatchDirectories } from "./directories.ts";
 import { openDirectoryWatch } from "./directory-watch.ts";
@@ -45,12 +46,15 @@ class SourceWatch {
   }
 
   refresh(run: IndexRun): void {
-    const roots = [
-      ...new Set(run.roots.map((root) => path.resolve(root.path))),
-    ];
+    const roots = run.roots.map((root) => ({
+      path: path.resolve(root.path),
+      exclusions: indexExclusions(root.exclude),
+    }));
+
+    const rootPaths = new Set(roots.map((root) => root.path));
 
     const configs = new Set(
-      roots.flatMap((root) => resolutionConfigFiles(root)),
+      [...rootPaths].flatMap((root) => resolutionConfigFiles(root)),
     );
 
     const directories = collectWatchDirectories(

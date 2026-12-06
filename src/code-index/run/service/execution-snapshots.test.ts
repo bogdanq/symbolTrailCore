@@ -4,19 +4,22 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { it, type TestContext } from "node:test";
-import { openIndex } from "../../../sqlite/store.ts";
+import {
+  indexDbRelative,
+  openIndexRead,
+  readParsedFiles,
+} from "../../../sqlite/store.ts";
 import { fileKey } from "../../ts-runtime/file-key.ts";
 import { openSharedFiles } from "../../ts-runtime/shared-files.ts";
 import { jobCap } from "../jobs/pool.ts";
 import { parseFiles } from "../parse/parse-pool.ts";
-import type { runIndex } from "../pipeline/index.ts";
-import { publicationSources } from "../pipeline/source-snapshot.ts";
+import { runIndex } from "../pipeline/index.ts";
 import { acquireSharedContext } from "../resolve/source-provider.ts";
 import { budget, fixture, runTestCommand } from "./execution-fixture.ts";
 import { createIndexExecution } from "./execution.ts";
 import { SourceRegistry } from "./sources.ts";
 
-it("shares the verified input bytes with parse, TS and publication and reads the physical source twice", async (test) => {
+it("publishes the shared input bytes after a source changes, with one physical read", async (test) => {
   const {
     request,
     source,
@@ -29,7 +32,7 @@ it("shares the verified input bytes with parse, TS and publication and reads the
 
   const sources = new SourceRegistry();
 
-  const pipeline: typeof runIndex = async (_roots, _world, options) => {
+  const pipeline: typeof runIndex = async (roots, world, options) => {
     fs.writeFileSync(source, changed);
     const parsed = await parseFiles([{ id: "source.ts", absPath: source }]);
     assert.equal(parsed.get("source.ts")?.contentHash, expected);
@@ -50,28 +53,11 @@ it("shares the verified input bytes with parse, TS and publication and reads the
       original,
     );
 
-    const db = openIndex(path.join(request.cwd, "publication.sqlite"));
-
-    try {
-      const publication = publicationSources(
-        snapshot,
-        null,
-        db,
-      );
-
-      assert.equal(
-        publication.readSource(snapshot.fileMap["source.ts"]),
-        original,
-      );
-    }
-
-    finally {
-      db.close();
-    }
-
-    fs.writeFileSync(source, original);
-    assert.ok(options?.beforePublish);
-    await options.beforePublish();
+    await runIndex(
+      roots,
+      world,
+      options,
+    );
   };
 
   await runTestCommand(
@@ -81,7 +67,19 @@ it("shares the verified input bytes with parse, TS and publication and reads the
     pipeline,
   );
 
-  assert.equal(sourceReads(), 2);
+  const db = openIndexRead(
+    path.join(request.cwd, indexDbRelative(request.world)),
+  );
+
+  test.after(() => db.close());
+
+  assert.equal(
+    readParsedFiles(db, "app").get("source.ts")?.contentHash,
+    expected,
+  );
+
+  assert.equal(fs.readFileSync(source, "utf8"), changed);
+  assert.equal(sourceReads(), 1);
 });
 
 it("honors a smaller request budget without changing the command environment", async (test) => {

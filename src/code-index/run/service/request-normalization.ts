@@ -1,4 +1,5 @@
 import path from "node:path";
+import { normalizeIndexExclusions } from "../../file-graph/index-path.ts";
 import type { IndexRequest } from "./types.ts";
 
 export function canonical(value: unknown): unknown {
@@ -43,6 +44,9 @@ export function normalizeIndexRequest(request: IndexRequest): IndexRequest {
     roots: request.roots.map((root) => ({
       ...root,
       path: path.resolve(cwd, root.path),
+      ...(root.exclude !== undefined
+        ? { exclude: normalizeIndexExclusions(root.exclude) }
+        : {}),
     })),
     options,
     environment: { ...request.environment },

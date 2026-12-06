@@ -10,6 +10,19 @@ import path from "node:path";
 import { it, type TestContext } from "node:test";
 import { pathToFileURL } from "node:url";
 import { createIndexer } from "./indexer.ts";
+import { parseIndexerMessage } from "./worker/protocol.ts";
+
+it("rejects an exclusion outside the root in an indexer message", () => {
+  const message = {
+    run: { world: "app", roots: [{ path: "app", exclude: ["../skip.ts"] }] },
+    rebuild: false,
+  };
+
+  assert.throws(
+    () => parseIndexerMessage(message),
+    /exclude entries must be relative paths inside the root/,
+  );
+});
 
 for (const scenario of [
   { flags: [], blame: false, vectors: false },

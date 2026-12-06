@@ -1,5 +1,36 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
+import {
+  skipIndexDir,
+  type IndexExclusions,
+} from "../../file-graph/index-path.ts";
+
+export type WatchRoot = {
+  path: string;
+  exclusions?: IndexExclusions;
+};
+
+export function watchPathExcluded(
+  relative: string,
+  exclusions: IndexExclusions | undefined,
+  stat: () => fs.Stats | null | undefined,
+): boolean {
+  if (relative.split(path.sep).slice(0, -1).some(skipIndexDir)) return true;
+
+  if (!exclusions) return false;
+
+  const excludedFile = exclusions.matchesFile(relative);
+  const excludedDirectory = exclusions.matchesDirectory(relative);
+
+  if (excludedFile === excludedDirectory) return excludedFile;
+
+  const info = stat();
+
+  // При удалении тип неизвестен. Перепроверяем путь, если один из типов допустим.
+  if (!info) return false;
+
+  return info.isDirectory() ? excludedDirectory : excludedFile;
+}
 
 /** `child` лежит внутри `parent` либо совпадает с ним. */
 export function isInside(parent: string, child: string): boolean {

@@ -105,7 +105,6 @@ export function createIndexExecution(
           world,
           { ...options, writeLifecycle },
         ),
-      captured: new Map(),
     };
 
     await executeInScopes(
@@ -114,5 +113,12 @@ export function createIndexExecution(
       jobs,
       { warm: !warmOwner, parse: !parseOwner },
     );
+
+    if (process.env.FILEGRAPH_PROFILE === "1")
+      emit({
+        type: "output",
+        stream: "stdout",
+        text: `profile sources ${JSON.stringify({ baseline: inputs.files.statistics })}\n`,
+      });
   };
 }

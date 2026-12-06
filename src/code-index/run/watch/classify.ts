@@ -1,7 +1,13 @@
 import * as path from "node:path";
 import { keepIndexPath, skipIndexDir } from "../../file-graph/index-path.ts";
 import { assembleJavascriptPack } from "../../lang/javascript/pack.ts";
-import { isInside, isResolutionConfigName, readFileStat } from "./paths.ts";
+import {
+  isInside,
+  isResolutionConfigName,
+  readFileStat,
+  watchPathExcluded,
+  type WatchRoot,
+} from "./paths.ts";
 
 const EXTENSIONS = assembleJavascriptPack(() => []).extensions;
 
@@ -14,16 +20,11 @@ type WatchNotice = {
 
 type WatchScope = {
   catalog: string;
-  roots: readonly string[];
+  roots: readonly WatchRoot[];
   configs: ReadonlySet<string>;
 };
 
-type RootRelation = {
-  ancestor: boolean;
-  relative?: string;
-};
-
-/** Одно событие наблюдения → нуль или больше уведомлений. Пустой список — путь вне индекса. */
+/** Одно событие даёт одно уведомление, если путь может повлиять на индекс. */
 export function classifyWatchEvent(
   directory: string,
   filename: string | null,
@@ -35,50 +36,47 @@ export function classifyWatchEvent(
 
   if (isInside(file, scope.catalog)) return [{ file, kind: "catalog" }];
 
-  const related = relateRoots(scope.roots, file);
-
   if (coversConfig(file, scope.configs)) return [{ file, kind: "resolution" }];
 
-  if (excluded(related)) return [];
+  const kind = isResolutionConfigName(file) ? "resolution" : "source";
+  let insideRoot = false;
+  let info: ReturnType<typeof readFileStat> | null;
 
-  if (isResolutionConfigName(file)) {
-    return [{ file, kind: "resolution" }];
+  const stat = () => {
+    if (info === undefined) info = readFileStat(file) ?? null;
+
+    return info;
+  };
+
+  for (const { path: root, exclusions } of scope.roots) {
+    if (isInside(file, root)) return [{ file, kind }];
+
+    if (!isInside(root, file)) continue;
+
+    insideRoot = true;
+    const relative = path.relative(root, file);
+
+    if (
+      watchPathExcluded(
+        relative,
+        exclusions,
+        stat,
+      )
+    )
+      continue;
+
+    if (kind === "resolution" || keepIndexPath(relative, EXTENSIONS))
+      return [{ file, kind }];
+
+    if (skipIndexDir(path.basename(relative))) continue;
+
+    const entry = stat();
+
+    // Удалённый каталог недоступен для stat; перепроверяем без угадывания пары переименования.
+    if (!entry || entry.isDirectory()) return [{ file, kind }];
   }
 
-  return sourceNotices(file, related);
-}
-
-function relateRoots(roots: readonly string[], file: string): RootRelation[] {
-  const related: RootRelation[] = [];
-
-  for (const root of roots) {
-    const ancestor = isInside(file, root);
-    const inside = isInside(root, file);
-
-    if (!ancestor && !inside) continue;
-
-    const relation: RootRelation = { ancestor };
-
-    if (inside) relation.relative = path.relative(root, file);
-
-    related.push(relation);
-  }
-
-  return related;
-}
-
-function excluded(related: readonly RootRelation[]): boolean {
-  let inside = 0;
-
-  for (const relation of related) {
-    if (relation.relative === undefined) continue;
-
-    inside += 1;
-
-    if (!parentSkipped(relation.relative)) return false;
-  }
-
-  return inside > 0;
+  return kind === "resolution" && !insideRoot ? [{ file, kind }] : [];
 }
 
 function coversConfig(file: string, configs: ReadonlySet<string>): boolean {
@@ -87,52 +85,4 @@ function coversConfig(file: string, configs: ReadonlySet<string>): boolean {
   }
 
   return false;
-}
-
-function sourceNotices(
-  file: string,
-  related: readonly RootRelation[],
-): WatchNotice[] {
-  const notices: WatchNotice[] = [];
-  let info: ReturnType<typeof readFileStat> = undefined;
-  let stated = false;
-
-  for (const relation of related) {
-    if (relation.ancestor) {
-      notices.push({ file, kind: "source" });
-
-      return notices;
-    }
-
-    if (relation.relative === undefined) continue;
-
-    if (keepIndexPath(relation.relative, EXTENSIONS)) {
-      notices.push({ file, kind: "source" });
-
-      return notices;
-    }
-
-    if (segmentSkipped(relation.relative)) continue;
-
-    if (!stated) {
-      info = readFileStat(file);
-      stated = true;
-    }
-
-    // Удалённый каталог недоступен для stat; перепроверяем без угадывания пары переименования.
-    if (info?.isDirectory() || !info) notices.push({ file, kind: "source" });
-  }
-
-  return notices;
-}
-
-function parentSkipped(relative: string): boolean {
-  return relative
-    .split(path.sep)
-    .slice(0, -1)
-    .some((part) => skipIndexDir(part));
-}
-
-function segmentSkipped(relative: string): boolean {
-  return relative.split(path.sep).some((part) => skipIndexDir(part));
 }

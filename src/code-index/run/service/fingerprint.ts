@@ -7,7 +7,6 @@ import {
   readPublication,
 } from "../../../sqlite/store.ts";
 import type { IndexRequest } from "./types.ts";
-import type { SharedFiles } from "../../ts-runtime/shared-files.ts";
 import { InputFiles, type InputCaptureOptions } from "./input-files.ts";
 import { withoutCapturedSources } from "../input/captured-sources.ts";
 import { fingerprintInputs } from "./fingerprint-inputs.ts";
@@ -25,7 +24,7 @@ export async function captureIndexInputs(
   input: IndexRequest,
   options?: InputCaptureOptions,
 ): Promise<IndexInputSnapshot> {
-  const files = new InputFiles(true, options);
+  const files = new InputFiles(options);
 
   return {
     fingerprint: await withoutCapturedSources(() =>
@@ -33,42 +32,6 @@ export async function captureIndexInputs(
     ),
     files,
   };
-}
-
-/** Общий финальный проход проверяет и исходный manifest, и реально использованные снимки. */
-export async function validateIndexInputs(
-  request: IndexRequest,
-  baseline: IndexInputSnapshot,
-  snapshots: Iterable<SharedFiles>,
-) {
-  const files = new InputFiles(false);
-
-  const current = await withoutCapturedSources(() =>
-    fingerprintInputs(request, files),
-  );
-
-  if (current !== baseline.fingerprint)
-    throw new Error("Index inputs changed before publication");
-
-  for (const snapshot of snapshots) {
-    for (const [alias, target] of snapshot.aliases) {
-      if ((await files.getAsync(alias))?.path !== target)
-        throw new Error(
-          `Captured TS source alias changed before publication: ${alias}`,
-        );
-    }
-
-    for (const [file, , , expected] of snapshot.files) {
-      if ((await files.getAsync(file))?.hash !== expected)
-        throw new Error(
-          `Captured TS sources changed before publication: ${file}`,
-        );
-    }
-  }
-
-  await baseline.files.validateAgainst(files);
-
-  return files.statistics;
 }
 
 function publicationBaseline(request: IndexRequest): string {

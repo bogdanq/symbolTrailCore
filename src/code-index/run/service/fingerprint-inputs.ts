@@ -6,6 +6,7 @@ import {
   getAllFilesAsync,
   INPUT_FILE_CONCURRENCY,
 } from "../../file-graph/get-all-files.ts";
+import { indexExclusions } from "../../file-graph/index-path.ts";
 import { resolutionInputs } from "../../file-graph/watch.ts";
 import { runGit } from "../../git/git-run.ts";
 import { assembleJavascriptPack } from "../../lang/javascript/pack.ts";
@@ -137,7 +138,10 @@ async function hashRoot(
     await getAllFilesAsync(
       root.path,
       SOURCE_EXTENSIONS,
-      request.environment,
+      {
+        environment: request.environment,
+        exclusions: indexExclusions(root.exclude),
+      },
     )
   ).sort();
 

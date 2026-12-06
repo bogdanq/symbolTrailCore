@@ -41,6 +41,7 @@ export type SnapshotWork = {
 export type SnapshotInput = {
   path: string;
   name: string;
+  exclude?: readonly string[];
   alias?: string;
   sourceRoot?: string;
   exposes?: Record<string, string>;

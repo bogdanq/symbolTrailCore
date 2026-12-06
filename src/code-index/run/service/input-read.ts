@@ -7,8 +7,7 @@ export type FileVersion = {
   path: string;
   hash: string;
   mtimeNs: string;
-  bytes?: Uint8Array;
-  configurationText?: string;
+  bytes: Uint8Array;
 };
 
 export type InputReadStatistics = {

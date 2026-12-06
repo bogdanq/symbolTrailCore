@@ -17,6 +17,16 @@
       ]
     },
     {
+      "root": "ER",
+      "roots": [
+        {
+          "path": "/Users/bogdanshelomanov/AI/ER-diagramm",
+          "name": "ER",
+          "sourceRoot": "src"
+        }
+      ]
+    },
+    {
       "root": "nodejs2",
       "roots": [
         {

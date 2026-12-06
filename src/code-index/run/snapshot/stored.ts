@@ -13,6 +13,7 @@ import {
 import { selectIndexChange, type IndexChange } from "./changes.ts";
 import { invalidateDependents } from "./dependents.ts";
 import type { SnapshotInput } from "./work.ts";
+import { indexExclusions } from "../../file-graph/index-path.ts";
 
 export type SnapshotStored = {
   prev: StoredRepoState;
@@ -32,6 +33,7 @@ export function loadStored(
 
   if (!fs.existsSync(resolved)) return undefined;
 
+  const exclusions = indexExclusions(input.exclude);
   let db = reader;
 
   try {
@@ -42,16 +44,14 @@ export function loadStored(
 
     const storedBlame = readBlameFiles(db, input.name);
 
-    const change = selectIndexChange(
-      input.path,
+    const change = selectIndexChange({
+      root: input.path,
       extensions,
       prev,
       storedBlame,
-      input.alias,
-      input.sourceRoot,
-      input.exposes,
-      input.federationName,
-    );
+      resolution: input,
+      exclusions,
+    });
 
     if (change.kind === "delta") {
       change.plan = invalidateDependents(

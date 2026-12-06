@@ -71,6 +71,48 @@ async function fixture(
 
 type Fixture = Awaited<ReturnType<typeof fixture>>;
 
+it("refreshes source subscriptions when a root's exclusions change", async (test) => {
+  const state = await fixture(test);
+  const generated = path.join(state.root, "generated");
+  const ignoredFile = path.join(state.root, "skip.ts");
+  const ignoredChild = path.join(generated, "inside.ts");
+  const visible = path.join(state.root, "visible.ts");
+  const exclude = ["generated/", "skip.ts", "visible.ts/"];
+
+  fs.mkdirSync(generated);
+  fs.writeFileSync(ignoredFile, "export const skip = 0;");
+  fs.writeFileSync(ignoredChild, "export const inside = 0;");
+
+  state.watch.refresh({
+    ...state.run,
+    roots: [{ path: state.root, exclude }],
+  });
+
+  await observeFile(state, visible);
+  const start = state.events.length;
+  fs.writeFileSync(ignoredFile, "export const skip = 1;");
+  fs.writeFileSync(ignoredChild, "export const inside = 1;");
+  await observeFile(state, visible);
+
+  assert.ok(
+    state.events
+      .slice(start)
+      .every(
+        (event) => event.file !== ignoredFile && !inside(generated, event.file),
+      ),
+  );
+
+  state.watch.refresh({
+    ...state.run,
+    roots: [{ path: state.root, exclude }, { path: generated }],
+  });
+
+  await observeFile(state, ignoredChild);
+
+  state.watch.refresh(state.run);
+  await observeFile(state, ignoredFile);
+});
+
 async function waitFor(condition: () => boolean, description: string) {
   const deadline = Date.now() + 6000;
 

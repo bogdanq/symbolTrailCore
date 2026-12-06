@@ -3,6 +3,8 @@ import type {
   StoredRepoState,
 } from "../../../../sqlite/store.ts";
 import type { GitPaths } from "../../../git/git-changes.ts";
+import type { IndexExclusions } from "../../../file-graph/index-path.ts";
+import type { RootInput } from "../../../file-graph/repo/model.ts";
 
 export const INDEX_CHANGE_KIND = {
   walk: "walk",
@@ -41,11 +43,12 @@ export type ChangeSelection = {
   extensions: readonly string[];
   prev: StoredRepoState | undefined;
   storedBlame: StoredBlame;
-  alias?: string;
-  sourceRoot?: string;
-  exposes?: Record<string, string>;
-  federationName?: string;
-  collectBlame: boolean;
+  resolution?: Pick<
+    RootInput,
+    "alias" | "sourceRoot" | "exposes" | "federationName"
+  >;
+  collectBlame?: boolean;
+  exclusions?: IndexExclusions;
 };
 
 export type FileProbe = {

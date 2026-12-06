@@ -96,12 +96,12 @@ describe("published snapshot / bound pages", () => {
       );
 
       assert.deepEqual(
-        selectIndexChange(
+        selectIndexChange({
           root,
-          [".js"],
-          previous,
-          [],
-        ),
+          extensions: [".js"],
+          prev: previous,
+          storedBlame: [],
+        }),
         {
           kind: "delta",
           parse: [],
@@ -122,12 +122,12 @@ describe("published snapshot / bound pages", () => {
       fs.mkdirSync(path.join(root, "src"));
 
       assert.deepEqual(
-        selectIndexChange(
+        selectIndexChange({
           root,
-          [".js"],
-          previous,
-          [],
-        ),
+          extensions: [".js"],
+          prev: previous,
+          storedBlame: [],
+        }),
         {
           kind: "delta",
           parse: [],

@@ -11,12 +11,14 @@ import { createFileMap, createRelativePath } from "./nodes";
 import { createImportResolver } from "./resolve";
 import { wireFileGraph } from "./wire";
 import type { FileGraphContext } from "./context.ts";
+import { indexExclusions } from "./index-path.ts";
 
 type BuildFileGraphOptions = {
   /** Уже разобранные файлы (пул). Нет id — читаем здесь. */
   parsed?: Map<string, ParsedFile>;
   readSource?: (absPath: string) => ParseSource | undefined;
   onParse?: (done: number, total: number) => void;
+  exclude?: readonly string[];
 };
 
 export function buildFileGraph(
@@ -26,7 +28,12 @@ export function buildFileGraph(
 ) {
   const extraResolve = language.extraResolve ?? (() => []);
 
-  const allFilePaths = getAllFiles(projectRoot, language.extensions);
+  const allFilePaths = getAllFiles(
+    projectRoot,
+    language.extensions,
+    { exclusions: indexExclusions(options?.exclude) },
+  );
+
   const nodes = createRelativePath(allFilePaths, projectRoot);
   const fileMap = createFileMap(nodes);
   const list = Object.values(fileMap);
