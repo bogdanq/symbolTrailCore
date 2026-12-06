@@ -2,6 +2,7 @@
 import { fork, type ChildProcess } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { workerExecArgv } from "../jobs/pool.ts";
+import { runtimeEntry } from "../../../runtime-entry.ts";
 import { appendSemanticCleanupError } from "../../fact-graph/semantic/errors.ts";
 import { lifecycleOf } from "./worker-lifecycle.ts";
 import type { SemanticRequest, SemanticResponse } from "./protocol.ts";
@@ -9,8 +10,14 @@ import type { SemanticRequest, SemanticResponse } from "./protocol.ts";
 const SHUTDOWN_WAIT_MS = 5000;
 
 export function startSemanticWorker(workerURL?: URL): ChildProcess {
-  // @ts-expect-error tsx исполняет исходник как ESM при общем tsconfig CommonJS.
-  const entry = workerURL ?? new URL("./worker.ts", import.meta.url);
+  const entry =
+    workerURL ??
+    runtimeEntry(
+      // @ts-ignore — настройки CommonJS, выполнение через ESM.
+      import.meta.url,
+      "./worker.ts",
+      "./semantic-worker.mjs",
+    );
 
   const worker = fork(
     fileURLToPath(entry),

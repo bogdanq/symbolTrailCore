@@ -7,10 +7,6 @@ import {
   useRef,
 } from "react";
 import { Popover } from "@base-ui/react/popover";
-import { PrismLight as SyntaxHighlighter } from "react-syntax-highlighter";
-import javascript from "react-syntax-highlighter/dist/esm/languages/prism/javascript";
-import typescript from "react-syntax-highlighter/dist/esm/languages/prism/typescript";
-import oneLight from "react-syntax-highlighter/dist/esm/styles/prism/one-light";
 
 import { cn } from "@/shared/utils/cn";
 
@@ -18,9 +14,11 @@ import {
   languageFromPath,
   lineDomId,
   lineNumberStyle,
+  oneLight,
   preStyle,
   renderMarked,
   sourceRows,
+  SyntaxHighlighter,
   termPattern,
 } from "./code-highlight";
 import {
@@ -32,9 +30,6 @@ import {
   type LineMarks,
   type MarkHandle,
 } from "./code-marks";
-
-SyntaxHighlighter.registerLanguage("javascript", javascript);
-SyntaxHighlighter.registerLanguage("typescript", typescript);
 
 const EMPTY_TERMS: readonly string[] = [];
 

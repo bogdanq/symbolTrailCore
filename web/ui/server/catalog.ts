@@ -1,7 +1,7 @@
 import fs from "node:fs";
-import path from "node:path";
+import { indexCatalogPath } from "../../../src/index-home.ts";
 import {
-  indexDbRelative,
+  indexDbPath,
   missingDbError,
   schemaMismatchError,
 } from "../../../src/sqlite/db-path.ts";
@@ -109,11 +109,7 @@ function nameSort(query: PageQuery): boolean {
 }
 
 function readRootsJson(): unknown {
-  const filePath = path.join(
-    repoRoot,
-    ".SymbolTrail",
-    "index-roots.json",
-  );
+  const filePath = indexCatalogPath(repoRoot);
 
   const text = fs.readFileSync(filePath, "utf8");
 
@@ -156,7 +152,7 @@ function inspectWorld(name: string): WorldCatalogRow {
   let dbPath = name;
 
   try {
-    dbPath = path.resolve(repoRoot, indexDbRelative(name));
+    dbPath = indexDbPath(name, repoRoot);
   }
 
   catch (err: unknown) {

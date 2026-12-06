@@ -20,7 +20,16 @@ export function idSignature(data: SceneData): string {
 
 export function edgeSignature(edges: readonly CanvasEdge[]): string {
   return edges
-    .map((edge) => `${edge.from}\0${edge.to}\0${edge.cycle ? "1" : "0"}`)
+    .map((edge) =>
+      JSON.stringify([
+        edge.from,
+        edge.to,
+        edge.cycle,
+        edge.kind,
+        edge.site?.name,
+        edge.site?.line,
+      ]),
+    )
     .sort(byName)
     .join("\n");
 }

@@ -9,7 +9,7 @@ import { Field } from "@/shared/components/field";
 import { SourcePane } from "@/shared/components/source-pane";
 import { surface } from "@/shared/constants/surface";
 import { cn } from "@/shared/utils/cn";
-import { formatBytes } from "@/shared/utils/format";
+import { formatBytes, formatNumber } from "@/shared/utils/format";
 import { FileNames } from "./file-names";
 
 type FileBodyProps = {
@@ -128,7 +128,7 @@ function noted(note: string, value: string): string {
 
 function fanInText(fanIn: number | null, pending: boolean): string {
   if (fanIn !== null) {
-    return String(fanIn);
+    return formatNumber(fanIn);
   }
 
   if (pending) {
@@ -148,7 +148,7 @@ function linesText(
   }
 
   if (heat && heat.lines !== null) {
-    return String(heat.lines);
+    return formatNumber(heat.lines);
   }
 
   const bytes = heat?.size ?? size;
@@ -169,5 +169,5 @@ function shaText(heat: HeatRow | undefined, pending: boolean): string {
     return "—";
   }
 
-  return String(heat.shas);
+  return formatNumber(heat.shas);
 }

@@ -39,10 +39,10 @@ function fixture() {
   );
 }
 
-function run(project: string, entry = cli) {
+function run(project: string, entry = cli, args = ["--openspec"]) {
   return spawnSync(
     process.execPath,
-    [entry, "--project", project, "--agent", "codex"],
+    [entry, "--project", project, "--agent", "codex", ...args],
     { cwd: os.tmpdir(), encoding: "utf8", timeout: 30_000 },
   );
 }
@@ -98,10 +98,25 @@ function assertManualTransfer(
   assertAgentInstalled(project);
 }
 
-it("copies the OpenSpec config, schema and all templates and preserves them on repeat", () => {
+it("copies the OpenSpec package only with the flag and preserves it on repeat", () => {
   const project = fixture();
 
   try {
+    const defaultSetup = run(
+      project,
+      cli,
+      [],
+    );
+
+    assert.equal(
+      defaultSetup.status,
+      0,
+      defaultSetup.stderr,
+    );
+
+    assertAgentInstalled(project);
+    assert.ok(!existsSync(path.join(project, "openspec")));
+
     const first = run(project);
 
     assert.equal(

@@ -8,6 +8,7 @@ import type {
 } from "@/shared/hooks/export-refs";
 import { fileHref } from "@/shared/utils/address";
 import { cn } from "@/shared/utils/cn";
+import { formatNumber } from "@/shared/utils/format";
 import { Pager } from "./pager";
 import { QueryError } from "./query-error";
 import { ScreenSkeleton } from "./screen-state";
@@ -36,7 +37,7 @@ export function ExportRefs({
       )}
     >
       <p className="text-[13px] text-gray-500">
-        то, что экспортирует этот файл ({names.total ?? "…"})
+        то, что экспортирует этот файл ({formatNumber(names.total)})
       </p>
 
       {names.status === "pending" ? (
@@ -86,7 +87,7 @@ export function ExportRefs({
           className="flex flex-col gap-1 border-t border-gray-200 pt-2"
         >
           <p className="text-[13px] text-gray-500">
-            все места использования {selected} ({refs.total ?? "…"})
+            все места использования {selected} ({formatNumber(refs.total)})
           </p>
           <RefList
             world={world}

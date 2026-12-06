@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import type { GraphHarness } from "./harness";
 
 export function labels(h: GraphHarness) {
-  return [...h.container.querySelectorAll("div[style]")].filter(
+  return [...h.container.querySelectorAll("div[data-glyph]")].filter(
     (element) => element instanceof h.window.HTMLElement,
   );
 }

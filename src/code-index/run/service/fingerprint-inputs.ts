@@ -1,6 +1,7 @@
 import { createHash, type Hash } from "node:crypto";
 import path from "node:path";
 import ts from "typescript";
+import { indexCatalogPath } from "../../../index-home.ts";
 import {
   getAllFilesAsync,
   INPUT_FILE_CONCURRENCY,
@@ -95,7 +96,7 @@ export async function fingerprintInputs(
       "catalog",
       await fileVersion(
         captured,
-        path.join(request.cwd, ".SymbolTrail/index-roots.json"),
+        indexCatalogPath(request.cwd, request.options.dataDir),
         true,
       ),
     ]),

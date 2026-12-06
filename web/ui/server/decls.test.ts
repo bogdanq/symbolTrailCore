@@ -7,6 +7,7 @@ import { after, before, describe, it } from "node:test";
 import type { Fact } from "../../../src/code-index/fact-graph/index.ts";
 import {
   openIndex,
+  openIndexRead,
   writeRepo,
   type IndexDb,
 } from "../../../src/sqlite/store.ts";
@@ -81,6 +82,57 @@ describe("decl page", () => {
     assert.equal(next.items.length, 1);
     assert.equal(next.items[0]?.symbol, "aaa");
     assert.equal(next.items[0]?.file, "z.js");
+  });
+
+  it("reads the total and declarations from one snapshot during a publication", () => {
+    const reader = openIndexRead(db.name);
+    let published = false;
+
+    try {
+      reader.function("publish_decl_change", () => {
+        if (!published) {
+          db.exec(`UPDATE fact_data SET name = 'published'
+            WHERE role = 'decl' AND name = 'kept'`);
+
+          published = true;
+        }
+
+        return 1;
+      });
+
+      reader.exec(`CREATE TEMP VIEW fact_data AS
+        SELECT * FROM main.fact_data WHERE publish_decl_change()`);
+
+      const query = queryOf({});
+      const filters = { hideTest: false, name: "kept" };
+
+      const page = readDeclPage(
+        reader,
+        query,
+        filters,
+      );
+
+      assert.equal(published, true);
+      assert.equal(page.total, 1);
+
+      assert.deepEqual(
+        page.items.map((row) => row.name),
+        ["kept"],
+      );
+
+      const next = readDeclPage(
+        reader,
+        query,
+        filters,
+      );
+
+      assert.equal(next.total, 0);
+      assert.deepEqual(next.items, []);
+    }
+
+    finally {
+      reader.close();
+    }
   });
 });
 

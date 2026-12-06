@@ -46,7 +46,10 @@ export function workerExecArgv(): string[] {
     out.push(arg);
   }
 
-  if (out.some((arg) => arg.includes("tsx"))) return out;
+  // @ts-ignore — настройки CommonJS, выполнение через ESM.
+  const packaged = import.meta.url.endsWith(".mjs");
+
+  if (packaged || out.some((arg) => arg.includes("tsx"))) return out;
 
   // Абсолютный загрузчик нужен службе, чей cwd не совпадает с каталогом клиента.
   // @ts-ignore tsx исполняет исходник как ESM при общем tsconfig CommonJS.

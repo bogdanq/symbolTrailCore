@@ -9,6 +9,7 @@ import { ScreenSkeleton } from "@/shared/components/screen-state";
 import { surface } from "@/shared/constants/surface";
 import { useSlicePage } from "@/shared/hooks/use-slice-page";
 import { cn } from "@/shared/utils/cn";
+import { formatNumber } from "@/shared/utils/format";
 import type { SymbolListBody } from "../types/page";
 
 export function CommitPage({ body }: { body: SymbolListBody }) {
@@ -34,7 +35,9 @@ export function CommitPage({ body }: { body: SymbolListBody }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-[13px] text-gray-500">коммитов: {model.total}</p>
+      <p className="text-[13px] text-gray-500">
+        коммитов: {formatNumber(model.total)}
+      </p>
       <Commits commits={model.items} world={world} repo={repo} />
       <Pager {...model} total={model.total ?? 0} />
     </div>

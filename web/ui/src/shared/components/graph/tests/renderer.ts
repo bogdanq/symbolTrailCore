@@ -43,6 +43,7 @@ type RenderedBorder = {
 };
 
 export const stats = {
+  failStartup: false,
   renders: 0,
   projects: 0,
   visibleNodes: 0,
@@ -52,6 +53,7 @@ export const stats = {
   borders: [] as RenderedBorder[],
   nodes: [] as RenderedNode[],
   edgeColors: [] as string[],
+  edgeColorUpdates: 0,
   shaftWidths: [] as number[],
 };
 
@@ -66,6 +68,10 @@ export class Vector3 extends BaseVector3 {
 function collectEdges(mesh: InstancedMesh, unit: number): void {
   const matrix = new Matrix4();
   const color = new Color();
+
+  for (const range of mesh.instanceColor?.updateRanges ?? []) {
+    stats.edgeColorUpdates += range.count;
+  }
 
   for (let index = 0; index < mesh.count; index += 1) {
     mesh.getColorAt(index, color);
@@ -143,9 +149,15 @@ function collectNodes(
 
 // Подменяется только GPU: компоновка, события, камера и подписи настоящие.
 export class WebGLRenderer {
-  readonly domElement = document.createElement("canvas");
+  readonly domElement: HTMLCanvasElement;
   private width = 1;
   private height = 1;
+
+  constructor() {
+    if (stats.failStartup) throw new Error("WebGL is unavailable");
+
+    this.domElement = document.createElement("canvas");
+  }
 
   setClearColor(): void {}
 
@@ -164,6 +176,7 @@ export class WebGLRenderer {
     stats.borders = [];
     stats.nodes = [];
     stats.edgeColors = [];
+    stats.edgeColorUpdates = 0;
     stats.shaftWidths = [];
 
     const meshes = scene.children.filter(

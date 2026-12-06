@@ -17,6 +17,8 @@ import {
 import { textOf } from "@/shared/components/query-error";
 import type { EditorState } from "@/shared/types/search";
 
+const SUGGESTIONS_KEY = ["search", "suggestions"] as const;
+
 export function useSearchSuggestions(editor: EditorState) {
   const queryClient = useQueryClient();
   const input = suggestionRequest(editor);
@@ -26,7 +28,7 @@ export function useSearchSuggestions(editor: EditorState) {
   const debounce = useMemo(() => createSearchDebounce(setRequest), []);
 
   const query = useInfiniteQuery({
-    queryKey: ["search", "suggestions", request],
+    queryKey: [...SUGGESTIONS_KEY, request],
     initialPageParam: null as string | null,
     queryFn: async ({ signal, pageParam }) => {
       const params = new URLSearchParams(request ?? "");
@@ -53,7 +55,7 @@ export function useSearchSuggestions(editor: EditorState) {
       return;
     }
 
-    void queryClient.cancelQueries({ queryKey: ["search", "suggestions"] });
+    void queryClient.cancelQueries({ queryKey: SUGGESTIONS_KEY });
 
     if (input === null) {
       setRequest(null);
@@ -66,10 +68,11 @@ export function useSearchSuggestions(editor: EditorState) {
     return debounce.cancel;
   }, [input, waiting, queryClient, debounce]);
 
+  const requestReady = !waiting && !query.isPlaceholderData;
+
   const loadMore = useCallback(() => {
     if (
-      !waiting &&
-      !query.isPlaceholderData &&
+      requestReady &&
       query.hasNextPage &&
       !query.isFetching &&
       !query.isFetchNextPageError
@@ -77,8 +80,7 @@ export function useSearchSuggestions(editor: EditorState) {
       void query.fetchNextPage({ cancelRefetch: false });
     }
   }, [
-    waiting,
-    query.isPlaceholderData,
+    requestReady,
     query.hasNextPage,
     query.isFetching,
     query.isFetchNextPageError,
@@ -86,7 +88,7 @@ export function useSearchSuggestions(editor: EditorState) {
   ]);
 
   const retry = useCallback(() => {
-    if (waiting || query.isPlaceholderData) {
+    if (!requestReady) {
       return;
     }
 
@@ -98,8 +100,7 @@ export function useSearchSuggestions(editor: EditorState) {
       void query.refetch();
     }
   }, [
-    waiting,
-    query.isPlaceholderData,
+    requestReady,
     query.isFetchNextPageError,
     query.fetchNextPage,
     query.refetch,
@@ -129,11 +130,7 @@ export function useSearchSuggestions(editor: EditorState) {
           ...result,
           loading: waiting || query.isFetching,
           error: error ? textOf(query.error) : undefined,
-          end:
-            !waiting &&
-            !query.isPlaceholderData &&
-            visible.length > 0 &&
-            !query.hasNextPage,
+          end: requestReady && visible.length > 0 && !query.hasNextPage,
           loadMore,
           retry,
         };

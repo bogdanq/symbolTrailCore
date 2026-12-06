@@ -3,7 +3,7 @@ import type { FileSlice } from "@/api/files/types";
 import type { CodeMark } from "@/shared/components/code-block";
 import type { Crumb } from "@/shared/components/crumbs";
 import type { CanvasEdge, CanvasNode } from "@/shared/components/graph-canvas";
-import { fileHref } from "@/shared/utils/address";
+import { fileHref, symbolHref } from "@/shared/utils/address";
 import { cycleEdgeKeys } from "@/shared/utils/cycles";
 import { nodeId } from "@/shared/utils/node-id";
 
@@ -152,6 +152,7 @@ export function fileCanvas(
       id,
       center,
       cycles,
+      edge.kind,
     );
   }
 
@@ -171,6 +172,7 @@ export function fileCanvas(
       center,
       id,
       cycles,
+      edge.kind,
     );
   }
 
@@ -179,6 +181,7 @@ export function fileCanvas(
 
 export function fileMarks(
   rows: readonly ChainRow[],
+  world: string,
   repo: string,
   fileId: string,
 ): CodeMark[] {
@@ -197,10 +200,32 @@ export function fileMarks(
       line: row.line,
       tone: row.role,
       row,
+      href: markHref(world, row),
     });
   }
 
   return marks;
+}
+
+function markHref(world: string, row: ChainRow): string | undefined {
+  if (row.role === "decl") {
+    return symbolHref(
+      world,
+      row.repo,
+      row.file,
+      row.symbol,
+      row.line,
+    );
+  }
+
+  if (!row.originFile || !row.originSymbol) return undefined;
+
+  return symbolHref(
+    world,
+    row.originRepo ?? row.repo,
+    row.originFile,
+    row.originSymbol,
+  );
 }
 
 function addNode(nodes: Map<string, CanvasNode>, node: CanvasNode): void {
@@ -217,8 +242,9 @@ function addEdge(
   from: string,
   to: string,
   cycles: ReadonlySet<string>,
+  kind: CanvasEdge["kind"],
 ): void {
-  const key = `${from}\0${to}`;
+  const key = `${from}\0${to}\0${kind}`;
 
   if (seen.has(key)) {
     return;
@@ -229,6 +255,7 @@ function addEdge(
   edges.push({
     from,
     to,
-    cycle: cycles.has(key),
+    kind,
+    cycle: cycles.has(`${from}\0${to}`),
   });
 }

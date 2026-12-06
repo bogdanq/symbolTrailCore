@@ -10,6 +10,7 @@ import type { stats as rendererStats, RenderedNode } from "./renderer";
 
 function installViewport(h: Awaited<ReturnType<typeof createReactHarness>>) {
   let height = 1100;
+  let measurements = 0;
 
   Object.defineProperties(h.window.HTMLElement.prototype, {
     clientWidth: { configurable: true, get: () => 1200 },
@@ -17,6 +18,8 @@ function installViewport(h: Awaited<ReturnType<typeof createReactHarness>>) {
     offsetWidth: {
       configurable: true,
       get() {
+        measurements += 1;
+
         return Math.min(
           (this.textContent?.length ?? 0) * 7,
           Number.parseFloat(this.style.maxWidth) || Infinity,
@@ -26,8 +29,11 @@ function installViewport(h: Awaited<ReturnType<typeof createReactHarness>>) {
     offsetHeight: { configurable: true, get: () => 18 },
   });
 
-  return (value: number) => {
-    height = value;
+  return {
+    setHeight(value: number) {
+      height = value;
+    },
+    labelMeasurements: () => measurements,
   };
 }
 
@@ -65,20 +71,31 @@ async function graphServer() {
 export async function createGraphHarness(t: TestContext) {
   const h = await createReactHarness();
   t.after(() => h.close());
-  const setHeight = installViewport(h);
-  let nextFrame: FrameRequestCallback | undefined;
+  const viewport = installViewport(h);
+  const frames = new Map<number, FrameRequestCallback>();
+  let frameId = 0;
 
   const animation = mock.method(
     globalThis,
     "requestAnimationFrame",
     (callback: FrameRequestCallback) => {
-      nextFrame = callback;
+      frameId += 1;
+      frames.set(frameId, callback);
 
-      return 1;
+      return frameId;
+    },
+  );
+
+  const cancel = mock.method(
+    globalThis,
+    "cancelAnimationFrame",
+    (id: number) => {
+      frames.delete(id);
     },
   );
 
   t.after(() => animation.mock.restore());
+  t.after(() => cancel.mock.restore());
   const server = await graphServer();
   t.after(() => server.close());
 
@@ -93,12 +110,32 @@ export async function createGraphHarness(t: TestContext) {
     stats: typeof rendererStats;
   };
 
-  function frame(): void {
-    assert.ok(nextFrame);
-    nextFrame(0);
+  function stepFrame(): void {
+    const callbacks = [...frames.values()];
+    frames.clear();
+
+    h.React.act(() => {
+      for (const callback of callbacks) callback(0);
+    });
   }
 
-  return { ...h, ...graphDriver(h, GraphCanvas), stats, frame, setHeight };
+  function frame(): void {
+    if (h.container.querySelector("canvas") === null) {
+      stepFrame();
+      stepFrame();
+    }
+
+    stepFrame();
+  }
+
+  return {
+    ...h,
+    ...graphDriver(h, GraphCanvas),
+    stats,
+    frame,
+    stepFrame,
+    ...viewport,
+  };
 }
 
 function graphDriver(

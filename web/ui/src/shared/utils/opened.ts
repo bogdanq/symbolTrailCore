@@ -7,9 +7,18 @@ export function openedOnLine(
   text: string,
   name: string,
   nth = 0,
+  indexedColumn?: number,
 ): Opened | undefined {
   if (name === "") {
     return undefined;
+  }
+
+  if (
+    indexedColumn !== undefined &&
+    indexedColumn > 0 &&
+    text.startsWith(name, indexedColumn - 1)
+  ) {
+    return { column: indexedColumn, span: name.length };
   }
 
   const columns = identColumns(text, name);

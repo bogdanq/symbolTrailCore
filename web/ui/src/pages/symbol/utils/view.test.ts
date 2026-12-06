@@ -57,7 +57,16 @@ it("places external targets in the owning repo and target file", () => {
   assert.ok(node);
   assert.equal(node.repo, "remote");
   assert.equal(node.file, "lib/target.ts");
-  assert.deepEqual(graph.edges, [{ from: "app:main", to: "app:target" }]);
+
+  assert.deepEqual(graph.edges, [
+    {
+      from: "app:main",
+      to: "app:target",
+      kind: "call",
+      site: { name: "main", line: 2 },
+    },
+  ]);
+
   const laid = layoutGraph(graph.nodes);
 
   const frame = laid.frames.find((item) => item.label === "remote");

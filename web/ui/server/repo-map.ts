@@ -1,8 +1,8 @@
 import type { IndexDb } from "../../../src/sqlite/open.ts";
-import type { ChainRow } from "../src/api/chain/types.ts";
+import { isDeclKind, type ChainRow } from "../src/api/chain/types.ts";
 import type { FileSlice } from "../src/api/files/types.ts";
 import { canvasGraph } from "../src/pages/repo/utils/repo-view.ts";
-import { asKind, intOrNull } from "./sql-util.ts";
+import { asKind, graphUsage, intOrNull, readFactStrings } from "./sql-util.ts";
 
 function inPrefix(column: string): string {
   return `(:prefix = '' OR ${column} = :prefix
@@ -11,25 +11,72 @@ function inPrefix(column: string): string {
 
 // Отбор по словарю путей использует индекс origin_file до декодирования фактов.
 const SCOPED_FACTS = `
-WITH calls AS MATERIALIZED (
+WITH usages AS MATERIALIZED (
   SELECT c.id, c.origin_symbol_id
   FROM fact_string origin CROSS JOIN fact_data c
   WHERE (origin.value = :prefix
     OR (origin.value >= :prefix || '/' AND origin.value < :prefix || '0'))
-    AND c.origin_file_id = origin.id AND c.repo = :repo AND c.role = 'call'
+    AND c.origin_file_id = origin.id AND c.repo = :repo
+    AND ${graphUsage("c")}
 ), symbols AS (
   SELECT d.symbol_id FROM fact_file df CROSS JOIN fact_data d
   WHERE df.repo = :repo AND ${inPrefix("df.file")}
     AND d.repo = df.repo AND d.file_id = df.id AND d.role = 'decl'
   UNION
-  SELECT origin_symbol_id FROM calls
+  SELECT origin_symbol_id FROM usages
 ), selected AS (
   SELECT d.id FROM symbols s CROSS JOIN fact_data d
   WHERE d.symbol_id = s.symbol_id AND d.repo = :repo AND d.role = 'decl'
   UNION ALL
-  SELECT id FROM calls
+  SELECT id FROM usages
 )
 `;
+
+type DeclOffsets = { fact_id: number; span_start: number; span_end: number };
+
+function declarationOffsets(
+  db: IndexDb,
+  ids: number[],
+): Map<number, DeclOffsets> {
+  if (ids.length === 0) return new Map();
+
+  const rows = db
+    .prepare<[string], DeclOffsets>(
+      `
+    SELECT fact_id, span_start, span_end FROM decl
+    WHERE fact_id IN (SELECT value FROM json_each(?))
+      AND span_start IS NOT NULL AND span_end IS NOT NULL
+  `,
+    )
+    .all(JSON.stringify(ids));
+
+  return new Map(rows.map((row) => [row.fact_id, row]));
+}
+
+type ScopedRow = ChainRow & {
+  id: number;
+  decl_kind: string | null;
+  parent_symbol: string | null;
+  use_start: number | null;
+};
+
+function rowHints(
+  role: ChainRow["role"],
+  kind: string | null,
+  parent: string | undefined,
+  start: number | null,
+  offsets: DeclOffsets | undefined,
+): Partial<ChainRow> {
+  return {
+    ...(isDeclKind(kind) ? { declKind: kind } : {}),
+    ...(parent === undefined ? {} : { parent }),
+    ...(start === null ? {} : { name_start: start }),
+    ...(offsets === undefined
+      ? {}
+      : { span_start: offsets.span_start, span_end: offsets.span_end }),
+    ...(role === "ref" ? { access: "read" as const } : {}),
+  };
+}
 
 function mapRows(db: IndexDb, scope: Scope): ChainRow[] {
   if (scope.prefix === "") {
@@ -53,24 +100,44 @@ function mapRows(db: IndexDb, scope: Scope): ChainRow[] {
         AND (target.tag IS NULL OR target.tag <> 'test')`
     : "";
 
-  return db
-    .prepare<Scope, ChainRow>(
+  const selected = db
+    .prepare<Scope, ScopedRow>(
       `
-SELECT f.repo, ff.file, f.line, f.role, f.name, s.value AS symbol,
+SELECT f.id, f.repo, ff.file, f.line, f.role, f.name, s.value AS symbol,
   origin.value AS originFile, os.value AS originSymbol,
   f.origin_repo AS originRepo, dl.line_start AS lineStart,
-  dl.line_end AS lineEnd
+  dl.line_end AS lineEnd, f.decl_kind, parent.value AS parent_symbol,
+  COALESCE(f.call_start, f.name_start) AS use_start
 FROM (${selection}) f
 JOIN fact_file ff ON ff.repo = f.repo AND ff.id = f.file_id
 JOIN fact_string s ON s.id = f.symbol_id
 LEFT JOIN fact_string origin ON origin.id = f.origin_file_id
 LEFT JOIN fact_string os ON os.id = f.origin_symbol_id
+LEFT JOIN fact_string parent ON parent.id = f.parent_id AND f.role = 'decl'
 LEFT JOIN decl_line dl ON dl.repo = f.repo AND dl.symbol = s.value
 ${hidden}
 ORDER BY ff.file, f.line, f.id
 `,
     )
     .all(scope);
+
+  const offsets = declarationOffsets(
+    db,
+    selected.filter((row) => row.role === "decl").map((row) => row.id),
+  );
+
+  return selected.map(
+    ({ id, decl_kind, parent_symbol, use_start, ...row }) => ({
+      ...row,
+      ...rowHints(
+        row.role,
+        decl_kind,
+        parent_symbol ?? undefined,
+        use_start,
+        offsets.get(id),
+      ),
+    }),
+  );
 }
 
 const EXPORTS = `
@@ -99,29 +166,29 @@ type PackedRow = [
   id: number,
   fileId: number,
   line: number,
-  role: "decl" | "call",
+  role: ChainRow["role"],
   name: string,
   symbolId: number,
-  symbol: string | null,
   originFileId: number | null,
   originSymbolId: number | null,
-  lineStart: number | null,
-  lineEnd: number | null,
+  declKind: string | null,
+  parentId: number | null,
+  useStart: number | null,
 ];
 
-function fullMapRows(db: IndexDb, repo: string, hidden: boolean): ChainRow[] {
-  const files = db
-    .prepare<[string], { id: number; file: string }>(
-      `
-    SELECT id, file FROM fact_file WHERE repo = ? ORDER BY file
-  `,
-    )
-    .all(repo);
+type DeclLines = {
+  id: number;
+  symbol: string;
+  lineStart: number | null;
+  lineEnd: number | null;
+};
 
-  const paths = new Map(files.map((file) => [file.id, file.file]));
-  const order = new Map(files.map((file, index) => [file.id, index]));
-
-  // Тестовые цели сопоставляются со словарём один раз, до чтения фактов.
+function readPackedRows(
+  db: IndexDb,
+  repo: string,
+  hidden: boolean,
+): PackedRow[] {
+  // Тестовые цели сопоставляются со словарём до чтения фактов.
   const targets = hidden
     ? `WITH hidden_targets AS MATERIALIZED (
         SELECT s.id, target.repo FROM file target
@@ -143,146 +210,255 @@ function fullMapRows(db: IndexDb, repo: string, hidden: boolean): ChainRow[] {
     ? `AND (source.tag IS NULL OR source.tag <> 'test') AND target.id IS NULL`
     : "";
 
-  // Числовые адреса и массивы сокращают копирование сотен тысяч строк.
-  // В корне внешних дверей нет: неразрешённые и внешние вызовы не нужны.
-  const packed = db
+  // Числовые адреса и массивы сокращают копирование строк в корневой карте.
+  return db
     .prepare<[string], PackedRow>(
       `
     ${targets}
-    SELECT f.id, f.file_id, f.line, f.role, f.name, f.symbol_id, NULL,
-      f.origin_file_id, f.origin_symbol_id, NULL, NULL
+    SELECT f.id, f.file_id, f.line, f.role, f.name, f.symbol_id,
+      f.origin_file_id, f.origin_symbol_id, f.decl_kind,
+      CASE WHEN f.role = 'decl' THEN f.parent_id END,
+      COALESCE(f.call_start, f.name_start)
     FROM fact_file ff ${source} CROSS JOIN fact_data f ${target}
     WHERE ff.repo = ? AND f.repo = ff.repo AND f.file_id = ff.id
-      AND f.role IN ('decl', 'call')
-      AND (f.role = 'decl' OR (f.origin_file_id IS NOT NULL
+      AND (f.role = 'decl' OR (
+        ${graphUsage("f")} AND f.origin_file_id IS NOT NULL
         AND f.origin_symbol_id IS NOT NULL AND f.origin_home = f.repo))
       ${visible}
   `,
     )
     .raw()
     .all(repo);
+}
 
-  const strings = new Map<number, string>();
-  const needed = new Set<number>();
+function fullMapRows(db: IndexDb, repo: string, hidden: boolean): ChainRow[] {
+  const files = db
+    .prepare<[string], { id: number; file: string }>(
+      "SELECT id, file FROM fact_file WHERE repo = ? ORDER BY file",
+    )
+    .all(repo);
 
-  // Интервалы и строки символов читаются один раз вместо JOIN для каждого факта.
-  const declarations = db
-    .prepare<[string], [number, string, number | null, number | null]>(
+  const paths = new Map(files.map((file) => [file.id, file.file]));
+  const order = new Map(files.map((file, index) => [file.id, index]));
+
+  const packed = readPackedRows(
+    db,
+    repo,
+    hidden,
+  );
+
+  packed.sort(
+    ([leftId, leftFile, leftLine], [rightId, rightFile, rightLine]) =>
+      (order.get(leftFile) ?? 0) - (order.get(rightFile) ?? 0) ||
+      leftLine - rightLine ||
+      leftId - rightId,
+  );
+
+  const declarationLines = db
+    .prepare<[string], DeclLines>(
       `
-    SELECT s.id, dl.symbol, dl.line_start, dl.line_end
+    SELECT s.id, dl.symbol, dl.line_start AS lineStart, dl.line_end AS lineEnd
     FROM decl_line dl JOIN fact_string s ON s.value = dl.symbol
     WHERE dl.repo = ?
   `,
     )
-    .raw()
     .all(repo);
 
-  const spans = new Map(declarations.map((row) => [row[0], row]));
+  const lines = new Map(declarationLines.map((span) => [span.id, span]));
+  const declIds: number[] = [];
 
-  for (const row of packed) {
-    if (row[3] === "decl") {
-      const span = spans.get(row[5]);
-
-      if (span) {
-        row[6] = span[1];
-        row[9] = span[2];
-        row[10] = span[3];
-        strings.set(row[5], span[1]);
-      }
-
-      else {
-        needed.add(row[5]);
-      }
-    }
-
-    if (row[3] === "call") {
-      if (row[7] !== null) needed.add(row[7]);
-
-      if (row[8] !== null) needed.add(row[8]);
-    }
+  for (const [id, , , role] of packed) {
+    if (role === "decl") declIds.push(id);
   }
 
-  spans.clear();
+  const offsets = declarationOffsets(db, declIds);
 
-  const missing = [...needed].filter((id) => !strings.has(id));
-
-  if (missing.length > 0) {
-    const dictionary = db
-      .prepare<[string], { id: number; value: string }>(
-        `
-      SELECT id, value FROM fact_string
-      WHERE id IN (SELECT value FROM json_each(?))
-    `,
-      )
-      .all(JSON.stringify(missing));
-
-    for (const entry of dictionary) strings.set(entry.id, entry.value);
-  }
-
-  packed.sort(
-    (a, b) =>
-      (order.get(a[1]) ?? 0) - (order.get(b[1]) ?? 0) ||
-      a[2] - b[2] ||
-      a[0] - b[0],
+  const symbols = mapSymbols(
+    packed,
+    lines,
+    offsets,
   );
 
-  const calls = new Map<number, number[]>();
-  const symbols = new Set<number>();
+  const needed = new Set<number>();
 
-  for (const row of packed) {
-    if (row[3] !== "call") continue;
+  for (const [
+    ,
+    ,
+    ,
+    role,
+    ,
+    symbolId,
+    originFileId,
+    originSymbolId,
+    ,
+    parentId,
+  ] of packed) {
+    if (role === "decl") {
+      if (!symbols.has(symbolId)) continue;
 
-    const lines = calls.get(row[1]) ?? [];
-    lines.push(row[2]);
-    calls.set(row[1], lines);
+      if (!lines.has(symbolId)) needed.add(symbolId);
 
-    if (row[8] !== null) symbols.add(row[8]);
-  }
+      if (parentId !== null && !lines.has(parentId)) needed.add(parentId);
+    }
 
-  // Для выбора вызывающего нужны только интервалы, содержащие вызовы.
-  // Все дубликаты выбранного symbol остаются для прежнего выбора имени.
-  for (const row of packed) {
-    if (row[3] !== "decl" || row[9] === null || row[10] === null) continue;
+    else {
+      if (originFileId !== null && !lines.has(originFileId))
+        needed.add(originFileId);
 
-    if (
-      containsCall(
-        calls.get(row[1]) ?? [],
-        row[9],
-        row[10],
-      )
-    ) {
-      symbols.add(row[5]);
+      if (originSymbolId !== null && !lines.has(originSymbolId))
+        needed.add(originSymbolId);
     }
   }
+
+  const strings = readFactStrings(db, needed);
+
+  const text = (id: number) => lines.get(id)?.symbol ?? strings.get(id);
 
   const rows: ChainRow[] = [];
 
-  for (const row of packed) {
-    if (row[3] === "decl" && !symbols.has(row[5])) continue;
+  for (const [
+    id,
+    fileId,
+    line,
+    role,
+    name,
+    symbolId,
+    originFileId,
+    originSymbolId,
+    declKind,
+    parentId,
+    useStart,
+  ] of packed) {
+    if (role === "decl" && !symbols.has(symbolId)) continue;
 
-    const file = paths.get(row[1]);
+    const file = paths.get(fileId);
 
     if (file === undefined) continue;
+
+    const span = role === "decl" ? lines.get(symbolId) : undefined;
 
     rows.push({
       repo,
       file,
-      line: row[2],
-      role: row[3],
-      name: row[4],
-      symbol: row[3] === "decl" ? (strings.get(row[5]) ?? "") : "",
-      originFile: row[7] === null ? null : (strings.get(row[7]) ?? null),
-      originSymbol: row[8] === null ? null : (strings.get(row[8]) ?? null),
+      line,
+      role,
+      name,
+      symbol: role === "decl" ? (text(symbolId) ?? "") : "",
+      originFile: originFileId === null ? null : (text(originFileId) ?? null),
+      originSymbol:
+        originSymbolId === null ? null : (text(originSymbolId) ?? null),
       originRepo: null,
-      lineStart: row[9],
-      lineEnd: row[10],
+      lineStart: span?.lineStart ?? null,
+      lineEnd: span?.lineEnd ?? null,
+      ...rowHints(
+        role,
+        declKind,
+        parentId === null ? undefined : text(parentId),
+        useStart,
+        offsets.get(id),
+      ),
     });
   }
 
   return rows;
 }
 
-function containsCall(lines: number[], start: number, end: number): boolean {
+type FileUsages = {
+  lines: number[];
+  offsets: number[];
+  legacyLines: number[];
+};
+
+function mapSymbols(
+  rows: readonly PackedRow[],
+  lines: ReadonlyMap<number, DeclLines>,
+  offsets: ReadonlyMap<number, DeclOffsets>,
+): Set<number> {
+  const byFile = new Map<number, FileUsages>();
+  const related = new Set<number>();
+
+  for (const [, fileId, line, role, , , , originSymbolId, , , start] of rows) {
+    if (role === "decl") continue;
+
+    const usages = byFile.get(fileId) ?? {
+      lines: [],
+      offsets: [],
+      legacyLines: [],
+    };
+
+    usages.lines.push(line);
+
+    if (start === null) usages.legacyLines.push(line);
+
+    else usages.offsets.push(start);
+
+    byFile.set(fileId, usages);
+
+    if (originSymbolId !== null) related.add(originSymbolId);
+  }
+
+  // Строки уже отсортированы вместе с фактами, а позиции сортируются отдельно.
+  for (const usages of byFile.values()) {
+    usages.offsets.sort((left, right) => left - right);
+  }
+
+  for (const [id, fileId, , role, , symbolId] of rows) {
+    if (role !== "decl") continue;
+
+    const usages = byFile.get(fileId);
+
+    if (
+      usages &&
+      containsUsage(
+        usages,
+        lines.get(symbolId),
+        offsets.get(id),
+      )
+    ) {
+      related.add(symbolId);
+    }
+  }
+
+  const visible = new Set(related);
+
+  for (const [, , , role, , symbolId, , , , parentId] of rows) {
+    if (role !== "decl" || parentId === null) continue;
+
+    if (related.has(symbolId) || related.has(parentId)) {
+      visible.add(parentId);
+      visible.add(symbolId);
+    }
+  }
+
+  return visible;
+}
+
+function containsUsage(
+  usages: FileUsages,
+  lines: DeclLines | undefined,
+  span: DeclOffsets | undefined,
+): boolean {
+  if (
+    span !== undefined &&
+    hasInRange(
+      usages.offsets,
+      span.span_start,
+      span.span_end - 1,
+    )
+  ) {
+    return true;
+  }
+
+  if (lines?.lineStart == null || lines.lineEnd == null) return false;
+
+  return hasInRange(
+    span === undefined ? usages.lines : usages.legacyLines,
+    lines.lineStart,
+    lines.lineEnd,
+  );
+}
+
+function hasInRange(lines: number[], start: number, end: number): boolean {
   let left = 0;
   let right = lines.length;
 

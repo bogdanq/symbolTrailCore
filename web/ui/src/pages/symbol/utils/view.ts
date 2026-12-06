@@ -1,9 +1,9 @@
-import type { ChainRow } from "@/api/chain/types";
+import type { ChainRow, PropertyContract } from "@/api/chain/types";
 import type { SymbolPlace } from "@/api/symbols/types";
 import type { CanvasEdge, CanvasNode } from "@/shared/components/graph-canvas";
+import { indexDeclarations } from "@/shared/utils/graph-relations";
 import { nodeId } from "@/shared/utils/node-id";
-import { buildChain } from "./chain";
-import type { ChainNode } from "./chain";
+import { buildChain, type ChainNode } from "./chain";
 import { indexOrigins, symbolLocation } from "./origins";
 
 type SymbolGraph = {
@@ -15,6 +15,7 @@ type SymbolGraph = {
 export const CHAIN_DEPTH = 5;
 
 type PlaceGroup = {
+  role: SymbolPlace["role"];
   form: string;
   places: SymbolPlace[];
 };
@@ -60,51 +61,148 @@ export function symbolGraph(
   repo: string,
   rows: readonly ChainRow[],
   symbol: string,
+  contract?: PropertyContract,
 ): SymbolGraph {
-  const built = buildChain(
+  const external = externalPropertyContract(
+    repo,
     rows,
-    symbol,
-    CHAIN_DEPTH,
+    contract,
   );
 
-  const names = declNames(rows);
-  const nodes: CanvasNode[] = [];
-  const origins = indexOrigins(rows);
+  const graphRows = external?.rows ?? rows;
+  const graphContract = external?.contract ?? contract;
+  const index = indexDeclarations(graphRows);
+
+  const built = buildChain(
+    graphRows,
+    symbol,
+    CHAIN_DEPTH,
+    index,
+    graphContract,
+  );
+
+  const declarations = index.bySymbol;
+  const nodes = new Map<string, CanvasNode>();
+  const origins = indexOrigins(graphRows);
+
+  const graphNodeId = (id: string) =>
+    external?.contract.symbol === id ? external.nodeId : nodeId(repo, id);
 
   for (const item of built.nodes) {
-    const node: CanvasNode = {
-      id: nodeId(repo, item.symbol),
-      label: chainLabel(item, names.get(item.symbol)),
+    const decl = declarations.get(item.symbol);
+
+    const location =
+      item.symbol === graphContract?.symbol
+        ? { repo: graphContract.repo, file: graphContract.file }
+        : symbolLocation(
+            item,
+            decl !== undefined,
+            origins,
+          );
+
+    nodes.set(item.symbol, {
+      id: graphNodeId(item.symbol),
+      label:
+        external?.contract.symbol === item.symbol
+          ? external.contract.keyName
+          : (decl?.name ?? item.symbol),
       type: "symbol",
       depth: item.depth,
-    };
-
-    const location = symbolLocation(
-      item,
-      names.has(item.symbol),
-      origins,
-    );
-
-    Object.assign(node, location);
-
-    nodes.push(node);
-  }
-
-  const edges: CanvasEdge[] = [];
-
-  for (const link of built.links) {
-    edges.push({
-      from: nodeId(repo, link.from),
-      to: nodeId(repo, link.to),
+      ...(decl?.declKind === undefined ? {} : { declKind: decl.declKind }),
+      ...location,
     });
   }
 
-  return { nodes, edges, chain: built.nodes };
+  const edges: CanvasEdge[] = built.links.map(({ from, to, role, site }) => ({
+    from: graphNodeId(from),
+    to: graphNodeId(to),
+    kind: role,
+    site,
+  }));
+
+  addParentEdges(
+    nodes,
+    edges,
+    declarations,
+    repo,
+    symbol,
+  );
+
+  const chain = external
+    ? built.nodes.map((item) =>
+        item.symbol === external.contract.symbol
+          ? { ...item, symbol: external.originalSymbol }
+          : item,
+      )
+    : built.nodes;
+
+  return { nodes: [...nodes.values()], edges, chain };
+}
+
+function externalPropertyContract(
+  repo: string,
+  rows: readonly ChainRow[],
+  contract: PropertyContract | undefined,
+) {
+  if (!contract || contract.repo === repo) return undefined;
+
+  const { repo: home, file, symbol } = contract;
+  // В разных репозиториях поле и локальное объявление могут иметь один symbol.
+  const chainSymbol = JSON.stringify([home, file, symbol]);
+
+  return {
+    originalSymbol: symbol,
+    nodeId: nodeId(home, symbol),
+    contract: { ...contract, symbol: chainSymbol },
+    rows: rows.map((row) =>
+      row.originSymbol === symbol &&
+      row.originFile === file &&
+      (row.originRepo ?? row.repo) === home
+        ? { ...row, originSymbol: chainSymbol }
+        : row,
+    ),
+  };
+}
+
+function addParentEdges(
+  nodes: Map<string, CanvasNode>,
+  edges: CanvasEdge[],
+  declarations: ReadonlyMap<string, ChainRow>,
+  repo: string,
+  symbol: string,
+): void {
+  const reached = new Set(nodes.keys());
+
+  for (const decl of declarations.values()) {
+    if (decl.parent === undefined || decl.parent === decl.symbol) continue;
+
+    const parent = declarations.get(decl.parent);
+
+    if (!parent || (!reached.has(decl.symbol) && parent.symbol !== symbol))
+      continue;
+
+    for (const item of [decl, parent]) {
+      if (nodes.has(item.symbol)) continue;
+
+      nodes.set(item.symbol, {
+        id: nodeId(repo, item.symbol),
+        label: item.name,
+        type: "symbol",
+        file: item.file,
+        ...(item.declKind === undefined ? {} : { declKind: item.declKind }),
+      });
+    }
+
+    edges.push({
+      from: nodeId(repo, parent.symbol),
+      to: nodeId(repo, decl.symbol),
+      kind: "parent",
+    });
+  }
 }
 
 export function groupPlaces(places: readonly SymbolPlace[]): PlaceGroup[] {
-  const order: string[] = [];
-  const grouped = new Map<string, SymbolPlace[]>();
+  const grouped = new Map<string, PlaceGroup>();
 
   for (const place of places) {
     const form =
@@ -112,50 +210,17 @@ export function groupPlaces(places: readonly SymbolPlace[]): PlaceGroup[] {
         ? `${place.name}(${place.args.join(", ")})`
         : place.name;
 
-    const list = grouped.get(form);
+    const key = `${place.role}:${form}`;
+    const group = grouped.get(key);
 
-    if (list) {
-      list.push(place);
+    if (group) {
+      group.places.push(place);
     }
 
     else {
-      order.push(form);
-      grouped.set(form, [place]);
+      grouped.set(key, { role: place.role, form, places: [place] });
     }
   }
 
-  const groups: PlaceGroup[] = [];
-
-  for (const form of order) {
-    const list = grouped.get(form);
-
-    if (list) {
-      groups.push({ form, places: list });
-    }
-  }
-
-  return groups;
-}
-
-function declNames(rows: readonly ChainRow[]): Map<string, string> {
-  const names = new Map<string, string>();
-
-  for (const row of rows) {
-    if (row.role === "decl" && !names.has(row.symbol)) {
-      names.set(row.symbol, row.name);
-    }
-  }
-
-  return names;
-}
-
-function chainLabel(node: ChainNode, name: string | undefined): string {
-  const title = name ?? node.symbol;
-  const parts = [title, node.file, String(node.line), node.role];
-
-  if (node.originRepo !== null) {
-    parts.push(node.originRepo);
-  }
-
-  return parts.join(" ");
+  return [...grouped.values()];
 }

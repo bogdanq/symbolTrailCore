@@ -1,22 +1,16 @@
 /** Подготовка входов запуска и сохранение каталога уже опубликованного индекса. */
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { indexCatalogPath } from "../../../index-home.ts";
 import { readJson, writeJson } from "../../../cli/io.ts";
 import { logEvent } from "../../../cli/log.ts";
 import {
   snapshotName,
   type RootInput,
 } from "../../file-graph/repo/repo-index.ts";
-import {
-  indexDbRelative,
-  invalidateSourceStamps,
-} from "../../../sqlite/store.ts";
+import { indexDbPath, invalidateSourceStamps } from "../../../sqlite/store.ts";
 import type { IndexProgress } from "../storage/index-progress.ts";
-import {
-  INDEX_ROOTS_FILE,
-  writeWorld,
-  type DurableRoot,
-} from "../storage/index-meta-write.ts";
+import { writeWorld, type DurableRoot } from "../storage/index-meta-write.ts";
 import { discoverRootExposes } from "./root-exposes.ts";
 import { openIndexDb, closeIndexDb } from "./write-db.ts";
 import { readGitHead } from "../../git/read-session.ts";
@@ -26,6 +20,7 @@ export type IndexOptions = {
   writeLifecycle?: WriteLifecycle;
   /** Рабочий каталог клиента; общий сервис не меняет process.cwd(). */
   cwd?: string;
+  dataDir?: string;
   vectors?: boolean;
   /** Watch подтверждает состав после проверки актуального каталога. */
   publicationOnly?: boolean;
@@ -60,7 +55,7 @@ export function prepareIndex(
   if (roots.length === 0) throw new Error("filegraph: no root");
 
   const cwd = options.cwd ?? process.cwd();
-  const catalogPath = path.resolve(cwd, INDEX_ROOTS_FILE);
+  const catalogPath = indexCatalogPath(cwd, options.dataDir);
   const durablePrev = readJson(catalogPath);
 
   const indexed = discoverRootExposes(
@@ -80,7 +75,11 @@ export function prepareIndex(
     sourceHeads.set(snapshotName(root), readGitHead(absolute));
   }
 
-  const dbPath = path.resolve(cwd, indexDbRelative(world));
+  const dbPath = indexDbPath(
+    world,
+    cwd,
+    options.dataDir,
+  );
 
   invalidateChangedStamps(dbPath, options);
 

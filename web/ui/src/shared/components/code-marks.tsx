@@ -8,6 +8,7 @@ export type CodeMark = {
   line: number;
   tone: "decl" | "call";
   row: ChainRow;
+  href?: string;
 };
 
 export type LineMarks = {
@@ -37,7 +38,7 @@ export function MarkPopover({ handle }: { handle: MarkHandle }) {
               finalFocus={(closeType) => closeType === "keyboard"}
               className={cn(
                 surface.popup,
-                "w-80 max-w-[24rem] p-3 text-[13px] outline-none",
+                "w-[min(40rem,calc(100vw-2rem))] p-3 text-[13px] outline-none",
               )}
             >
               {payload !== undefined && payload.length > 0 ? (
@@ -89,6 +90,7 @@ function MarkFacts({ marks }: { marks: readonly CodeMark[] }) {
           <FactCard
             key={`${mark.line}\0${mark.row.symbol}\0${index}`}
             row={mark.row}
+            href={mark.href}
           />
         );
       })}

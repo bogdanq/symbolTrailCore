@@ -163,10 +163,11 @@ export function useFilePage(): PageModel<FilePageBody> {
   const marks = useMemo(() => {
     return fileMarks(
       chain.data ?? [],
+      worldParam,
       repoParam,
       fileParam,
     );
-  }, [chain.data, repoParam, fileParam]);
+  }, [chain.data, worldParam, repoParam, fileParam]);
 
   const crumbs = useMemo(() => {
     return crumbItems(

@@ -19,7 +19,7 @@ export function repoView(repos: readonly RepoSlice[]): GraphView {
     nodes.push({ id: repo.name, label: repo.name, type: "repo" });
 
     for (const edge of repo.out ?? []) {
-      edges.push({ from: repo.name, to: edge.to });
+      edges.push({ from: repo.name, to: edge.to, kind: edge.kind });
     }
   }
 
@@ -36,14 +36,14 @@ export function repoCycleView(repos: readonly RepoSlice[]): GraphView {
 
   for (const repo of repos) {
     for (const edge of repo.out ?? []) {
-      const key = `${repo.name}\0${edge.to}`;
+      const key = `${repo.name}\0${edge.to}\0${edge.kind}`;
 
       if (seen.has(key)) {
         continue;
       }
 
       seen.add(key);
-      raw.push({ from: repo.name, to: edge.to });
+      raw.push({ from: repo.name, to: edge.to, kind: edge.kind });
     }
   }
 
@@ -58,7 +58,7 @@ export function repoCycleView(repos: readonly RepoSlice[]): GraphView {
 
     keep.add(edge.from);
     keep.add(edge.to);
-    edges.push({ from: edge.from, to: edge.to, cycle: true });
+    edges.push({ ...edge, cycle: true });
   }
 
   const nodes: CanvasNode[] = [];
@@ -140,7 +140,7 @@ export function fileView(
         continue;
       }
 
-      edges.push({ from, to });
+      edges.push({ from, to, kind: edge.kind });
     }
   }
 
@@ -190,14 +190,14 @@ export function cycleView(
         continue;
       }
 
-      const key = `${from}\0${to}`;
+      const key = `${from}\0${to}\0${edge.kind}`;
 
       if (seen.has(key)) {
         continue;
       }
 
       seen.add(key);
-      raw.push({ from, to });
+      raw.push({ from, to, kind: edge.kind });
     }
   }
 
@@ -212,7 +212,7 @@ export function cycleView(
 
     keep.add(edge.from);
     keep.add(edge.to);
-    edges.push({ from: edge.from, to: edge.to, cycle: true });
+    edges.push({ ...edge, cycle: true });
   }
 
   const nodes: CanvasNode[] = [];

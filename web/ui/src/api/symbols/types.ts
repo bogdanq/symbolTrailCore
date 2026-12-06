@@ -26,6 +26,8 @@ export type SymbolPlace = {
   id: number;
   position: number;
   nth: number;
+  column?: number;
+  viaType?: boolean;
   source: SourceSlice | null;
   sourceError: string | null;
   repo: string;
@@ -34,4 +36,15 @@ export type SymbolPlace = {
   name: string;
   role: ChainRow["role"];
   args: string[];
+};
+
+export const SYMBOL_PLACE_ROLES = [
+  "call",
+  "decl",
+  "type",
+  "ref",
+] as const satisfies readonly SymbolPlace["role"][];
+
+export type SymbolPlacesPage = Page<SymbolPlace> & {
+  roleCounts: Record<SymbolPlace["role"], number>;
 };

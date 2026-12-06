@@ -1,0 +1,7 @@
+[mcp_servers.SymbolTrail]
+command = "/Users/bogdanshelomanov/.nvm/versions/node/v20.19.2/bin/node"
+args = [ "/Users/bogdanshelomanov/.nvm/versions/node/v20.19.2/lib/node_modules/symboltrail/bin/symboltrail.mjs", "mcp" ]
+cwd = "/Users/bogdanshelomanov/backend/symbolTrail"
+
+[mcp_servers.SymbolTrail.env]
+SYMBOLTRAIL_HOME = "/Users/bogdanshelomanov/.SymbolTrail"

@@ -7,6 +7,7 @@ import { textOf } from "@/shared/components/query-error";
 import { useExportRefs } from "@/shared/hooks/export-refs";
 import { useQueryRetry } from "@/shared/hooks/use-query-retry";
 import { useRemoteTable } from "@/shared/hooks/use-remote-table";
+import { useSymbolDrawer } from "@/shared/hooks/use-symbol-drawer";
 import { useTableParams } from "@/shared/hooks/use-table-params";
 import { fileTableOptions } from "@/shared/queries/files";
 import { repoRowOptions } from "@/shared/queries/repos";
@@ -77,13 +78,6 @@ export function useRepoPage(): RepoPageModel {
     prefix,
   );
 
-  const symbolScan = {
-    decl: detail.data?.decl ?? undefined,
-    fanIn: detail.data?.fanIn ?? 0,
-    fanOut: detail.data?.fanOut ?? 0,
-    dead: detail.data?.dead ?? false,
-  };
-
   const selectionReady = repoReady && detail.status === "success";
   const directory = detail.data?.directory ?? null;
   const fileRow = detail;
@@ -94,16 +88,12 @@ export function useRepoPage(): RepoPageModel {
     [fileHead],
   );
 
-  const sourceFile = fileHead?.id ?? symbolScan.decl?.file ?? "";
-  const sourceLine = fileHead !== undefined ? 1 : (symbolScan.decl?.line ?? 0);
-
   const source = useQuery(
     sourceSliceOptions(
       world,
-      fileHead?.repo ?? symbolScan.decl?.repo ?? "",
-      sourceFile,
-      { line: sourceLine > 0 ? sourceLine : 1 },
-      sourceFile !== "",
+      fileHead?.repo ?? "",
+      fileHead?.id ?? "",
+      { line: 1 },
     ),
   );
 
@@ -185,6 +175,12 @@ export function useRepoPage(): RepoPageModel {
       return next;
     });
   }, [setSearch]);
+
+  const symbolDrawer = useSymbolDrawer(
+    world,
+    detail.data,
+    onClose,
+  );
 
   const directoryDrawer = useDirectoryDrawer(
     world,
@@ -317,9 +313,7 @@ export function useRepoPage(): RepoPageModel {
         fileRow,
         onClose,
         retryFileRow,
-        fileMatch !== undefined ||
-          symbolScan.decl !== undefined ||
-          directory !== null,
+        fileMatch !== undefined || symbolDrawer !== null || directory !== null,
       ),
       fileDrawer: fileMatch
         ? {
@@ -346,17 +340,7 @@ export function useRepoPage(): RepoPageModel {
           }
         : null,
       directoryDrawer,
-      symbolDrawer: symbolScan.decl
-        ? {
-            title: symbolScan.decl.name,
-            world: worldParam,
-            scan: symbolScan,
-            source: source.data,
-            sourcePending: source.isPending,
-            sourceNote,
-            onClose,
-          }
-        : null,
+      symbolDrawer,
     },
   };
 }

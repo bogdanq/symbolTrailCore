@@ -1,5 +1,6 @@
 /** Ключ и значение shorthand сохраняют разные адресуемые места. */
 import assert from "node:assert/strict";
+import { rmSync } from "node:fs";
 import { it } from "node:test";
 import { withIndexedSource } from "./property-reference-fixture";
 import type { Fact } from "../../../code-index/fact-graph";
@@ -98,6 +99,66 @@ export function run() { consume({ handler }); consume({ handler }); }
           code,
           keys,
         );
+      }
+    },
+  );
+});
+
+it("открывает поле типа по сохранённой цели точного ключа литерала", async () => {
+  const file = "entry.ts";
+
+  const code = `type EdgeStyle = { raised: () => boolean; other: () => boolean };
+const style = { raised: () => true, other: () => false } satisfies EdgeStyle;
+style.raised();
+function render(input: EdgeStyle) {
+  input.raised(); input.raised();
+  input.other();
+}
+render(style);
+`;
+
+  await withIndexedSource(
+    file,
+    code,
+    async (maps, sql, factsMap) => {
+      const key = factsMap[file]?.facts.find(
+        (fact) =>
+          fact.referenceKind === "property-key" && fact.name === "raised",
+      );
+
+      const arrow = factsMap[file]?.facts.find(
+        (fact) => fact.declKind === "function" && fact.name === "raised",
+      );
+
+      const absolute = maps.fileMap[file]?.absPath;
+      assert.ok(key?.origin?.symbol && arrow && absolute);
+
+      for (const available of [true, false]) {
+        if (!available) rmSync(absolute);
+
+        for (const source of [maps, sql]) {
+          for (const symbol of [key.name, key.symbol]) {
+            const text = await callersCard(source, {
+              file,
+              symbol,
+              line: key.line,
+            });
+
+            assert.match(text, /^raised entry\.ts:1(?::\d+)? variable$/m);
+            assert.match(text, /^selected entry\.ts:2 key raised$/m);
+            assert.match(text, /^entry\.ts 2 call$/m);
+            assert.match(text, available ? /5:9 5:25/ : /5@\d+-\d+ 5@\d+-\d+/);
+          }
+
+          const direct = await callersCard(source, {
+            file,
+            symbol: arrow.symbol,
+            line: arrow.line,
+          });
+
+          assert.match(direct, /^callers=1 files=1$/m);
+          assert.doesNotMatch(direct, /^selected /m);
+        }
       }
     },
   );

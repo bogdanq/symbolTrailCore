@@ -31,11 +31,20 @@ function trace(part: LinePart, arrow: number): Segment | null {
 export function edgeSegments(
   located: LocatedEdge,
   style: GraphEdgeStyle,
+  raised = false,
 ): (Segment | null)[] {
   const { from, to, edge } = located;
   const fromHalf = (from.span * style.scale(edge.from)) / 2;
   const toHalf = (to.span * style.scale(edge.to)) / 2;
-  const arrow = Math.min(HEAD_MAX, style.unit * HEAD_PX);
+
+  const screenHead = style.unit * HEAD_PX;
+
+  const arrow =
+    edge.kind === "parent"
+      ? 0
+      : raised
+        ? screenHead
+        : Math.min(HEAD_MAX, screenHead);
 
   const shift =
     located.shift *

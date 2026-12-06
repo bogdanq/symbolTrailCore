@@ -8,3 +8,11 @@ web/ui/package-lock.json
 .SymbolTrail/db/**/index.sqlite-shm
 .SymbolTrail/*/*.json
 package-lock.json
+# SymbolTrail npm package
+/node_modules/
+/web/ui/node_modules/
+/dist/
+/web/ui/dist/
+/symboltrail-*.tgz
+!/package-lock.json
+!/web/ui/package-lock.json

@@ -1,24 +1,32 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { createReactHarness } from "@/shared/test/react";
-import { usePrefixInput } from "./use-prefix-input";
+import { useDebouncedInput } from "./use-debounced-input";
 
 it("commits only settled input and cancels drafts on navigation and unmount", async () => {
   const h = await createReactHarness();
   const commits: string[] = [];
+  const navigationValues: string[] = [];
 
-  const onPrefix = (value: string) => commits.push(value);
+  const onCommit = (value: string) => commits.push(value);
 
-  let input: ReturnType<typeof usePrefixInput> | undefined;
+  let input: ReturnType<typeof useDebouncedInput> | undefined;
 
-  function Probe({ prefix }: { prefix: string }) {
-    input = usePrefixInput(prefix, onPrefix);
+  function Probe({ committed }: { committed: string }) {
+    const current = useDebouncedInput(committed, onCommit);
+    input = current;
+
+    h.React.useLayoutEffect(() => {
+      if (committed === "other") {
+        navigationValues.push(current.value);
+      }
+    }, [committed, current.value]);
 
     return null;
   }
 
   try {
-    await h.render(h.React.createElement(Probe, { prefix: "" }));
+    await h.render(h.React.createElement(Probe, { committed: "" }));
 
     await h.React.act(async () => {
       input?.onValueChange("s");
@@ -30,10 +38,11 @@ it("commits only settled input and cancels drafts on navigation and unmount", as
     assert.deepEqual(commits, []);
     await h.waitFor(() => commits.length === 1);
     assert.deepEqual(commits, ["src"]);
-    await h.render(h.React.createElement(Probe, { prefix: "src" }));
+    await h.render(h.React.createElement(Probe, { committed: "src" }));
     await h.React.act(async () => input?.onValueChange("obsolete"));
-    await h.render(h.React.createElement(Probe, { prefix: "other" }));
+    await h.render(h.React.createElement(Probe, { committed: "other" }));
     assert.equal(input?.value, "other");
+    assert.deepEqual(navigationValues, ["other"]);
 
     await h.React.act(
       async () => new Promise((resolve) => setTimeout(resolve, 300)),

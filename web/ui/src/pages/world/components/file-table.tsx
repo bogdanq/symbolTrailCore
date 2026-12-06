@@ -7,6 +7,7 @@ import { surface } from "@/shared/constants/surface";
 import type { TableSort } from "@/shared/types/table";
 import { fileHref } from "@/shared/utils/address";
 import { cn } from "@/shared/utils/cn";
+import { formatNumber } from "@/shared/utils/format";
 import { nodeId } from "@/shared/utils/node-id";
 
 type FileTableProps = {
@@ -47,13 +48,13 @@ function columnsOf(world: string): DataColumn<FileTableRow>[] {
       id: "in",
       header: "входящие",
       sortValue: (row) => row.inCount,
-      cell: (row) => String(row.inCount),
+      cell: (row) => formatNumber(row.inCount),
     },
     {
       id: "out",
       header: "исходящие",
       sortValue: (row) => row.outCount,
-      cell: (row) => String(row.outCount),
+      cell: (row) => formatNumber(row.outCount),
     },
     {
       id: "open",
@@ -91,7 +92,7 @@ export function FileTable({
 
   return (
     <div className={cn("flex shrink-0 flex-col gap-2", className)}>
-      <p className="text-[13px] text-gray-500">файлы {total}</p>
+      <p className="text-[13px] text-gray-500">файлы {formatNumber(total)}</p>
       <DataTable
         className="max-h-72 overflow-auto rounded-lg border border-gray-200 bg-white"
         rows={rows}

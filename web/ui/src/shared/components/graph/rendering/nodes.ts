@@ -11,7 +11,6 @@ import { disposeInstance } from "./resources";
 
 const NODE_ORDER = 1;
 const NODE_SEGMENTS = 48;
-const NODE_BOUND_PADDING = 2;
 
 export class GraphNodes {
   mesh: InstancedMesh | null = null;
@@ -40,21 +39,6 @@ export class GraphNodes {
 
       return index === undefined ? [] : [index];
     });
-  }
-
-  private updateBounds(mesh: InstancedMesh): void {
-    mesh.count = this.placed.length;
-    mesh.computeBoundingSphere();
-
-    if (mesh.boundingSphere) {
-      // Запас покрывает увеличение и подъём выбранного узла без нового обхода.
-      const span = this.placed.reduce(
-        (max, point) => Math.max(max, point.span),
-        0,
-      );
-
-      mesh.boundingSphere.radius += span * NODE_BOUND_PADDING;
-    }
   }
 
   setCount(count: number): void {
@@ -101,17 +85,15 @@ export class GraphNodes {
         continue;
       }
 
-      const scale = point.span * this.appearance.nodeScale(point.id);
-
       this.dummy.position.set(
         point.x,
         point.y,
-        this.appearance.nodeZ(point.id),
+        0,
       );
 
       this.dummy.scale.set(
-        scale,
-        scale,
+        point.span,
+        point.span,
         1,
       );
 
@@ -136,7 +118,7 @@ export class GraphNodes {
       mesh.instanceColor.needsUpdate = true;
     }
 
-    this.updateBounds(mesh);
+    mesh.computeBoundingSphere();
   }
 
   recolor(changed?: ReadonlySet<string>): void {
@@ -169,41 +151,6 @@ export class GraphNodes {
 
       mesh.instanceColor.needsUpdate = true;
     }
-  }
-
-  paintScale(changed?: ReadonlySet<string>): void {
-    const mesh = this.mesh;
-    const array = mesh?.instanceMatrix.array;
-
-    if (mesh === null || !(array instanceof Float32Array)) {
-      return;
-    }
-
-    const indexes = this.indexes(changed);
-
-    for (const index of indexes) {
-      const point = this.placed[index];
-
-      if (point === undefined) {
-        continue;
-      }
-
-      const scale = point.span * this.appearance.nodeScale(point.id);
-      const offset = index * 16;
-      array[offset] = scale;
-      array[offset + 5] = scale;
-      array[offset + 10] = 1;
-      array[offset + 14] = this.appearance.nodeZ(point.id);
-
-      if (changed !== undefined) mesh.instanceMatrix.addUpdateRange(offset, 16);
-    }
-
-    if (changed === undefined) {
-      mesh.instanceMatrix.clearUpdateRanges();
-      mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16);
-    }
-
-    mesh.instanceMatrix.needsUpdate = true;
   }
 
   dispose(): void {

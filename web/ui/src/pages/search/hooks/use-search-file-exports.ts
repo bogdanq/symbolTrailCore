@@ -36,7 +36,7 @@ export function useSearchFileExports(group: FileGroup) {
     enabled: picked !== null,
   });
 
-  const decl = detail.data?.decl;
+  const referenceLabel = picked ? `${picked.file}:${picked.line}` : "";
 
   const source = useQuery(
     sourceSliceOptions(
@@ -53,7 +53,7 @@ export function useSearchFileExports(group: FileGroup) {
   const drawer: SearchUsageDrawer | null =
     picked !== null && detail.data !== undefined
       ? {
-          title: decl?.name ?? `${picked.file}:${picked.line}`,
+          title: detail.data.decl?.name ?? referenceLabel,
           world,
           reference: picked,
           exportName: exports.selected ?? "",
@@ -70,7 +70,7 @@ export function useSearchFileExports(group: FileGroup) {
     onOpenRef: setPicked,
     drawer,
     feedback: drawerFeedback(
-      picked === null ? null : `${picked.file}:${picked.line}`,
+      picked === null ? null : referenceLabel,
       detail,
       onClose,
       onRetry,

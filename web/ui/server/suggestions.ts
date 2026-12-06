@@ -3,7 +3,7 @@ import type { IndexDb } from "../../../src/sqlite/open.ts";
 import type { Suggestion, SuggestResult } from "../src/api/search/types.ts";
 import { valuesOf } from "../src/shared/search/model.ts";
 import type { EditorState } from "../src/shared/types/search.ts";
-import { closeQuiet } from "./sql-util.ts";
+import { closeQuiet, registerSearchLower } from "./sql-util.ts";
 
 const MATCH_RANK = { exact: 0, prefix: 1, substring: 2 };
 
@@ -233,13 +233,7 @@ function readCandidates(
   const clauses = [`instr(search_lower(${column}), ?) > 0`];
   const repos = valuesOf(state.tokens, "repo");
 
-  db.function(
-    "search_lower",
-    { deterministic: true },
-    (value: unknown) => {
-      return typeof value === "string" ? value.toLowerCase() : "";
-    },
-  );
+  registerSearchLower(db);
 
   if (taken.size > 0) {
     clauses.push(

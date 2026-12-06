@@ -1,6 +1,7 @@
-import path from "node:path";
 import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { indexCatalogPath } from "../../../src/index-home.ts";
+import { indexDbPath } from "../../../src/sqlite/db-path.ts";
 import { indexDbRelative } from "../../../src/sqlite/db-path.ts";
 import { openIndexRead } from "../../../src/sqlite/open.ts";
 import type { IndexDb } from "../../../src/sqlite/open.ts";
@@ -105,10 +106,7 @@ export function searchMiddleware(
 }
 
 async function worldNames(root: string): Promise<string[]> {
-  const text = await readFile(
-    path.join(root, ".SymbolTrail/index-roots.json"),
-    "utf8",
-  );
+  const text = await readFile(indexCatalogPath(root), "utf8");
 
   const value: unknown = JSON.parse(text);
 
@@ -142,7 +140,7 @@ async function worldNames(root: string): Promise<string[]> {
 }
 
 function openWorld(root: string, world: string): IndexDb | null {
-  const dbPath = path.join(root, indexDbRelative(world));
+  const dbPath = indexDbPath(world, root);
   let db: IndexDb;
 
   try {

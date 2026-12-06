@@ -2,16 +2,10 @@ import type { ChainRow } from "@/api/chain/types";
 import type { FileSlice } from "@/api/files/types";
 import type { HeatRow } from "@/api/heat/types";
 import type { HeatPoint } from "@/shared/components/graph-canvas";
+import { formatNumber } from "@/shared/utils/format";
 import type { RepoView } from "./address";
 import { cycleView, heatPoints, mapView } from "./graph";
 import type { RepoGraph } from "./graph";
-
-export type SymbolScan = {
-  decl: ChainRow | undefined;
-  fanIn: number;
-  fanOut: number;
-  dead: boolean;
-};
 
 export function canvasGraph(
   view: RepoView,
@@ -64,13 +58,15 @@ export function canvasCount(
   count: number,
   cycles: number,
 ): string {
+  const formatted = formatNumber(count);
+
   if (view === "cycles") {
-    return `циклов ${cycles} · файлов ${count}`;
+    return `циклов ${formatNumber(cycles)} · файлов ${formatted}`;
   }
 
   if (view === "heat") {
-    return `файлов ${count}`;
+    return `файлов ${formatted}`;
   }
 
-  return `вершин ${count} — символы и внешние каталоги`;
+  return `вершин ${formatted} — символы и внешние каталоги`;
 }

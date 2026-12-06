@@ -1,6 +1,10 @@
 import { ZOOM_STEP } from "./viewport";
 
 const CLICK_PX = 3;
+const WHEEL_PX_PER_STEP = 100;
+const PINCH_PX_PER_STEP = 20;
+const WHEEL_LINE_PX = 16;
+const WHEEL_IDLE_MS = 150;
 
 type InteractionActions = {
   hover: (id: string | null) => void;
@@ -8,6 +12,7 @@ type InteractionActions = {
   pan: (dx: number, dy: number) => void;
   select: (id: string) => void;
   zoom: (factor: number) => void;
+  settle: () => void;
 };
 
 function isButtonTarget(target: EventTarget | null): boolean {
@@ -21,6 +26,7 @@ export class GraphInteraction {
   private pendingY = 0;
   private lastX = 0;
   private lastY = 0;
+  private wheelTimer = 0;
 
   constructor(
     private readonly root: HTMLElement,
@@ -40,7 +46,12 @@ export class GraphInteraction {
     window.addEventListener("pointermove", this.onDragMove);
   }
 
+  get zooming(): boolean {
+    return this.wheelTimer !== 0;
+  }
+
   dispose(): void {
+    window.clearTimeout(this.wheelTimer);
     this.root.removeEventListener("pointerdown", this.onPointerDown);
     this.root.removeEventListener("pointermove", this.onPointerMove);
     this.root.removeEventListener("pointerleave", this.onPointerLeave);
@@ -127,7 +138,27 @@ export class GraphInteraction {
 
   private onWheel = (event: WheelEvent): void => {
     event.preventDefault();
-    const factor = event.deltaY > 0 ? 1 / ZOOM_STEP : ZOOM_STEP;
+    const mode = event.deltaMode;
+
+    const pixels =
+      mode === WheelEvent.DOM_DELTA_LINE
+        ? event.deltaY * WHEEL_LINE_PX
+        : mode === WheelEvent.DOM_DELTA_PAGE
+          ? event.deltaY * this.root.clientHeight
+          : event.deltaY;
+
+    if (pixels === 0) return;
+
+    const step = event.ctrlKey ? PINCH_PX_PER_STEP : WHEEL_PX_PER_STEP;
+    const factor = ZOOM_STEP ** (-pixels / step);
+
+    window.clearTimeout(this.wheelTimer);
+
+    this.wheelTimer = window.setTimeout(() => {
+      this.wheelTimer = 0;
+      this.actions.settle();
+    }, WHEEL_IDLE_MS);
+
     this.actions.zoom(factor);
   };
 }

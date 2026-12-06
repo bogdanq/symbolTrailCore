@@ -1,15 +1,18 @@
 import { OrthographicCamera, Scene, WebGLRenderer } from "three";
+import type { LayoutPoint } from "./layout/types";
 
-const GESTURE_MS = 150;
+const RESIZE_MS = 150;
 const FRUSTUM = 18;
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 8;
+const INITIAL_TRACE_ZOOM = 3;
+const TRACE_PADDING = 6;
 export const ZOOM_STEP = 1.12;
 
 type ViewportActions = {
   render: () => void;
   resize: () => void;
-  zoom: () => void;
+  ready: () => void;
 };
 
 export class GraphViewport {
@@ -27,10 +30,11 @@ export class GraphViewport {
 
   private readonly observer: ResizeObserver;
   private frame = 0;
-  private zoomTimer = 0;
+  private targetZoom = 1;
   private resizeTimer = 0;
   private dead = false;
   private needsRender = true;
+  private ready = false;
 
   constructor(
     readonly root: HTMLElement,
@@ -61,10 +65,42 @@ export class GraphViewport {
     this.needsRender = true;
   };
 
-  reset(): void {
-    this.camera.position.x = 0;
-    this.camera.position.y = 0;
+  reset(
+    points: readonly LayoutPoint[] = [],
+    center?: Pick<LayoutPoint, "x" | "y">,
+  ): void {
+    const x = center?.x ?? 0;
+    const y = center?.y ?? 0;
+    this.camera.position.x = x;
+    this.camera.position.y = y;
     this.camera.zoom = 1;
+
+    if (points.length > 0) {
+      let halfWidth = 0;
+      let halfHeight = 0;
+
+      for (const point of points) {
+        halfWidth = Math.max(halfWidth, Math.abs(point.x - x) + point.span / 2);
+
+        halfHeight = Math.max(
+          halfHeight,
+          Math.abs(point.y - y) + point.span / 2,
+        );
+      }
+
+      const { left, right, top, bottom } = this.camera;
+
+      this.camera.zoom = Math.max(
+        MIN_ZOOM,
+        Math.min(
+          INITIAL_TRACE_ZOOM,
+          (right - left) / (halfWidth * 2 + TRACE_PADDING),
+          (top - bottom) / (halfHeight * 2 + TRACE_PADDING),
+        ),
+      );
+    }
+
+    this.targetZoom = this.camera.zoom;
     this.camera.updateProjectionMatrix();
     this.invalidate();
   }
@@ -76,15 +112,17 @@ export class GraphViewport {
   }
 
   zoomBy(factor: number): void {
-    if (this.dead) {
-      return;
-    }
+    if (this.dead) return;
 
-    const next = this.camera.zoom * factor;
-    this.camera.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, next));
-    this.camera.updateProjectionMatrix();
+    const zoom = Math.min(
+      MAX_ZOOM,
+      Math.max(MIN_ZOOM, this.targetZoom * factor),
+    );
+
+    if (zoom === this.targetZoom) return;
+
+    this.targetZoom = zoom;
     this.invalidate();
-    this.scheduleLayout();
   }
 
   worldPerPixel(): number {
@@ -92,18 +130,6 @@ export class GraphViewport {
     const worldH = (this.camera.top - this.camera.bottom) / this.camera.zoom;
 
     return worldH / height;
-  }
-
-  private scheduleLayout(): void {
-    window.clearTimeout(this.zoomTimer);
-
-    this.zoomTimer = window.setTimeout(() => {
-      if (this.dead) {
-        return;
-      }
-
-      this.actions.zoom();
-    }, GESTURE_MS);
   }
 
   private scheduleResize(): void {
@@ -115,7 +141,7 @@ export class GraphViewport {
       }
 
       this.applySize();
-    }, GESTURE_MS);
+    }, RESIZE_MS);
   }
 
   private applySize(): void {
@@ -156,7 +182,6 @@ export class GraphViewport {
 
     this.dead = true;
     cancelAnimationFrame(this.frame);
-    window.clearTimeout(this.zoomTimer);
     window.clearTimeout(this.resizeTimer);
     this.observer.disconnect();
 
@@ -180,8 +205,23 @@ export class GraphViewport {
     if (!this.needsRender) return;
 
     this.needsRender = false;
+
+    if (this.camera.zoom !== this.targetZoom) {
+      this.camera.zoom = this.targetZoom;
+      this.camera.updateProjectionMatrix();
+    }
+
     this.camera.updateMatrixWorld();
     this.actions.render();
     this.renderer.render(this.scene, this.camera);
+
+    if (
+      !this.ready &&
+      this.root.clientWidth > 0 &&
+      this.root.clientHeight > 0
+    ) {
+      this.ready = true;
+      this.actions.ready();
+    }
   };
 }

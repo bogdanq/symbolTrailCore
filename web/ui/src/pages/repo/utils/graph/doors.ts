@@ -1,5 +1,6 @@
 import type { ChainRow } from "@/api/chain/types";
 import type { FileSlice } from "@/api/files/types";
+import { formatNumber } from "@/shared/utils/format";
 import { externalFanInByFile } from "@/shared/utils/metrics";
 import { nodeId } from "@/shared/utils/node-id";
 import { inPrefix } from "../prefix";
@@ -66,7 +67,7 @@ export function doorsOf(
       graph.addNode({
         id,
         type: "symbol",
-        label: `${name} ${site.file}:${site.line} fanIn ${count}`,
+        label: `${name} ${site.file}:${site.line} fanIn ${formatNumber(count)}`,
         file: site.file,
       });
     }

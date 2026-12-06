@@ -1,4 +1,5 @@
 import type { FlowNodeType } from "../flow-node";
+import type { ChainRow } from "../../../api/chain/types";
 
 export type CanvasNode = {
   id: string;
@@ -8,12 +9,24 @@ export type CanvasNode = {
   file?: string;
   repo?: string;
   folder?: string;
+  declKind?: ChainRow["declKind"];
 };
+
+export const GRAPH_EDGE_KINDS = [
+  "call",
+  "ref",
+  "type",
+  "import",
+  "reexport",
+  "parent",
+] as const;
 
 export type CanvasEdge = {
   from: string;
   to: string;
   cycle?: boolean;
+  kind?: (typeof GRAPH_EDGE_KINDS)[number];
+  site?: { name: string; line: number };
 };
 
 export type HeatPoint = {
@@ -29,6 +42,8 @@ export type GraphHome = {
   kind: "node" | "folder";
 };
 
+export type GraphTrace = "symbol" | "map";
+
 export type GraphCanvasProps = {
   className?: string;
   layout: "graph" | "folders" | "heat";
@@ -36,6 +51,7 @@ export type GraphCanvasProps = {
   edges: CanvasEdge[];
   heat?: HeatPoint[];
   home?: GraphHome;
+  trace?: GraphTrace;
   selected: string | null;
   onSelect: (id: string) => void;
 };
@@ -45,4 +61,5 @@ export type SceneData = {
   nodes: readonly CanvasNode[];
   edges: readonly CanvasEdge[];
   heat: readonly HeatPoint[];
+  trace?: GraphTrace;
 };

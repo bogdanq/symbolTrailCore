@@ -3,7 +3,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { it, mock } from "node:test";
-import type { Fact } from "../../../src/code-index/fact-graph/index.ts";
+import {
+  buildFactsMap,
+  type Fact,
+} from "../../../src/code-index/fact-graph/index.ts";
+import { buildFileGraph } from "../../../src/code-index/file-graph/index.ts";
+import { createJavascriptPack } from "../../../src/code-index/lang/index.ts";
+import { withFixture } from "../../../src/test/pipeline.ts";
 import {
   openIndex,
   openIndexRead,
@@ -37,6 +43,77 @@ function mapsFor(files: string[]): RepoMaps {
     chunkMap: { chunks: [] },
   };
 }
+
+it("keeps declaration kinds and call, ref and parent edges in repository and folder maps", () => {
+  const file = "src/feature/sample.ts";
+
+  const code = [
+    "const a = () => {}; const res = a(); const f = res;",
+    "class Box { get() { return f; } }",
+  ].join("\n");
+
+  withFixture({ [file]: code }, (root) => {
+    const { fileMap, context } = buildFileGraph(
+      root,
+      createJavascriptPack(root),
+    );
+
+    const factsMap = buildFactsMap(fileMap, { context });
+    const db = openIndex(":memory:");
+
+    try {
+      writeRepo(
+        db,
+        "app",
+        { ...mapsFor([file]), fileMap, factsMap },
+        {
+          root,
+          at: "test",
+          configuration: {},
+        },
+      );
+
+      for (const prefix of ["", "src/feature"]) {
+        const graph = readGraph(
+          db,
+          new URLSearchParams({ kind: "repo-map", repo: "app", prefix }),
+        );
+
+        const byId = new Map(graph.nodes.map((node) => [node.id, node]));
+
+        assert.deepEqual(
+          graph.nodes.map((node) => [node.label, node.declKind]),
+          [
+            ["res", "variable"],
+            ["a", "function"],
+            ["f", "variable"],
+            ["get", "method"],
+            ["Box", "class"],
+          ],
+        );
+
+        assert.deepEqual(
+          graph.edges.map((edge) => [
+            byId.get(edge.from)?.label,
+            byId.get(edge.to)?.label,
+            edge.kind,
+            edge.site?.line,
+          ]),
+          [
+            ["res", "a", "call", 1],
+            ["f", "res", "ref", 1],
+            ["get", "f", "ref", 2],
+            ["Box", "get", "parent", undefined],
+          ],
+        );
+      }
+    }
+
+    finally {
+      db.close();
+    }
+  });
+});
 
 function fixture(): RepoMaps {
   const maps = mapsFor([

@@ -25,6 +25,7 @@ import { SliceNotFound } from "./sql-util.ts";
 import { readRepoMap } from "./repo-map.ts";
 import { cachedGraphJson } from "./graph-cache.ts";
 import { readSymbolGraphRows } from "./symbol-graph.ts";
+import { readPropertyContract } from "./property-contract.ts";
 
 const GRAPH_KINDS = new Set([
   "world-repos",
@@ -48,6 +49,15 @@ type GraphData = {
   cycles: number;
 };
 
+type GraphRequest = {
+  kind: string;
+  repo: string;
+  file: string;
+  symbol: string;
+  prefix: string;
+  hidden: boolean;
+};
+
 export function readGraphJson(db: IndexDb, query: URLSearchParams): Buffer {
   return cachedGraphJson(
     db,
@@ -62,22 +72,17 @@ function graphReader(db: IndexDb, query: URLSearchParams): () => GraphPage {
   if (!GRAPH_KINDS.has(kind))
     throw new GraphRequestError("неизвестный вид графа");
 
-  const repo = query.get("repo") ?? "";
-  const file = query.get("file") ?? "";
-  const symbol = query.get("symbol") ?? "";
-  const prefix = query.get("prefix") ?? "";
-  const hidden = query.get("test") === "0";
+  const request = {
+    kind,
+    repo: query.get("repo") ?? "",
+    file: query.get("file") ?? "",
+    symbol: query.get("symbol") ?? "",
+    prefix: query.get("prefix") ?? "",
+    hidden: query.get("test") === "0",
+  };
 
   return () => {
-    const graph = buildGraph(
-      db,
-      kind,
-      repo,
-      file,
-      symbol,
-      prefix,
-      hidden,
-    );
+    const graph = buildGraph(db, request);
 
     return {
       ...graph,
@@ -89,12 +94,7 @@ function graphReader(db: IndexDb, query: URLSearchParams): () => GraphPage {
 
 function buildGraph(
   db: IndexDb,
-  kind: string,
-  repo: string,
-  file: string,
-  symbol: string,
-  prefix: string,
-  hidden: boolean,
+  { kind, repo, file, symbol, prefix, hidden }: GraphRequest,
 ): GraphData {
   if (kind === "repo-map") {
     const { nodes, edges } = readRepoMap(
@@ -125,10 +125,18 @@ function buildGraph(
   if (kind === "symbol") {
     const rows = readSymbolGraphRows(db, repo);
 
+    const contract = readPropertyContract(
+      db,
+      repo,
+      file,
+      symbol,
+    );
+
     const view = symbolGraph(
       repo,
       rows,
       symbol,
+      contract,
     );
 
     return { ...view, layout: "graph", cycles: 0, heat: [] };

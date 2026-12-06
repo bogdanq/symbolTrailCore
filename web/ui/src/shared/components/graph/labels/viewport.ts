@@ -1,4 +1,5 @@
 import { Vector3, type OrthographicCamera } from "three";
+import type { EdgeLabelSpan } from "../rendering/edge-types";
 
 export function* inRange<T extends { x: number }>(
   sorted: readonly T[],
@@ -45,6 +46,38 @@ export class LabelViewport {
     this.right = camera.position.x + this.worldW / 2;
     this.bottom = camera.position.y - this.worldH / 2;
     this.top = camera.position.y + this.worldH / 2;
+  }
+
+  clip(span: EdgeLabelSpan): EdgeLabelSpan | null {
+    const dx = span.x2 - span.x1;
+    const dy = span.y2 - span.y1;
+    let start = 0;
+    let end = 1;
+
+    for (const [origin, delta, min, max] of [
+      [span.x1, dx, this.left, this.right],
+      [span.y1, dy, this.bottom, this.top],
+    ]) {
+      if (delta === 0) {
+        if (origin < min || origin > max) return null;
+
+        continue;
+      }
+
+      const near = (min - origin) / delta;
+      const far = (max - origin) / delta;
+      start = Math.max(start, Math.min(near, far));
+      end = Math.min(end, Math.max(near, far));
+
+      if (start >= end) return null;
+    }
+
+    return {
+      x1: span.x1 + dx * start,
+      y1: span.y1 + dy * start,
+      x2: span.x1 + dx * end,
+      y2: span.y1 + dy * end,
+    };
   }
 
   project(

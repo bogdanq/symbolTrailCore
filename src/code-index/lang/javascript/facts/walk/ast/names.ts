@@ -1,5 +1,37 @@
 import { sameSpan, unwrap, type AstNode } from "./nodes.ts";
 
+/** Возвращает фрагмент литерала без вычисления выражений и декодирования escape. */
+export function plainStringFragment(node: AstNode | null): AstNode | undefined {
+  if (
+    node === null ||
+    (node.type !== "string" && node.type !== "template_string") ||
+    node.namedChildCount !== 1
+  )
+    return undefined;
+
+  const fragment = node.namedChild(0);
+
+  return fragment?.type === "string_fragment" ? fragment : undefined;
+}
+
+export function methodName(node: AstNode | null): string | undefined {
+  const key =
+    node?.type === "computed_property_name"
+      ? unwrap(node.namedChildren.find((child) => child.type !== "comment"))
+      : node;
+
+  const literal = key?.type === "string" ? plainStringFragment(key) : undefined;
+
+  return literal?.text ?? node?.text;
+}
+
+export function isConstructorName(node: AstNode | null): boolean {
+  return (
+    node?.type !== "computed_property_name" &&
+    methodName(node) === "constructor"
+  );
+}
+
 export function assignedThisMember(
   node: AstNode,
   parent = node.parent,

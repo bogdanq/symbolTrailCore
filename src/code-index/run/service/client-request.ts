@@ -1,5 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { runtimeEntry } from "../../../runtime-entry.ts";
+import { indexHome } from "../../../index-home.ts";
 import type { RootInput } from "../../file-graph/repo/repo-index.ts";
 import type { IndexOptions } from "../pipeline/input.ts";
 import type { IndexRequest } from "./types.ts";
@@ -22,17 +24,21 @@ export function createIndexRequest(
     ...serializable
   } = options;
 
-  const runtime = fileURLToPath(
+  const runtime = runtimeEntry(
     // @ts-expect-error tsx исполняет исходник как ESM при общем tsconfig CommonJS.
-    new URL("../pipeline/index.ts", import.meta.url),
+    import.meta.url,
+    "../pipeline/index.ts",
+    "./index.mjs",
   );
 
+  const cwd = path.resolve(options.cwd ?? process.cwd());
+
   return {
-    cwd: path.resolve(options.cwd ?? process.cwd()),
+    cwd,
     world,
     roots: roots.map((root) => ({
       ...root,
-      path: path.resolve(options.cwd ?? process.cwd(), root.path),
+      path: path.resolve(cwd, root.path),
     })),
     options: {
       writeCatalog: true,
@@ -40,10 +46,11 @@ export function createIndexRequest(
       rebuild: false,
       changedPaths: [],
       ...serializable,
+      dataDir: indexHome(cwd, options.dataDir),
       blame: options.blame ?? false,
       vectors: options.vectors ?? false,
     },
     environment,
-    runtime,
+    runtime: fileURLToPath(runtime),
   };
 }

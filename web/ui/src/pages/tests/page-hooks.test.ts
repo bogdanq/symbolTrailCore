@@ -66,6 +66,22 @@ const decl: ChainRow = {
   lineEnd: 1,
 };
 
+const declWithSignature: ChainRow = {
+  ...decl,
+  declKind: "function",
+  signature: "function foo()",
+  snippet: "function foo() {\n  return 42;\n}",
+};
+
+const firstDeclRequest = {
+  page: 0,
+  pageSize: 50,
+  sort: "symbol",
+  dir: "asc",
+  hideTest: false,
+  name: "",
+};
+
 const source = {
   absPath: file.absPath,
   text: "function foo() {}",
@@ -677,7 +693,7 @@ describe("page data hooks", () => {
 
     h.client.removeQueries({ queryKey: ["slices", "files", WORLD] });
 
-    h.client.setQueryData(["slices", "decls", WORLD, 0, 50, "symbol", "asc"], {
+    h.client.setQueryData(["slices", "decls", WORLD, firstDeclRequest], {
       items: [decl],
       total: 1,
       page: 0,
@@ -707,6 +723,116 @@ describe("page data hooks", () => {
 
       assert.equal(page.read().status, "ready");
       assert.deepEqual(requests, []);
+    }
+
+    finally {
+      fetchMock.mock.restore();
+      await h.close();
+    }
+  });
+
+  it("applies both declaration filters from the world controls", async () => {
+    const h = await setup();
+    const requests: Array<Array<string | null>> = [];
+    const testDecl = { ...decl, name: "testFoo", file: "a.test.js" };
+
+    const fetchMock = mock.method(
+      globalThis,
+      "fetch",
+      async (input: string | URL | Request) => {
+        const url = new URL(String(input), "http://localhost");
+        const params = url.searchParams;
+        const page = params.get("page");
+        const test = params.get("test");
+        const name = params.get("name");
+        requests.push([page, test, name]);
+        const items = name ? [] : test ? [decl] : [decl, testDecl];
+
+        return Response.json({
+          items,
+          total: name ? 0 : 101,
+          page: Number(page),
+          pageSize: 50,
+        });
+      },
+    );
+
+    try {
+      const { useWorldPage } =
+        await import("@/pages/world/hooks/use-world-page");
+
+      const { WorldLayout } =
+        await import("@/pages/world/components/world-layout");
+
+      const page = await mountHook(
+        h,
+        "/w/:world",
+        `/w/${WORLD}?level=links&declPage=2`,
+        useWorldPage,
+        (model) =>
+          model.status === "ready"
+            ? h.React.createElement(WorldLayout, { body: model.body })
+            : null,
+      );
+
+      function table() {
+        const model = page.read();
+        assert.equal(model.status, "ready");
+
+        return model.body.declPage;
+      }
+
+      await h.waitFor(() => table().status === "ready");
+      assert.deepEqual(table().rows, [decl, testDecl]);
+      const checkbox = h.container.querySelector('[role="checkbox"]');
+      assert.ok(checkbox instanceof h.window.HTMLElement);
+      await h.React.act(async () => checkbox.click());
+      await h.waitFor(() => table().status === "ready" && table().page === 0);
+      assert.deepEqual(table().rows, [decl]);
+      assert.equal(page.search().get("test"), "0");
+
+      await h.React.act(async () => table().onPage(2));
+      await h.waitFor(() => table().status === "ready" && table().page === 2);
+
+      const input = h.container.querySelector(
+        'input[aria-label="Поиск по имени вершины"]',
+      );
+
+      const setValue = Object.getOwnPropertyDescriptor(
+        h.window.HTMLInputElement.prototype,
+        "value",
+      )?.set;
+
+      assert.ok(input instanceof h.window.HTMLInputElement && setValue);
+
+      await h.React.act(async () => {
+        setValue.call(input, "missing");
+
+        input.dispatchEvent(
+          new h.window.InputEvent("input", { bubbles: true }),
+        );
+      });
+
+      await h.waitFor(() => table().status === "empty");
+      assert.equal(page.search().get("declName"), "missing");
+      assert.equal(page.search().has("declPage"), false);
+      assert.match(h.container.textContent ?? "", /вершины не найдены/);
+
+      const clear = h.container.querySelector('[aria-label="очистить"]');
+
+      assert.ok(clear instanceof h.window.HTMLButtonElement);
+      await h.React.act(async () => clear.click());
+      await h.waitFor(() => table().status === "ready");
+      assert.equal(input.value, "");
+      assert.equal(page.search().has("declName"), false);
+      assert.equal(page.search().get("test"), "0");
+
+      assert.deepEqual(requests, [
+        ["2", null, null],
+        ["0", "0", null],
+        ["2", "0", null],
+        ["0", "0", "missing"],
+      ]);
     }
 
     finally {
@@ -779,12 +905,10 @@ describe("page data hooks", () => {
   it("does not recover a cached page of an inactive declaration list", async () => {
     const h = await setup();
 
-    h.client.setQueryData(["slices", "decls", WORLD, 99, 50, "symbol", "asc"], {
-      items: [],
-      total: 101,
-      page: 99,
-      pageSize: 50,
-    });
+    h.client.setQueryData(
+      ["slices", "decls", WORLD, { ...firstDeclRequest, page: 99 }],
+      { items: [], total: 101, page: 99, pageSize: 50 },
+    );
 
     try {
       const { useDeclPage } = await import("@/pages/world/hooks/use-decl-page");
@@ -1170,15 +1294,51 @@ describe("page data hooks", () => {
   it("keeps symbol metrics, source and selected node details", async () => {
     const h = await setup();
 
+    const dependency = {
+      ...declWithSignature,
+      repo: "library",
+      file: "dep.js",
+      line: 12,
+      lineStart: 12,
+      lineEnd: 12,
+    };
+
+    const dependencySource = {
+      absPath: "/library/dep.js",
+      text: "function foo() { return 7; }",
+      startLine: dependency.line,
+    };
+
+    h.client.setQueryData(
+      ["slices", "node", WORLD, dependency.repo, dependency.symbol],
+      { ...h.nodeFixture, decl: dependency, fanIn: 2, fanOut: 3, dead: true },
+    );
+
+    const fetchMock = mock.method(
+      globalThis,
+      "fetch",
+      async (_input: string | URL | Request) => Response.json(dependencySource),
+    );
+
     try {
       const { useSymbolPage } =
         await import("@/pages/symbol/hooks/use-symbol-page");
+
+      const { SymbolDrawer } =
+        await import("@/pages/symbol/components/symbol-drawer");
 
       const page = await mountHook(
         h,
         "/w/:world/r/:repo/s",
         `/w/${WORLD}/r/${REPO}/s?file=a.js&symbol=foo`,
         useSymbolPage,
+        (value) =>
+          value.status === "ready"
+            ? h.React.createElement(SymbolDrawer, {
+                drawer: value.body.drawer,
+                feedback: value.body.drawerFeedback,
+              })
+            : null,
       );
 
       const ready = page.read();
@@ -1189,18 +1349,78 @@ describe("page data hooks", () => {
       assert.equal(ready.body.decl.name, "foo");
       assert.equal(ready.body.counts.fanIn, 0);
       assert.equal(ready.body.source.lines[0]?.text, source.text);
-      await h.React.act(async () => ready.body.onSelect(nodeId(REPO, "foo")));
+
+      await h.React.act(async () => {
+        ready.body.onSelect(nodeId(dependency.repo, dependency.symbol));
+      });
+
       const opened = page.read();
       assert.equal(opened.status, "ready");
 
       if (opened.status !== "ready") return;
 
-      assert.equal(opened.body.drawer?.row.symbol, "foo");
+      assert.equal(opened.body.drawer?.decl.repo, dependency.repo);
+
+      const dialog = h.window.document.querySelector("[role='dialog']");
+      assert.ok(dialog);
+
+      const fields = new Map(
+        Array.from(dialog.querySelectorAll("dt"), (label) => [
+          label.textContent,
+          label.nextElementSibling?.textContent,
+        ]),
+      );
+
+      assert.equal(fields.get("репозиторий"), dependency.repo);
+      assert.equal(fields.get("файл"), dependency.file);
+      assert.equal(fields.get("строка"), String(dependency.line));
+      assert.equal(fields.get("тип"), "function");
+      assert.equal(fields.get("Кто вызывает"), "2");
+      assert.equal(fields.get("Кого вызывает"), "3");
+      assert.match(dialog.textContent, /\bdead\b/);
+      assert.equal(dialog.querySelectorAll("figure code").length, 1);
+
+      assert.equal(
+        dialog.querySelector("a")?.getAttribute("href"),
+        `/w/${WORLD}/r/library/s?file=dep.js&symbol=foo&line=12`,
+      );
+
+      assert.equal(
+        dialog.querySelector("figure code")?.textContent,
+        declWithSignature.signature,
+      );
+
+      assert.equal(
+        dialog.querySelector("figure code .token[style*='color']")?.textContent,
+        "function",
+      );
+
+      await h.waitFor(
+        () =>
+          dialog
+            .querySelector(".code-line")
+            ?.textContent?.includes(dependencySource.text) === true,
+      );
+
+      assert.equal(fetchMock.mock.callCount(), 1);
+
+      const request = new URL(
+        String(fetchMock.mock.calls[0]?.arguments[0]),
+        "http://localhost",
+      );
+
+      assert.ok(request.pathname.endsWith("/source"));
+      assert.equal(request.searchParams.get("repo"), dependency.repo);
+      assert.equal(request.searchParams.get("file"), dependency.file);
+      assert.equal(request.searchParams.get("line"), String(dependency.line));
+
       await h.React.act(async () => opened.body.drawer?.onClose());
+      assert.equal(page.search().has("node"), false);
       assert.equal(page.search().get("symbol"), "foo");
     }
 
     finally {
+      fetchMock.mock.restore();
       await h.close();
     }
   });
@@ -1347,7 +1567,7 @@ describe("page data hooks", () => {
       const { useDeclPage } = await import("@/pages/world/hooks/use-decl-page");
 
       h.client.setQueryData(
-        ["slices", "decls", WORLD, 2, 50, "symbol", "asc"],
+        ["slices", "decls", WORLD, { ...firstDeclRequest, page: 2 }],
         { items: [decl], total: 101, page: 2, pageSize: 50 },
       );
 
@@ -1389,7 +1609,7 @@ describe("page data hooks", () => {
         if (url.pathname.endsWith("/node")) {
           assert.equal(url.searchParams.get("id"), "door/a.js/alias");
 
-          return Response.json({ ...h.nodeFixture, decl });
+          return Response.json({ ...h.nodeFixture, decl: declWithSignature });
         }
 
         assert.ok(url.pathname.endsWith("/source"));
@@ -1402,11 +1622,23 @@ describe("page data hooks", () => {
     try {
       const { useRepoPage } = await import("@/pages/repo/hooks/use-repo-page");
 
+      const { RepoDrawers } =
+        await import("@/pages/repo/components/repo-drawers");
+
       const page = await mountHook(
         h,
         "/w/:world/r/:repo",
         `/w/${WORLD}/r/${REPO}?node=${encodeURIComponent(nodeId(REPO, "door/a.js/alias"))}`,
         useRepoPage,
+        (value) =>
+          value.status === "ready"
+            ? h.React.createElement(RepoDrawers, {
+                file: value.body.fileDrawer,
+                symbol: value.body.symbolDrawer,
+                directory: value.body.directoryDrawer,
+                feedback: value.body.drawerFeedback,
+              })
+            : null,
       );
 
       await h.waitFor(() => {
@@ -1425,6 +1657,22 @@ describe("page data hooks", () => {
 
       assert.equal(current.body.symbolDrawer?.title, "foo");
       assert.equal(current.body.fileDrawer, null);
+
+      const dialog = h.window.document.querySelector("[role='dialog']");
+      const signature = dialog?.querySelector("figure code");
+
+      const type = [...(dialog?.querySelectorAll("dt") ?? [])].find(
+        (label) => label.textContent === "тип",
+      );
+
+      assert.equal(type?.nextElementSibling?.textContent, "function");
+      assert.equal(dialog?.querySelectorAll("figure code").length, 1);
+      assert.equal(signature?.textContent, declWithSignature.signature);
+
+      assert.equal(
+        signature?.querySelector(".token[style*='color']")?.textContent,
+        "function",
+      );
 
       assert.deepEqual(
         requests.map((url) => url.pathname.split("/").at(-1)),

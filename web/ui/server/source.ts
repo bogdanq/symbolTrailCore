@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { StringDecoder } from "node:string_decoder";
 import type { IndexDb } from "../../../src/sqlite/open.ts";
 import type { SourceSlice } from "../src/api/source/types.ts";
 import { SOURCE_PAGE_SIZE } from "../src/api/source/types.ts";
@@ -10,9 +11,27 @@ const SOURCE_BUFFER_BYTES = 64 * 1024;
 const SOURCE_CACHE_FILES = 16;
 const NEWLINE_BYTE = 0x0a;
 
-type LineIndex = { stamp: string; offsets: number[]; size: number };
-type SourcePlace = { id: number; repo: string; file: string; line: number };
-type PlaceSource = { source: SourceSlice | null; sourceError: string | null };
+type LineIndex = {
+  stamp: string;
+  offsets: number[];
+  textOffsets: number[];
+  size: number;
+  textSize: number;
+};
+
+type SourcePlace = {
+  id: number;
+  repo: string;
+  file: string;
+  line: number;
+  nameOffset: number | null;
+};
+
+type PlaceSource = {
+  source: SourceSlice | null;
+  sourceError: string | null;
+  column?: number;
+};
 
 const indexes = new Map<string, LineIndex>();
 
@@ -29,8 +48,11 @@ function lineIndex(fd: number, absPath: string): LineIndex {
   }
 
   const offsets = [0];
+  const textOffsets = [0];
+  const decoder = new StringDecoder("utf8");
   const buffer = Buffer.allocUnsafe(SOURCE_BUFFER_BYTES);
   let position = 0;
+  let textPosition = 0;
 
   while (position < stat.size) {
     const length = fs.readSync(
@@ -43,14 +65,33 @@ function lineIndex(fd: number, absPath: string): LineIndex {
 
     if (length === 0) throw new Error("исходник изменился во время чтения");
 
-    for (let index = 0; index < length; index += 1) {
-      if (buffer[index] === NEWLINE_BYTE) offsets.push(position + index + 1);
+    const bytes = buffer.subarray(0, length);
+    const text = decoder.write(bytes);
+    let textLineStart = 0;
+
+    // UTF-8 и декодированный текст сохраняют одинаковый порядок переводов строк.
+    for (
+      let newline = bytes.indexOf(NEWLINE_BYTE);
+      newline !== -1;
+      newline = bytes.indexOf(NEWLINE_BYTE, newline + 1)
+    ) {
+      textLineStart = text.indexOf("\n", textLineStart) + 1;
+      offsets.push(position + newline + 1);
+      textOffsets.push(textPosition + textLineStart);
     }
 
+    textPosition += text.length;
     position += length;
   }
 
-  const result = { stamp, offsets, size: stat.size };
+  const result = {
+    stamp,
+    offsets,
+    textOffsets,
+    size: stat.size,
+    textSize: textPosition + decoder.end().length,
+  };
+
   indexes.delete(absPath);
   indexes.set(absPath, result);
 
@@ -61,6 +102,26 @@ function lineIndex(fd: number, absPath: string): LineIndex {
   }
 
   return result;
+}
+
+function sourceColumn(
+  index: LineIndex,
+  place: SourcePlace,
+): number | undefined {
+  const { line, nameOffset } = place;
+  const start = index.textOffsets[line - 1];
+  const next = index.textOffsets[line];
+  const end = next === undefined ? index.textSize : next - 1;
+
+  if (
+    nameOffset === null ||
+    start === undefined ||
+    nameOffset < start ||
+    nameOffset >= end
+  )
+    return undefined;
+
+  return nameOffset - start + 1;
 }
 
 function sourceRange(
@@ -240,7 +301,13 @@ export function readSourceBatch(
           windows.set(first, source);
         }
 
-        results.set(place.id, { source, sourceError: null });
+        const column = sourceColumn(index, place);
+
+        results.set(place.id, {
+          source,
+          sourceError: null,
+          ...(column === undefined ? {} : { column }),
+        });
       }
     }
 

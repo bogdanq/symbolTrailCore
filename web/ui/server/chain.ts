@@ -1,9 +1,14 @@
-import type { Fact } from "../../../src/code-index/fact-graph/index.ts";
 import type { IndexDb } from "../../../src/sqlite/open.ts";
-import type { ChainRow } from "../src/api/chain/types.ts";
+import {
+  isChainAccess,
+  isChainRole,
+  isDeclKind,
+  type ChainRow,
+  type DeclPageFilters,
+} from "../src/api/chain/types.ts";
 import type { Page } from "../src/api/common/types.ts";
 import type { PageQuery } from "./page.ts";
-import { asInt, SliceNotFound } from "./sql-util.ts";
+import { registerSearchLower, SliceNotFound } from "./sql-util.ts";
 import type { SqlInt } from "./sql-util.ts";
 
 const CHAIN_COLUMNS = `
@@ -19,6 +24,8 @@ const CHAIN_COLUMNS = `
   f.origin_symbol AS origin_symbol,
   f.origin_repo AS origin_repo,
   f.access AS access,
+  f.name_start AS name_start,
+  f.call_start AS call_start,
   d.signature AS signature,
   d.span_start AS span_start,
   d.span_end AS span_end,
@@ -81,8 +88,7 @@ const DECL_TOTAL_SQL = `
 SELECT COUNT(*) AS n
 FROM (
   SELECT 1
-  FROM fact_data
-  WHERE role = 'decl'
+  FROM decl_candidates
   GROUP BY symbol_id, repo
 ) winners
 `;
@@ -100,6 +106,8 @@ type ChainSqlRow = {
   origin_symbol: string | null;
   origin_repo: string | null;
   access: string | null;
+  name_start: number | null;
+  call_start: number | null;
   signature: string | null;
   span_start: number | null;
   span_end: number | null;
@@ -137,17 +145,7 @@ export function readChain(
             end,
           );
 
-  const chain: ChainRow[] = [];
-
-  for (const row of rows) {
-    const next = toChainRow(row);
-
-    if (next) {
-      chain.push(next);
-    }
-  }
-
-  return chain;
+  return toChainRows(rows);
 }
 
 export function readDeclHead(
@@ -175,77 +173,142 @@ export function readDeclHead(
   return next;
 }
 
-export function readDeclPage(db: IndexDb, query: PageQuery): Page<ChainRow> {
-  const total = declTotal(db);
+export function readDeclPage(
+  db: IndexDb,
+  query: PageQuery,
+  filters: DeclPageFilters = { hideTest: false, name: "" },
+): Page<ChainRow> {
+  const name = filters.name.trim().toLowerCase();
+  const matchName = name !== "";
 
-  const rows = db
-    .prepare<[number, number], ChainSqlRow>(declPageSql(query))
-    .all(query.pageSize, pageOffset(query));
+  if (matchName) {
+    registerSearchLower(db);
+  }
 
-  const items: ChainRow[] = [];
+  const candidates = declCandidatesSql(filters.hideTest, matchName);
+  const offset = pageOffset(query);
 
-  for (const row of rows) {
-    const next = toChainRow(row);
+  // Подсчёт и выборка читают одну версию индекса при параллельной публикации.
+  return db.transaction(() => {
+    const total = declTotal(
+      db,
+      candidates,
+      name,
+    );
 
-    if (next) {
-      items.push(next);
+    const page = { total, page: query.page, pageSize: query.pageSize };
+
+    if (offset >= total) {
+      return { ...page, items: [] };
     }
-  }
 
-  return {
-    items,
-    total,
-    page: query.page,
-    pageSize: query.pageSize,
-  };
+    const sql = declPageSql(
+      query,
+      candidates,
+      matchName,
+    );
+
+    const rows = db
+      .prepare<[{ name: string; limit: number; offset: number }], ChainSqlRow>(
+        sql,
+      )
+      .all({ name, limit: query.pageSize, offset });
+
+    return { ...page, items: toChainRows(rows) };
+  })();
 }
 
-function declTotal(db: IndexDb): number {
-  const row = db.prepare<[], { n: SqlInt }>(DECL_TOTAL_SQL).get();
+function declCandidatesSql(hideTest: boolean, matchName: boolean): string {
+  const test = hideTest
+    ? `AND f.file_id NOT IN (
+    SELECT ff.id FROM file source
+    JOIN fact_file ff ON ff.repo = source.repo AND ff.file = source.id
+    WHERE source.tag = 'test'
+  )`
+    : "";
 
-  if (!row || row.n == null) {
-    throw new Error("count");
-  }
+  const name = matchName ? "AND instr(search_lower(f.name), @name) > 0" : "";
 
-  return asInt(row.n);
+  return `decl_candidates AS NOT MATERIALIZED (
+  SELECT f.* FROM fact_data f WHERE f.role = 'decl'
+  ${test}
+  ${name}
+)`;
 }
 
-function declPageSql(query: PageQuery): string {
+function declTotal(db: IndexDb, candidates: string, name: string): number {
+  const row = db
+    .prepare<[{ name: string }], { n: SqlInt }>(
+      `WITH ${candidates} ${DECL_TOTAL_SQL}`,
+    )
+    .get({ name });
+
+  const total = Number(row?.n ?? NaN);
+
+  if (!Number.isSafeInteger(total) || total < 0) {
+    throw new RangeError("Некорректное количество вершин");
+  }
+
+  return total;
+}
+
+function declPageSql(
+  query: PageQuery,
+  candidates: string,
+  matchName: boolean,
+): string {
+  const column = columnOf(query.sort);
+  const order = orderBy(column, query.dir);
+
+  const pageOrder = orderBy(
+    column,
+    query.dir,
+    "p.",
+  );
+
+  const page =
+    column === SYMBOL_ORDER && !matchName
+      ? symbolPageSql(order)
+      : sortedDeclPageSql(column, order);
+
   // MATERIALIZED фиксирует страницу до загрузки сниппетов и метаданных.
   return `
-WITH page AS MATERIALIZED (
-${columnOf(query.sort) === SYMBOL_ORDER ? symbolPageSql(query) : sortedDeclPageSql(query)}
+WITH ${candidates}, page AS MATERIALIZED (
+${page}
 )
 SELECT
 ${CHAIN_COLUMNS}
 ${CHAIN_FROM.replace("FROM fact f", "FROM page p CROSS JOIN fact f")}
 WHERE f.id = p.id
-ORDER BY ${orderBy(query, "p.")}
+ORDER BY ${pageOrder}
 `;
 }
 
-function symbolPageSql(query: PageQuery): string {
+function declWinnerSql(group: "f" | "groups"): string {
+  return `
+    SELECT candidate.id
+    FROM decl_candidates candidate
+    JOIN fact_file ff ON ff.repo = candidate.repo AND ff.id = candidate.file_id
+    WHERE candidate.symbol_id = ${group}.symbol_id AND candidate.repo = ${group}.repo
+    ORDER BY ff.file, candidate.line, candidate.id
+    LIMIT 1
+  `;
+}
+
+function symbolPageSql(order: string): string {
   // CROSS JOIN сохраняет обход строкового индекса и раннюю остановку LIMIT.
   return `
 SELECT f.id AS id, s.value AS symbol
-FROM fact_string s CROSS JOIN fact_data f
-WHERE f.symbol_id = s.id AND f.role = 'decl'
-  AND f.id = (
-    SELECT candidate.id
-    FROM fact_data candidate
-    JOIN fact_file ff ON ff.repo = candidate.repo AND ff.id = candidate.file_id
-    WHERE candidate.symbol_id = f.symbol_id AND candidate.repo = f.repo
-      AND candidate.role = 'decl'
-    ORDER BY ff.file, candidate.line, candidate.id
-    LIMIT 1
-  )
-ORDER BY ${orderBy(query)}
-LIMIT ? OFFSET ?
+FROM fact_string s CROSS JOIN decl_candidates f
+WHERE f.symbol_id = s.id
+  AND f.id = (${declWinnerSql("f")})
+ORDER BY ${order}
+LIMIT @limit OFFSET @offset
 `;
 }
 
-function sortedDeclPageSql(query: PageQuery): string {
-  const source = sortSource(columnOf(query.sort));
+function sortedDeclPageSql(column: string, order: string): string {
+  const source = sortSource(column);
 
   return `
 SELECT id, symbol, sort_value
@@ -253,16 +316,11 @@ FROM (
   SELECT
     f.id AS id, symbol.value AS symbol, ${source.value} AS sort_value
   FROM (
-    SELECT CASE WHEN groups.variants = 1 THEN groups.first_id ELSE (
-      SELECT candidate.id FROM fact_data candidate
-      JOIN fact_file ff ON ff.repo = candidate.repo AND ff.id = candidate.file_id
-      WHERE candidate.symbol_id = groups.symbol_id AND candidate.repo = groups.repo
-        AND candidate.role = 'decl'
-      ORDER BY ff.file, candidate.line, candidate.id LIMIT 1
-    ) END AS id
+    SELECT CASE WHEN groups.variants = 1 THEN groups.first_id
+      ELSE (${declWinnerSql("groups")}) END AS id
     FROM (
       SELECT symbol_id, repo, MIN(id) AS first_id, COUNT(*) AS variants
-      FROM fact_data WHERE role = 'decl' GROUP BY symbol_id, repo
+      FROM decl_candidates GROUP BY symbol_id, repo
     ) groups
   ) winners
   JOIN fact_data f ON f.id = winners.id
@@ -270,12 +328,14 @@ FROM (
   JOIN fact_string symbol ON symbol.id = f.symbol_id
   ${source.join}
 ) winners
-ORDER BY ${orderBy(query)}
-LIMIT ? OFFSET ?
+ORDER BY ${order}
+LIMIT @limit OFFSET @offset
 `;
 }
 
 function sortSource(column: string): { value: string; join: string } {
+  if (column === SYMBOL_ORDER) return { value: "symbol.value", join: "" };
+
   if (
     column === "signature" ||
     column === "span_start" ||
@@ -314,9 +374,12 @@ function sortSource(column: string): { value: string; join: string } {
   return { value: `f.${column}`, join: "" };
 }
 
-function orderBy(query: PageQuery, prefix = ""): string {
-  const column = columnOf(query.sort);
-  const dir = query.dir === "desc" ? "DESC" : "ASC";
+function orderBy(
+  column: string,
+  direction: PageQuery["dir"],
+  prefix = "",
+): string {
+  const dir = direction === "desc" ? "DESC" : "ASC";
 
   if (column === SYMBOL_ORDER) {
     return `${prefix}symbol ${dir}, ${prefix}id ASC`;
@@ -347,28 +410,27 @@ function pageOffset(query: PageQuery): number {
   return offset;
 }
 
-function chainRole(value: string): ChainRow["role"] | undefined {
-  if (
-    value === "decl" ||
-    value === "call" ||
-    value === "ref" ||
-    value === "type"
-  ) {
-    return value;
+function toChainRows(rows: ChainSqlRow[]): ChainRow[] {
+  const items: ChainRow[] = [];
+
+  for (const row of rows) {
+    const item = toChainRow(row);
+
+    if (item) {
+      items.push(item);
+    }
   }
 
-  return undefined;
+  return items;
 }
 
 function toChainRow(row: ChainSqlRow): ChainRow | undefined {
-  const role = chainRole(row.role);
-
-  if (!role) {
+  if (!isChainRole(row.role)) {
     return undefined;
   }
 
   const next: ChainRow = {
-    role,
+    role: row.role,
     name: row.name,
     symbol: row.symbol,
     line: row.line,
@@ -381,16 +443,17 @@ function toChainRow(row: ChainSqlRow): ChainRow | undefined {
     lineEnd: row.line_end,
   };
 
-  const declKind = asDeclKind(row.decl_kind);
-  const access = asAccess(row.access);
-
-  if (declKind) {
-    next.declKind = declKind;
+  if (isDeclKind(row.decl_kind)) {
+    next.declKind = row.decl_kind;
   }
 
-  if (access) {
-    next.access = access;
+  if (isChainAccess(row.access)) {
+    next.access = row.access;
   }
+
+  if (row.name_start != null) next.name_start = row.name_start;
+
+  if (row.call_start != null) next.call_start = row.call_start;
 
   if (row.signature != null) {
     next.signature = row.signature;
@@ -413,30 +476,6 @@ function toChainRow(row: ChainSqlRow): ChainRow | undefined {
   }
 
   return next;
-}
-
-function asDeclKind(value: string | null): Fact["declKind"] | undefined {
-  if (
-    value === "function" ||
-    value === "class" ||
-    value === "method" ||
-    value === "variable" ||
-    value === "parameter" ||
-    value === "type" ||
-    value === "type-parameter"
-  ) {
-    return value;
-  }
-
-  return undefined;
-}
-
-function asAccess(value: string | null): Fact["access"] | undefined {
-  if (value === "read" || value === "write") {
-    return value;
-  }
-
-  return undefined;
 }
 
 function strOrNull(value: string | null): string | null {

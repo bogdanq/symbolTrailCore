@@ -1,14 +1,12 @@
 /** Версия каталога доступна лёгкому клиенту без загрузки SQLite и TS. */
 import fs from "node:fs";
-import path from "node:path";
 import { createHash } from "node:crypto";
+import { indexCatalogPath } from "../../../index-home.ts";
 
-export function catalogVersion(cwd: string): string {
+export function catalogVersion(cwd: string, dataDir?: string): string {
   try {
     return createHash("sha256")
-      .update(
-        fs.readFileSync(path.resolve(cwd, ".SymbolTrail/index-roots.json")),
-      )
+      .update(fs.readFileSync(indexCatalogPath(cwd, dataDir)))
       .digest("hex");
   }
 

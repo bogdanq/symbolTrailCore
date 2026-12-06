@@ -7,10 +7,12 @@ import {
   requiredNumber,
 } from "@/api/common/handlers";
 import { isSourceSlice } from "@/api/source/handlers";
-import type {
-  SymbolCommit,
-  SymbolSimilar,
-  SymbolPlace,
+import {
+  SYMBOL_PLACE_ROLES,
+  type SymbolCommit,
+  type SymbolSimilar,
+  type SymbolPlace,
+  type SymbolPlacesPage,
 } from "@/api/symbols/types";
 
 export function isSymbolCommit(value: unknown): value is SymbolCommit {
@@ -81,6 +83,18 @@ export function isSymbolPlace(value: unknown): value is SymbolPlace {
   if (!["id", "position", "nth"].every((key) => requiredNumber(value, key)))
     return false;
 
+  const column = readKey(value, "column");
+  const viaType = readKey(value, "viaType");
+
+  if (
+    column !== undefined &&
+    (typeof column !== "number" || !Number.isSafeInteger(column) || column < 1)
+  ) {
+    return false;
+  }
+
+  if (viaType !== undefined && typeof viaType !== "boolean") return false;
+
   if (!requiredNullableString(value, "sourceError")) return false;
 
   const source = readKey(value, "source");
@@ -105,7 +119,7 @@ export function isSymbolPlace(value: unknown): value is SymbolPlace {
 
   const role = readKey(value, "role");
 
-  if (role !== "decl" && role !== "call" && role !== "ref" && role !== "type") {
+  if (!SYMBOL_PLACE_ROLES.some((candidate) => role === candidate)) {
     return false;
   }
 
@@ -114,4 +128,18 @@ export function isSymbolPlace(value: unknown): value is SymbolPlace {
   }
 
   return true;
+}
+
+export function isSymbolPlaceRoleCounts(
+  value: unknown,
+): value is SymbolPlacesPage["roleCounts"] {
+  if (!isObject(value)) return false;
+
+  return SYMBOL_PLACE_ROLES.every((role) => {
+    const count = readKey(value, role);
+
+    return (
+      typeof count === "number" && Number.isSafeInteger(count) && count >= 0
+    );
+  });
 }

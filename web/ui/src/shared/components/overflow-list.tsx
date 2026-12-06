@@ -5,6 +5,7 @@ import type { RepoCount } from "@/api/worlds/types";
 import { surface } from "@/shared/constants/surface";
 import { useSlicePage } from "@/shared/hooks/use-slice-page";
 import { cn } from "@/shared/utils/cn";
+import { formatNumber } from "@/shared/utils/format";
 import { overflowMode } from "@/shared/utils/overflow";
 import { Pager } from "./pager";
 import { QueryError } from "./query-error";
@@ -89,7 +90,7 @@ function OverflowPage({ world, kind, hidden, className }: OverflowListProps) {
       <div className="flex flex-wrap gap-1.5">
         {model.items.map((item) => (
           <span key={item.repo} className={surface.badge}>
-            {item.repo}: {item.count}
+            {item.repo}: {formatNumber(item.count)}
           </span>
         ))}
       </div>

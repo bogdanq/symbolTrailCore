@@ -367,6 +367,26 @@ new Box();
     });
   });
 
+  it(`takes implicit field declarations from the quoted constructor first (${extension})`, () => {
+    const file = `constructor.${extension}`;
+
+    const code = `export class Box {
+  update() { this.value = 2; }
+  ["constructor"]() { this.value = 3; }
+  "constructor"() { this.value = 1; }
+}`;
+
+    withFixture({ [file]: code }, (root) => {
+      const { fileMap } = buildFileGraph(root, createJavascriptPack(root));
+
+      const field = buildFactsMap(fileMap)[file]?.facts.find(
+        (fact) => fact.role === "decl" && fact.name === "value",
+      );
+
+      assert.equal(field?.line, 4);
+    });
+  });
+
   for (const method of ["constructor", "initialize"]) {
     it(`owns members of an implicit object field assigned in ${method} (${extension})`, () => {
       const file = `assigned-object.${extension}`;

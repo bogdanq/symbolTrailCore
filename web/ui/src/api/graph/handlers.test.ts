@@ -18,6 +18,13 @@ it("accepts hierarchy metadata and rejects malformed paths", () => {
 
   assert.equal(isGraphPage(page), true);
 
+  assert.equal(isGraphPage({ ...page, layout: ["graph"] }), false);
+
+  assert.equal(
+    isGraphPage({ ...page, nodes: [{ ...node, type: ["file"] }] }),
+    false,
+  );
+
   assert.equal(
     isGraphPage({
       ...page,

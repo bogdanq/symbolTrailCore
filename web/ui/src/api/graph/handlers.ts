@@ -9,7 +9,9 @@ import {
 } from "../common/handlers";
 import { isFileHead } from "../files/handlers";
 import { isChainRow } from "../chain/handlers";
+import { isDeclKind } from "../chain/types";
 import { isHeatRow } from "../heat/handlers";
+import { GRAPH_EDGE_KINDS } from "../../shared/components/graph/types";
 import type { GraphPage, NodeDetail } from "./types";
 import type {
   CanvasNode,
@@ -18,20 +20,34 @@ import type {
 } from "@/shared/components/graph-canvas";
 
 function isNode(value: unknown): value is CanvasNode {
+  if (!isObject(value)) return false;
+
+  const type = readKey(value, "type");
+
   return (
-    isObject(value) &&
     requiredString(value, "id") &&
     requiredString(value, "label") &&
     ["file", "repo", "folder"].every((key) => optionalString(value, key)) &&
-    ["repo", "file", "symbol"].includes(String(readKey(value, "type")))
+    (!Object.hasOwn(value, "declKind") ||
+      isDeclKind(readKey(value, "declKind"))) &&
+    (type === "repo" || type === "file" || type === "symbol")
   );
 }
 
 function isEdge(value: unknown): value is CanvasEdge {
+  if (!isObject(value)) return false;
+
+  const kind = readKey(value, "kind");
+  const site = readKey(value, "site");
+
   return (
-    isObject(value) &&
     requiredString(value, "from") &&
-    requiredString(value, "to")
+    requiredString(value, "to") &&
+    (kind === undefined || GRAPH_EDGE_KINDS.some((entry) => entry === kind)) &&
+    (site === undefined ||
+      (isObject(site) &&
+        requiredString(site, "name") &&
+        requiredNumber(site, "line")))
   );
 }
 
@@ -48,12 +64,15 @@ function isHeat(value: unknown): value is HeatPoint {
 }
 
 export function isGraphPage(value: unknown): value is GraphPage {
+  if (!isObject(value)) return false;
+
+  const layout = readKey(value, "layout");
+
   return (
-    isObject(value) &&
     isItemList(readKey(value, "nodes"), isNode) &&
     isItemList(readKey(value, "edges"), isEdge) &&
     isItemList(readKey(value, "heat"), isHeat) &&
-    ["graph", "folders", "heat"].includes(String(readKey(value, "layout"))) &&
+    (layout === "graph" || layout === "folders" || layout === "heat") &&
     ["totalNodes", "totalEdges", "cycles"].every((key) =>
       requiredNumber(value, key),
     )

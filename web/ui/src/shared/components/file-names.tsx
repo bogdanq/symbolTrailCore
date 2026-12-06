@@ -1,6 +1,7 @@
 import { Button } from "@base-ui/react/button";
 import { useFileNames } from "@/shared/hooks/use-file-names";
 import { cn } from "@/shared/utils/cn";
+import { formatNumber } from "@/shared/utils/format";
 import { specifierText } from "@/shared/utils/metrics";
 import { nodeId } from "@/shared/utils/node-id";
 import { DEFAULT_PAGE_SIZE } from "@/shared/utils/pagination";
@@ -28,7 +29,7 @@ export function FileNames({ world, repo, file, onOpen }: FileNamesProps) {
       className="flex flex-col gap-2 border-t border-gray-200 pt-3"
     >
       <p className="text-[13px] text-gray-500">
-        то, что импортирует этот файл ({query.data?.total ?? "…"})
+        то, что импортирует этот файл ({formatNumber(query.data?.total)})
       </p>
 
       {query.status === "pending" || recovering ? (

@@ -17,8 +17,10 @@ it("keeps edge buffers while updating endpoints, depth, colors and zoom", (t) =>
   const matrix = new Matrix4();
   heads.getMatrixAt(0, matrix);
   const idleHeadWidth = new Vector3().setFromMatrixScale(matrix).y;
+  const idleHeadZ = matrix.elements[14];
   shafts.getMatrixAt(0, matrix);
   const idleShaftWidth = new Vector3().setFromMatrixScale(matrix).y;
+  const idleShaftZ = matrix.elements[14];
   heads.getMatrixAt(0, matrix);
 
   const tip = new Vector3(
@@ -56,10 +58,10 @@ it("keeps edge buffers while updating endpoints, depth, colors and zoom", (t) =>
 
   tip.set(0.5, 0, 0).applyMatrix4(matrix);
   assert.ok(Math.abs(tip.y + 0.36 * 1.28) < 1e-6);
-  assert.ok(Math.abs(tip.z - 1.3) < 1e-6);
+  assert.ok(tip.z > idleHeadZ && tip.z < 0);
   shafts.getMatrixAt(0, matrix);
   assert.ok(new Vector3().setFromMatrixScale(matrix).y > idleShaftWidth);
-  assert.ok(Math.abs(matrix.elements[14] - 1.15) < 1e-6);
+  assert.ok(matrix.elements[14] > idleShaftZ && matrix.elements[14] < tip.z);
   const color = new Color();
   heads.getColorAt(0, color);
   assert.ok(Math.abs(color.g - active.g) < 1e-6);

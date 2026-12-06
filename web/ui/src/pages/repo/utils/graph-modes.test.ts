@@ -55,7 +55,11 @@ it("connects exported entry points to neighbor folders, deduplicating repeated i
   );
 
   assert.deepEqual(graph.edges, [
-    { from: "app:door/src/main.ts/main", to: "app:dir/remote/lib" },
+    {
+      from: "app:door/src/main.ts/main",
+      to: "app:dir/remote/lib",
+      kind: "import",
+    },
   ]);
 
   assert.equal(graph.nodes.length, 2);
@@ -125,8 +129,8 @@ it("keeps import and reexport cycles and excludes tests without dropping unrelat
   );
 
   assert.deepEqual(graph.edges, [
-    { from: "app:src/a.ts", to: "app:src/b.ts", cycle: true },
-    { from: "app:src/b.ts", to: "app:src/a.ts", cycle: true },
+    { from: "app:src/a.ts", to: "app:src/b.ts", cycle: true, kind: "import" },
+    { from: "app:src/b.ts", to: "app:src/a.ts", cycle: true, kind: "reexport" },
   ]);
 
   assert.deepEqual(

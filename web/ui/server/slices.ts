@@ -1,10 +1,9 @@
 import fs from "node:fs";
-import path from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { promisify } from "node:util";
 import { constants, gzip } from "node:zlib";
 import {
-  indexDbRelative,
+  indexDbPath,
   missingDbError,
   schemaMismatchError,
 } from "../../../src/sqlite/db-path.ts";
@@ -28,7 +27,7 @@ import type {
 import type { HeatRow } from "../src/api/heat/types.ts";
 import type { RepoSlice, RepoTableRow } from "../src/api/repos/types.ts";
 import type { SourceSlice } from "../src/api/source/types.ts";
-import type { SymbolPlace } from "../src/api/symbols/types.ts";
+import type { SymbolPlacesPage } from "../src/api/symbols/types.ts";
 import { readCatalog, readWorld } from "./catalog.ts";
 import { readChain, readDeclHead, readDeclPage } from "./chain.ts";
 import { readFileEdgeNames, EdgeNamesRequestError } from "./file-edge-names.ts";
@@ -112,7 +111,7 @@ type SliceData =
   | Page<ChainRow>
   | HeatRow[]
   | SourceSlice
-  | Page<SymbolPlace>
+  | SymbolPlacesPage
   | RepoSlice
   | FileHead
   | ChainRow;
@@ -381,7 +380,7 @@ function run<T>(world: string, read: (db: IndexDb) => T): Ok<T> | Err {
   let dbPath: string;
 
   try {
-    dbPath = path.resolve(repoRoot, indexDbRelative(world));
+    dbPath = indexDbPath(world, repoRoot);
   }
 
   catch {
@@ -581,7 +580,11 @@ function readSlice(
   }
 
   if (kind === "decls") {
-    return readDeclPage(db, parsePageQuery(query));
+    return readDeclPage(
+      db,
+      parsePageQuery(query),
+      { hideTest: query.get("test") === "0", name: query.get("name") ?? "" },
+    );
   }
 
   if (kind === "heat") {

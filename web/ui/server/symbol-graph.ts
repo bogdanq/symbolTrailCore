@@ -1,15 +1,20 @@
 import type { IndexDb } from "../../../src/sqlite/open.ts";
-import type { ChainRow } from "../src/api/chain/types.ts";
+import { isDeclKind, type ChainRow } from "../src/api/chain/types.ts";
+import { graphUsage, readFactStrings } from "./sql-util.ts";
 
 type PackedRow = [
   fileId: number,
   line: number,
-  role: "decl" | "call" | "ref",
+  role: ChainRow["role"],
   name: string,
   symbolId: number,
   originFileId: number | null,
   originSymbolId: number | null,
   originRepo: string | null,
+  declKind: string | null,
+  parentId: number | null,
+  start: number | null,
+  end: number | null,
 ];
 
 export function readSymbolGraphRows(db: IndexDb, repo: string): ChainRow[] {
@@ -25,13 +30,16 @@ export function readSymbolGraphRows(db: IndexDb, repo: string): ChainRow[] {
   const packed = db
     .prepare<[string], PackedRow>(
       `
-    SELECT f.file_id, f.line, f.role,
-      CASE WHEN f.role = 'decl' THEN f.name ELSE '' END,
-      f.symbol_id, f.origin_file_id, f.origin_symbol_id, f.origin_repo
+    SELECT f.file_id, f.line, f.role, f.name,
+      f.symbol_id, f.origin_file_id, f.origin_symbol_id, f.origin_repo,
+      f.decl_kind, f.parent_id,
+      CASE WHEN f.role = 'decl' THEN d.span_start
+        ELSE COALESCE(f.call_start, f.name_start) END, d.span_end
     FROM fact_file ff CROSS JOIN fact_data f
+    LEFT JOIN decl d ON d.fact_id = f.id
     WHERE ff.repo = ? AND f.repo = ff.repo AND f.file_id = ff.id
       AND (f.role = 'decl' OR (
-        (f.role = 'call' OR (f.role = 'ref' AND f.access = 'read'))
+        ${graphUsage("f")}
         AND f.origin_symbol_id IS NOT NULL
       ))
     ORDER BY ff.file, f.line, f.id
@@ -42,23 +50,32 @@ export function readSymbolGraphRows(db: IndexDb, repo: string): ChainRow[] {
 
   const needed = new Set<number>();
 
-  for (const row of packed) {
-    if (row[2] === "decl") needed.add(row[4]);
+  for (const [
+    ,
+    ,
+    role,
+    ,
+    symbolId,
+    originFileId,
+    originSymbolId,
+    ,
+    ,
+    parentId,
+  ] of packed) {
+    if (role === "decl") {
+      needed.add(symbolId);
+
+      if (parentId !== null) needed.add(parentId);
+    }
 
     else {
-      if (row[5] !== null) needed.add(row[5]);
+      if (originFileId !== null) needed.add(originFileId);
 
-      if (row[6] !== null) needed.add(row[6]);
+      if (originSymbolId !== null) needed.add(originSymbolId);
     }
   }
 
-  const dictionary = db
-    .prepare<[string], { id: number; value: string }>(
-      "SELECT id, value FROM fact_string WHERE id IN (SELECT value FROM json_each(?))",
-    )
-    .all(JSON.stringify([...needed]));
-
-  const strings = new Map(dictionary.map((entry) => [entry.id, entry.value]));
+  const strings = readFactStrings(db, needed);
 
   const declarations = db
     .prepare<
@@ -70,27 +87,52 @@ export function readSymbolGraphRows(db: IndexDb, repo: string): ChainRow[] {
   const spans = new Map(declarations.map((decl) => [decl.symbol, decl]));
   const rows: ChainRow[] = [];
 
-  for (const row of packed) {
-    const symbol = row[2] === "decl" ? (strings.get(row[4]) ?? "") : "";
-    const originSymbol = row[6] === null ? null : (strings.get(row[6]) ?? null);
+  for (const [
+    fileId,
+    line,
+    role,
+    name,
+    symbolId,
+    originFileId,
+    originSymbolId,
+    originRepo,
+    declKind,
+    parentId,
+    start,
+    end,
+  ] of packed) {
+    const symbol = role === "decl" ? (strings.get(symbolId) ?? "") : "";
 
-    if (row[2] !== "decl" && !originSymbol) continue;
+    const originSymbol =
+      originSymbolId === null ? null : (strings.get(originSymbolId) ?? null);
 
-    const span = row[2] === "decl" ? spans.get(symbol) : undefined;
+    if (role !== "decl" && !originSymbol) continue;
+
+    const span = role === "decl" ? spans.get(symbol) : undefined;
+    const parent = parentId === null ? undefined : strings.get(parentId);
 
     rows.push({
       repo,
-      file: paths.get(row[0]) ?? "",
-      line: row[1],
-      role: row[2],
-      name: row[3],
+      file: paths.get(fileId) ?? "",
+      line,
+      role,
+      name,
       symbol,
-      originFile: row[5] === null ? null : (strings.get(row[5]) ?? null),
+      originFile:
+        originFileId === null ? null : (strings.get(originFileId) ?? null),
       originSymbol,
-      originRepo: row[7],
+      originRepo,
       lineStart: span?.line_start ?? null,
       lineEnd: span?.line_end ?? null,
-      ...(row[2] === "ref" ? { access: "read" as const } : {}),
+      ...(role === "ref" ? { access: "read" as const } : {}),
+      ...(isDeclKind(declKind) ? { declKind } : {}),
+      ...(parent === undefined ? {} : { parent }),
+      ...(start === null
+        ? {}
+        : role === "decl"
+          ? { span_start: start }
+          : { name_start: start }),
+      ...(end === null ? {} : { span_end: end }),
     });
   }
 

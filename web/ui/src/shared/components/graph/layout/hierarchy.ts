@@ -111,6 +111,7 @@ export function buildHierarchy(
       x: 0,
       y: 0,
       span: spans?.get(node.id) ?? NODE_SPAN,
+      ...(node.depth === undefined ? {} : { depth: node.depth }),
     });
   }
 

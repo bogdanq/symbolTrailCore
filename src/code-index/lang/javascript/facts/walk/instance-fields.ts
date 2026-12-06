@@ -11,6 +11,7 @@ import type { WalkContext } from "./context.ts";
 import { emit } from "./fact-emission.ts";
 import { takeIdent } from "./taken.ts";
 import { isStaticMember } from "./member-ownership.ts";
+import { isConstructorName } from "./ast/names.ts";
 
 function collectAssignments(
   ctx: WalkContext,
@@ -106,16 +107,19 @@ function classAssignmentRoots(
     )
       continue;
 
-    const name = memberName(
-      member.childForFieldName("property") ?? member.childForFieldName("name"),
-    );
+    const nameNode = member.childForFieldName("name");
+    const constructor = method && isConstructorName(nameNode);
+
+    const name = constructor
+      ? "constructor"
+      : memberName(member.childForFieldName("property") ?? nameNode);
 
     if (name) members.add(name);
 
     const value =
       member.childForFieldName("body") ?? member.childForFieldName("value");
 
-    if (method && member.childForFieldName("name")?.text === "constructor") {
+    if (constructor) {
       collectParameterProperties(member, members);
 
       if (value) constructors.push(value);

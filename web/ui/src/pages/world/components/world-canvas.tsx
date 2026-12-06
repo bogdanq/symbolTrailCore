@@ -1,12 +1,15 @@
-import { GraphCanvas } from "@/shared/components/graph-canvas";
+import {
+  GraphCanvas,
+  GraphCanvasLoading,
+} from "@/shared/components/graph-canvas";
 import { QueryError } from "@/shared/components/query-error";
-import { ScreenEmpty, ScreenSkeleton } from "@/shared/components/screen-state";
+import { ScreenEmpty } from "@/shared/components/screen-state";
 
 import type { WorldCanvas } from "../types/page";
 
 export function WorldCanvasView({ canvas }: { canvas: WorldCanvas }) {
   if (canvas.status === "pending") {
-    return <ScreenSkeleton />;
+    return <GraphCanvasLoading />;
   }
 
   if (canvas.status === "error") {

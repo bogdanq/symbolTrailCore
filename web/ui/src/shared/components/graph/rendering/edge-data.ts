@@ -4,6 +4,8 @@ import { parallelShift } from "../routing/geometry";
 import { rowLanes } from "../routing/route";
 import type { LocatedEdge } from "./edge-types";
 
+const DASHES_PER_PART = 12;
+
 function pairKey(edge: CanvasEdge): string {
   return edge.from <= edge.to
     ? `${edge.from}\0${edge.to}`
@@ -70,10 +72,11 @@ export function locateEdges(
       shift: edge.from <= edge.to ? shift : -shift,
       spread: Math.abs(parallelShift(0, totals.get(key) ?? 1)),
       shaft: shafts,
+      shaftsPerPart: edge.kind === "parent" ? DASHES_PER_PART : 1,
       head: index,
     };
 
-    shafts += lane === null ? 1 : 3;
+    shafts += (lane === null ? 1 : 3) * result.shaftsPerPart;
 
     for (const id of new Set([edge.from, edge.to])) {
       const related = byNode.get(id) ?? [];

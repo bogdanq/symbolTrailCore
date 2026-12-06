@@ -33,8 +33,9 @@ export async function fetchChainSlice(
 export async function fetchDeclPage(
   world: string,
   query: DeclPageQuery,
+  signal?: AbortSignal,
 ): Promise<Page<ChainRow>> {
-  const body = await getJson(declPageUrl(world, query));
+  const body = await getJson(declPageUrl(world, query), signal);
 
   return readPage(body, isChainRow);
 }
@@ -48,6 +49,14 @@ function declPageUrl(world: string, query: DeclPageQuery): string {
 
   if (query.sort !== null) {
     params.set("sort", query.sort);
+  }
+
+  if (query.hideTest) {
+    params.set("test", "0");
+  }
+
+  if (query.name !== "") {
+    params.set("name", query.name);
   }
 
   return queryUrl(

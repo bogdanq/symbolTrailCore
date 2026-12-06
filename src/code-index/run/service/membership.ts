@@ -1,21 +1,27 @@
 /** Watch публикует подтверждённый состав через того же единственного владельца. */
-import path from "node:path";
+import { indexCatalogPath } from "../../../index-home.ts";
 import { readJson, writeJson } from "../../../cli/io.ts";
 import {
-  indexDbRelative,
+  indexDbPath,
   openIndex,
   removeUnselectedRepos,
 } from "../../../sqlite/store.ts";
 import { snapshotName } from "../../file-graph/repo/repo-index.ts";
-import { INDEX_ROOTS_FILE, writeWorld } from "../storage/index-meta-write.ts";
+import { writeWorld } from "../storage/index-meta-write.ts";
 import type { IndexRequest } from "./types.ts";
 import { catalogVersion } from "./catalog-version.ts";
 
 export function publishMembership(request: IndexRequest): void {
-  if (request.options.expectedCatalog !== catalogVersion(request.cwd))
+  const {
+    cwd,
+    world,
+    options: { dataDir, expectedCatalog },
+  } = request;
+
+  if (expectedCatalog !== catalogVersion(cwd, dataDir))
     throw new Error("Index catalog changed before membership publication");
 
-  const catalog = path.resolve(request.cwd, INDEX_ROOTS_FILE);
+  const catalog = indexCatalogPath(cwd, dataDir);
   const previous = readJson(catalog);
 
   const roots = request.roots.map((root) => ({
@@ -24,7 +30,11 @@ export function publishMembership(request: IndexRequest): void {
   }));
 
   const db = openIndex(
-    path.resolve(request.cwd, indexDbRelative(request.world)),
+    indexDbPath(
+      world,
+      cwd,
+      dataDir,
+    ),
   );
 
   try {
@@ -38,8 +48,8 @@ export function publishMembership(request: IndexRequest): void {
     db.close();
   }
 
-  if (request.options.expectedCatalog !== catalogVersion(request.cwd))
+  if (expectedCatalog !== catalogVersion(cwd, dataDir))
     throw new Error("Index catalog changed during membership publication");
 
-  writeJson(catalog, writeWorld(previous, { root: request.world, roots }));
+  writeJson(catalog, writeWorld(previous, { root: world, roots }));
 }

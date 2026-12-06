@@ -6,6 +6,7 @@ import { Crumbs } from "@/shared/components/crumbs";
 import { FileDetailsDrawer } from "@/shared/components/file-details-drawer";
 import { GraphCanvas } from "@/shared/components/graph-canvas";
 import { cn } from "@/shared/utils/cn";
+import { formatNumber } from "@/shared/utils/format";
 
 import type { FilePageBody } from "../types/page";
 import { FileEdges } from "./file-edges";
@@ -34,7 +35,7 @@ export function FileLayout({ className, body }: FileLayoutProps) {
       <div className="grid min-h-0 w-full flex-1 shrink-0 grid-cols-3 gap-3">
         <section className="min-w-0 overflow-auto rounded-lg border border-gray-200 bg-white">
           <h2 className="border-b border-gray-200 px-3 py-2 text-[13px] font-medium text-gray-900">
-            Кто импортирует ({body.importers.total ?? "…"})
+            Кто импортирует ({formatNumber(body.importers.total)})
           </h2>
           <FileEdges model={body.importers} />
         </section>
@@ -56,7 +57,7 @@ export function FileLayout({ className, body }: FileLayoutProps) {
         </section>
         <section className="min-w-0 overflow-auto rounded-lg border border-gray-200 bg-white">
           <h2 className="border-b border-gray-200 px-3 py-2 text-[13px] font-medium text-gray-900">
-            Кого импортирует ({body.targets.total ?? "…"})
+            Кого импортирует ({formatNumber(body.targets.total)})
           </h2>
           <FileEdges model={body.targets} onLine={body.onLine} />
         </section>

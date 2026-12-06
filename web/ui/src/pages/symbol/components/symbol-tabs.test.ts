@@ -52,7 +52,13 @@ it("loads only the active symbol tab, pages commits before issues, retries issue
           hasVector: false,
         });
 
-      return Response.json({ items: [], total: 0, page: 0, pageSize: 50 });
+      return Response.json({
+        items: [],
+        total: 0,
+        page: 0,
+        pageSize: 50,
+        roleCounts: { decl: 0, type: 0, ref: 0, call: 0 },
+      });
     },
   );
 
@@ -86,7 +92,7 @@ it("loads only the active symbol tab, pages commits before issues, retries issue
     );
 
     await h.waitFor(
-      () => h.container.textContent?.includes("мест: 0") === true,
+      () => h.container.textContent?.includes("мест нет") === true,
     );
 
     assert.deepEqual(

@@ -14,6 +14,7 @@ import type {
   SearchSource,
   SourceMatch,
 } from "./source-search-cache.ts";
+import { registerSearchLower } from "./sql-util.ts";
 
 const PREVIEW_LINES = 6;
 const SOURCE_READ_CONCURRENCY = 16;
@@ -79,13 +80,7 @@ function fileSelection(db: IndexDb, state: EditorState) {
   const clauses: string[] = [];
   const bindings: string[] = [];
 
-  db.function(
-    "search_lower",
-    { deterministic: true },
-    (value: unknown) => {
-      return typeof value === "string" ? value.toLowerCase() : "";
-    },
-  );
+  registerSearchLower(db);
 
   if (repos.length > 0) {
     clauses.push(`search_lower(repo) IN (${repos.map(() => "?").join(",")})`);

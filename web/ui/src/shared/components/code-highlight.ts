@@ -1,7 +1,20 @@
 import {
   createElement,
+  PrismLight as SyntaxHighlighter,
   type SyntaxHighlighterProps,
 } from "react-syntax-highlighter";
+import javascript from "react-syntax-highlighter/dist/esm/languages/prism/javascript";
+import jsx from "react-syntax-highlighter/dist/esm/languages/prism/jsx";
+import tsx from "react-syntax-highlighter/dist/esm/languages/prism/tsx";
+import typescript from "react-syntax-highlighter/dist/esm/languages/prism/typescript";
+import oneLight from "react-syntax-highlighter/dist/esm/styles/prism/one-light";
+
+SyntaxHighlighter.registerLanguage("javascript", javascript);
+SyntaxHighlighter.registerLanguage("jsx", jsx);
+SyntaxHighlighter.registerLanguage("tsx", tsx);
+SyntaxHighlighter.registerLanguage("typescript", typescript);
+
+export { oneLight, SyntaxHighlighter };
 
 type HighlightRows = Parameters<
   NonNullable<SyntaxHighlighterProps["renderer"]>
@@ -19,14 +32,16 @@ type TextRange = {
   end: number;
 };
 
-const LANGUAGE_BY_EXT: Record<string, string> = {
-  js: "javascript",
-  jsx: "javascript",
-  mjs: "javascript",
-  cjs: "javascript",
-  ts: "typescript",
-  tsx: "typescript",
-};
+const LANGUAGE_BY_EXT = new Map([
+  ["js", "javascript"],
+  ["jsx", "jsx"],
+  ["mjs", "javascript"],
+  ["cjs", "javascript"],
+  ["ts", "typescript"],
+  ["tsx", "tsx"],
+  ["mts", "typescript"],
+  ["cts", "typescript"],
+]);
 
 export const preStyle = {
   margin: 0,
@@ -78,7 +93,7 @@ export function languageFromPath(path: string): string | undefined {
 
   const ext = name.slice(dot + 1).toLowerCase();
 
-  return LANGUAGE_BY_EXT[ext];
+  return LANGUAGE_BY_EXT.get(ext);
 }
 
 export function lineDomId(path: string, lineNumber: number): string {

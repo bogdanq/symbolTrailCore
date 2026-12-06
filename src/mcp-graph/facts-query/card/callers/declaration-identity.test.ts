@@ -54,6 +54,63 @@ function withIndexedSources(
 }
 
 for (const extension of ["js", "ts"]) {
+  it(`opens literal method declarations by their property names (${extension})`, () =>
+    withIndexedSources(
+      {
+        [`methods.${extension}`]: `const key = "dynamic";
+export class Worker {
+  ["run"]() {}
+  'finish'() {}
+  [key]() {}
+}`,
+        [`use.${extension}`]: `import { Worker } from "./methods.${extension}";
+const worker = new Worker();
+worker.run();
+worker["run"]();
+worker.finish();
+worker["finish"]();`,
+      },
+      async (sources) => {
+        for (const source of sources) {
+          for (const [symbol, line, signature] of [
+            ["run", 3, '["run"]()'],
+            ["finish", 4, "'finish'()"],
+          ] as const) {
+            const text = await runCardTool(
+              source,
+              "callers",
+              { queries: [{ file: `methods.${extension}`, symbol, line }] },
+            );
+
+            assert.ok(
+              text.startsWith(`${symbol} methods.${extension}:${line}:`),
+              text,
+            );
+
+            assert.ok(text.split("\n")[0]?.endsWith(signature), text);
+            assert.match(text, /callers=2 files=1/);
+            assert.ok(text.includes(`worker.${symbol}();`), text);
+            assert.ok(text.includes(`worker["${symbol}"]();`), text);
+          }
+
+          const dynamic = await runCardTool(
+            source,
+            "callers",
+            {
+              queries: [
+                { file: `methods.${extension}`, symbol: "[key]", line: 5 },
+              ],
+            },
+          );
+
+          assert.ok(
+            dynamic.startsWith(`[key] methods.${extension}:5:`),
+            dynamic,
+          );
+        }
+      },
+    ));
+
   it(`opens an aliased local export from its file declaration list (${extension})`, () =>
     withIndexedSources(
       {
