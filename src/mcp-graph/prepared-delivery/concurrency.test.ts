@@ -29,7 +29,7 @@ it("keeps independent source snapshots when a file changes during a pending card
 
     const first = runCardRuntime(
       graph,
-      "callees",
+      "context",
       queries,
       async () => {
         const text = sourceText(absolute["a.js"])!;
@@ -48,7 +48,7 @@ it("keeps independent source snapshots when a file changes during a pending card
 
     const second = runCardRuntime(
       graph,
-      "callees",
+      "context",
       queries,
       () => {
         secondBuilds++;
@@ -65,7 +65,7 @@ it("keeps independent source snapshots when a file changes during a pending card
     assert.equal(
       await runCardRuntime(
         graph,
-        "callees",
+        "context",
         queries,
         () => sourceText(absolute["a.js"])!,
       ),

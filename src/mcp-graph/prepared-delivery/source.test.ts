@@ -49,7 +49,11 @@ it("detects a same-size source edit with an unchanged mtime before replaying a c
 
     const text = await replay(graph, request);
 
-    assert.match(text, /^view-changed:.*\nrestart callees/);
+    assert.match(
+      text,
+      /^view-changed:.*\nrestart context\(.*direction: "outgoing".*symbol: "selected"/,
+    );
+
     assert.equal(preparedCardCache.stats().builds - before.builds, 1);
   });
 });
@@ -100,7 +104,11 @@ it("rebuilds when a previously missing source dependency appears", () => {
 
     const text = await replay(graph, request);
 
-    assert.match(text, /^view-changed:.*\nrestart callees/);
+    assert.match(
+      text,
+      /^view-changed:.*\nrestart context\(.*direction: "outgoing".*symbol: "selected"/,
+    );
+
     assert.equal(preparedCardCache.stats().builds - before.builds, 1);
   });
 });

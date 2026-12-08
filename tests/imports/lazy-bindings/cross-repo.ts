@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { buildFactsMaps } from "../../../src/code-index/fact-graph";
 import { buildRepoIndex } from "../../../src/code-index/file-graph/repo";
 import { createJavascriptPack } from "../../../src/code-index/lang";
-import { calleesCard } from "../../../src/mcp-graph/facts-query/card";
+import { contextCard } from "../../../src/mcp-graph/facts-query/card";
 import { graphFromMaps, indexFromMaps } from "../../../src/mcp-graph/load";
 import type { QuerySource } from "../../../src/mcp-graph/types";
 import { withRepoFixtures } from "../../../src/test/pipeline";
@@ -91,21 +91,21 @@ export function App() { return <Page />; }`,
               "lib",
             );
 
-            const card = calleesCard(selected, {
+            const card = contextCard(selected, {
+              direction: "outgoing",
               file: `app.${extension}`,
               symbol: "App",
               repo: "app",
             });
 
-            assert.match(card, /definitions=1\b/);
+            assert.match(card, /^outgoing 1$/m);
 
             assert.ok(
-              card.includes(`Component function ${componentFile}:1`),
+              card.includes(`call Page · → Component ${componentFile}:1:`),
               card,
             );
 
-            assert.ok(card.includes("function Component()"), card);
-            assert.ok(card.includes("lib"), card);
+            assert.match(card, /:1:\d+ repo lib · binding Page/);
           };
 
           verify(source);

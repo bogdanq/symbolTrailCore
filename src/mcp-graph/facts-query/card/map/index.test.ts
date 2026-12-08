@@ -147,7 +147,7 @@ describe("card map", () => {
         "",
         "  baz src/auth/hash.ts:4 fanIn=1",
         "",
-        'next callers({ file: "src/auth/verify.ts", symbol: "foo", repo: "web" })',
+        'open context({ queries: [{ file: "src/auth/verify.ts", symbol: "foo", repo: "web", direction: "incoming" }] })',
       ].join("\n"),
     );
   });
@@ -194,7 +194,7 @@ describe("card map", () => {
 
     assert.ok(
       text.includes(
-        'next callers({ file: "src/a/a.js", symbol: "anonymous", line: 12 })',
+        'open context({ queries: [{ file: "src/a/a.js", symbol: "anonymous", line: 12, direction: "incoming" }] })',
       ),
       text,
     );
@@ -299,7 +299,7 @@ describe("card map", () => {
         "  12 anonymous fanIn=2",
         "  40 anonymous fanIn=1",
         "",
-        'next callers({ file: "src/a/a.js", symbol: "anonymous", line: 12 })',
+        'open context({ queries: [{ file: "src/a/a.js", symbol: "anonymous", line: 12, direction: "incoming" }] })',
       ].join("\n"),
       text,
     );
@@ -397,7 +397,9 @@ describe("card map", () => {
     assert.equal(text.includes("more doors"), false);
 
     assert.ok(
-      text.includes('next callers({ file: "src/a/n0.ts", symbol: "foo" })'),
+      text.includes(
+        'open context({ queries: [{ file: "src/a/n0.ts", symbol: "foo", direction: "incoming" }] })',
+      ),
       text,
     );
   });
@@ -431,7 +433,9 @@ describe("card map", () => {
     assert.equal(first.includes("src/a/n2.ts"), false);
 
     assert.ok(
-      first.includes('next callers({ file: "src/a/n0.ts", symbol: "foo" })'),
+      first.includes(
+        'open context({ queries: [{ file: "src/a/n0.ts", symbol: "foo", direction: "incoming" }] })',
+      ),
       first,
     );
 
@@ -441,7 +445,7 @@ describe("card map", () => {
     assert.ok(second.includes("src/a/n2.ts:1"), second);
     assert.equal(second.includes("more doors"), false);
 
-    assert.ok(!second.includes("next callers("), second);
+    assert.ok(!second.includes("open context("), second);
   });
 
   it("q picks the frequent parent, also, and narrows src to a file", async () => {
@@ -549,7 +553,9 @@ describe("card map", () => {
     assert.ok(text.includes("also src/b  1"), text);
 
     assert.ok(
-      text.includes('next callers({ file: "src/a/verify.ts", symbol: "foo" })'),
+      text.includes(
+        'open context({ queries: [{ file: "src/a/verify.ts", symbol: "foo", direction: "incoming" }] })',
+      ),
       text,
     );
 
@@ -667,7 +673,9 @@ describe("card map", () => {
     assert.ok(narrowed.includes("also lib  1"), narrowed);
 
     assert.ok(
-      narrowed.includes('next callers({ file: "src/a.ts", symbol: "foo" })'),
+      narrowed.includes(
+        'open context({ queries: [{ file: "src/a.ts", symbol: "foo", direction: "incoming" }] })',
+      ),
       narrowed,
     );
 

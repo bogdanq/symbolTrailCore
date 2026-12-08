@@ -1,7 +1,5 @@
 /** Имя tool → текстовая карточка. Общий вход stdio MCP и консоли. */
 import {
-  callersCard,
-  calleesCard,
   findCard,
   cyclesCard,
   deadCard,
@@ -18,10 +16,10 @@ import {
 } from "./tool-input";
 import { runCardRuntime } from "./card-runtime.ts";
 import type { SourceDeliverySession } from "./source-delivery/session.ts";
+import { contextCard } from "./facts-query/card/context/index.ts";
 
 export const TOOL_NAMES = [
-  "callers",
-  "callees",
+  "context",
   "find",
   "cycles",
   "dead",
@@ -80,8 +78,7 @@ type CardAdapters = {
 };
 
 const cardAdapters: CardAdapters = {
-  callers: callersCard,
-  callees: calleesCard,
+  context: contextCard,
   find: findCard,
   cycles: cyclesCard,
   dead: deadCard,

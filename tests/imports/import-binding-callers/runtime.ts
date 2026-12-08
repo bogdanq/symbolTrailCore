@@ -81,6 +81,7 @@ export function assertCliCallers(runtime: string, file: string): void {
       {
         file,
         symbol: name,
+        direction: "incoming",
         ...(name === "guard" ? { line: 1 } : {}),
       },
     ];
@@ -91,7 +92,7 @@ export function assertCliCallers(runtime: string, file: string): void {
         "--import",
         path.resolve("node_modules/tsx/dist/loader.mjs"),
         path.join(runtime, "src/mcp-graph/cli/index.ts"),
-        `callers(${JSON.stringify({ queries })})`,
+        `context(${JSON.stringify({ queries })})`,
       ],
       {
         cwd: runtime,
@@ -109,8 +110,8 @@ export function assertCliCallers(runtime: string, file: string): void {
       cli.stderr,
     );
 
-    assert.match(cli.stdout, /^callers=[1-9]\d* files=[1-9]\d*\b/m);
+    assert.match(cli.stdout, /^incoming [1-9]\d* files=[1-9]\d*\b/m);
     assert.match(cli.stdout, /^source (?:library|node:fs) · /m);
-    assert.doesNotMatch(cli.stdout, /^callers=0\b/m);
+    assert.doesNotMatch(cli.stdout, /^incoming 0\b/m);
   }
 }

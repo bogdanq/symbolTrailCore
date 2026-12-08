@@ -1,7 +1,8 @@
-/** Одна выборка влияния для списка, метрик, сводки и тестовой секции callers. */
+/** Одна выборка влияния для списка, метрик, сводки и тестовой секции context. */
 import type { Fact, LibCard } from "../../../code-index/fact-graph";
 import { asIndex } from "../../load";
 import type {
+  DeclRow,
   FactPoint,
   FactSite,
   FactsEnvelope,
@@ -24,7 +25,9 @@ type CallerSelection = {
   of: FactPoint;
   declKind?: Fact["declKind"];
   library?: LibCard;
+  declaration?: DeclRow;
   sites: FactSite[];
+  body: FactSite[];
   possible: FactSite[];
   choices?: FactSite;
   notes: string[];
@@ -123,7 +126,7 @@ export function queryCallers(
       target,
     );
 
-    // Полный набор callers не проходит через сокращения generic-страницы finish.
+    // Полный набор входящих связей не проходит через сокращения generic-страницы finish.
     const metadata: FactsEnvelope = { of, count: sites.length, sites };
 
     callerMetadata(
@@ -135,9 +138,14 @@ export function queryCallers(
 
     return {
       declKind: located.fact?.declKind,
+      declaration:
+        located.fact?.role === "decl"
+          ? { file: of.file, repo: of.repo, fact: located.fact }
+          : undefined,
       ...(library ? { library } : {}),
       of,
       sites,
+      body,
       possible,
       ...(choices ? { choices } : {}),
       notes: callerNotes(target, note),

@@ -6,7 +6,7 @@ import { usesQuery } from "./dependencies";
  * Хвост `): Type` после `)` списка параметров.
  * `function foo(a: number): string` → `: string`. Нет такого суффикса — ключа нет.
  */
-function returnTextOf(signature: string): string | undefined {
+export function returnTextOf(signature: string): string | undefined {
   let depth = 0;
 
   for (let i = 0; i < signature.length; i++) {
@@ -25,7 +25,7 @@ function returnTextOf(signature: string): string | undefined {
 
     let j = i + 1;
 
-    while (j < signature.length && /\s/.test(signature[j]!)) j++;
+    while (j < signature.length && /\s/.test(signature.charAt(j))) j++;
 
     if (signature[j] !== ":") continue;
 

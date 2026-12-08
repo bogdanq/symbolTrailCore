@@ -3,7 +3,7 @@ import { it } from "node:test";
 import { extractFacts } from "../../../../code-index/lang/index.ts";
 import { openIndex, writeRepo } from "../../../../sqlite/store.ts";
 import { runCardTool } from "../../../dispatch.ts";
-import { mapsOf, sqlIndex } from "../callers/sql-fixture.ts";
+import { mapsOf, sqlIndex } from "../context/sql-fixture.ts";
 import { project, withFiles } from "../fixture.ts";
 
 for (const extension of ["js", "ts"]) {

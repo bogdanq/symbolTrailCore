@@ -153,8 +153,12 @@ for (const retainedCount of [1, 2]) {
       connected = true;
 
       const toolCall = {
-        name: "callers",
-        arguments: { queries: [{ repo: "ui", file: "a.js", symbol: "foo" }] },
+        name: "context",
+        arguments: {
+          queries: [
+            { repo: "ui", file: "a.js", symbol: "foo", direction: "incoming" },
+          ],
+        },
       };
 
       assert.match(

@@ -11,6 +11,7 @@ import { sample } from "../fixtures";
 import { decl, fact, project, withFiles } from "./fixture";
 import { setCardLimits } from "./shared/limits";
 import { readContinuation } from "./shared/continuation.ts";
+import { extractFacts } from "../../../code-index/lang/index.ts";
 import { openIndex, readFileSkeleton, writeRepo } from "../../../sqlite/store";
 
 function bodies(text: string): string[] {
@@ -20,13 +21,13 @@ function bodies(text: string): string[] {
     .map((block) => block.replace(/\n\n$/, ""));
 }
 
-it("preserves each card, input order, duplicates and empty targets for all seven methods", async () => {
+it("preserves each card, input order, duplicates and empty targets for all methods", async () => {
   const graph = sample();
   graph.meta.version = "batch-v1";
 
   const cases: [ToolName, Record<string, unknown>[]][] = [
     [
-      "callers",
+      "context",
       [
         { file: "a.js", symbol: "foo" },
         { file: "missing.js" },
@@ -34,7 +35,7 @@ it("preserves each card, input order, duplicates and empty targets for all seven
       ],
     ],
     [
-      "callees",
+      "context",
       [
         { file: "a.js", symbol: "foo" },
         { file: "c.js", symbol: "foo" },
@@ -95,9 +96,9 @@ it("validates the entire batch before loading or reading the graph", async () =>
     ["find", { queries: null }, /queries/],
     ["find", { queries: [{ name: "foo" }, null] }, /queries\[1\]/],
     [
-      "callees",
-      { queries: [{ file: "a.js", symbol: "foo" }, { file: "a.js" }] },
-      /queries\[1\]\.symbol/,
+      "context",
+      { queries: [{ file: "a.js", symbol: "foo" }, { direction: "outgoing" }] },
+      /queries\[1\]\.file/,
     ],
     [
       "find",
@@ -111,7 +112,7 @@ it("validates the entire batch before loading or reading the graph", async () =>
     ["map", { queries: [{ prefix: "a" }, {}] }, /queries\[1\]/],
     ["map", { queries: [{ prefix: "   " }] }, /queries\[0\]/],
     [
-      "callers",
+      "context",
       { queries: [{ file: "a.js", line: 1.5 }] },
       /queries\[0\]\.line/,
     ],
@@ -153,7 +154,7 @@ it("validates the entire batch before loading or reading the graph", async () =>
 it("continues one block independently and binds its cursor to the query and publication", async () => {
   const graph = sample();
   graph.meta.version = "v1";
-  setCardLimits(graph, { CALLERS_LIST: 1 });
+  setCardLimits(graph, { CONTEXT_LIST: 1 });
 
   const queries = [
     { file: "a.js", symbol: "foo" },
@@ -162,7 +163,7 @@ it("continues one block independently and binds its cursor to the query and publ
 
   const result = await runCardTool(
     graph,
-    "callers",
+    "context",
     { queries },
   );
 
@@ -182,8 +183,8 @@ it("continues one block independently and binds its cursor to the query and publ
     readContinuation(String(selection.more))?.query,
     answerView(
       graph,
-      "callers",
-      queries[0],
+      "context",
+      selection,
     ),
   );
 
@@ -211,14 +212,14 @@ it("continues one block independently and binds its cursor to the query and publ
 
   const blocks = bodies(changed);
 
-  assert.match(blocks[0], /^view-changed:.*\nrestart callers/);
-  assert.match(blocks[0], /restart callers\(\{ queries:/);
+  assert.match(blocks[0], /^view-changed:.*\nrestart context/);
+  assert.match(blocks[0], /restart context\(\{ queries:/);
 
   assert.equal(
     blocks[1],
     await runCardTool(
       graph,
-      "callers",
+      "context",
       { queries: [queries[1]] },
     ),
   );
@@ -333,7 +334,7 @@ it("keeps aliases, methods and identical file ids separate across repositories i
 
     const text = await runCardTool(
       index,
-      "callees",
+      "context",
       { queries },
     );
 
@@ -341,21 +342,21 @@ it("keeps aliases, methods and identical file ids separate across repositories i
       text,
       await runCardTool(
         maps,
-        "callees",
+        "context",
         { queries },
       ),
     );
 
     const blocks = bodies(text);
 
-    assert.match(blocks[0], /bar method b\.js:1/);
-    assert.match(blocks[0], /via alias/);
+    assert.match(blocks[0], /→ bar b\.js:1\b/);
+    assert.match(blocks[0], /call alias/);
     assert.doesNotMatch(blocks[1], /alias/);
     assert.match(text, /^\[1\]$/m);
     assert.match(text, /^\[2\]$/m);
 
     const cases: [ToolName, Record<string, unknown>][] = [
-      ["callers", { file: "b.js", symbol: "bar" }],
+      ["context", { file: "b.js", symbol: "bar" }],
       ["find", { name: "foo" }],
       ["map", { prefix: "a" }],
       ["dead", { src: "a.js" }],
@@ -390,7 +391,7 @@ it("keeps aliases, methods and identical file ids separate across repositories i
 
 it("reads a shared source once per batch and releases the cache between calls", () =>
   withFiles(
-    { "a.js": "export function foo() {}", "b.js": "foo();" },
+    { "a.js": "export function foo() { return 1; }", "b.js": "foo();" },
     async (root, abs) => {
       const parent = decl(
         "a.js",
@@ -398,9 +399,14 @@ it("reads a shared source once per batch and releases the cache between calls", 
         1,
       );
 
+      const indexed = extractFacts(
+        "export function foo() { return 1; }",
+        "a.js",
+      ).facts;
+
       const graph = project(
         {
-          "a.js": { absPath: abs["a.js"], facts: [parent] },
+          "a.js": { absPath: abs["a.js"], facts: indexed },
           "b.js": {
             absPath: abs["b.js"],
             facts: [
@@ -437,22 +443,22 @@ it("reads a shared source once per batch and releases the cache between calls", 
 
         const text = await runCardTool(
           graph,
-          "callers",
+          "context",
           { queries: [query, query] },
         );
 
         assert.equal(bodies(text)[0], bodies(text)[1]);
-        assert.equal(reads.filter((file) => file === abs["b.js"]).length, 1);
-        fs.writeFileSync(abs["b.js"], "foo(2);");
+        assert.equal(reads.filter((file) => file === abs["a.js"]).length, 1);
+        fs.writeFileSync(abs["a.js"], "export function foo() { return 2; }");
 
         const next = await runCardTool(
           graph,
-          "callers",
+          "context",
           { queries: [query] },
         );
 
-        assert.match(next, /foo\(2\)/);
-        assert.equal(reads.filter((file) => file === abs["b.js"]).length, 2);
+        assert.match(next, /return 2;/);
+        assert.equal(reads.filter((file) => file === abs["a.js"]).length, 2);
       }
 
       finally {

@@ -4,9 +4,9 @@ import { runCardTool } from "../../../dispatch.ts";
 import { indexFromMaps } from "../../../load.ts";
 import { decl, fact, project } from "../fixture.ts";
 import { setCardLimits } from "../shared/limits.ts";
-import { repoHeaders, mapGraph } from "./fixture.ts";
+import { mapGraph } from "./fixture.ts";
 
-it("callees: shares repository headings between calls and definition addresses", async () => {
+it("context keeps calls to identical symbols in different repositories separate", async () => {
   const caller = decl(
     "a.js",
     "foo",
@@ -46,40 +46,23 @@ it("callees: shares repository headings between calls and definition addresses",
 
   const text = await runCardTool(
     index,
-    "callees",
+    "context",
     {
-      queries: [{ file: "a.js", symbol: "foo", repo: "one" }],
+      queries: [
+        { file: "a.js", symbol: "foo", repo: "one", direction: "outgoing" },
+      ],
     },
   );
 
-  assert.equal(
-    repoHeaders(text, "one"),
-    1,
+  assert.match(text, /^context foo a\.js:1 repo one\n(?:decl|function)$/m);
+  assert.match(text, /^outgoing 2$/m);
+
+  assert.match(
     text,
+    /^ repo one\n  a\.js\n   foo:1\n    2 call bar · → bar b\.js:1/m,
   );
 
-  assert.equal(
-    (text.match(/\brepo one\b/g) ?? []).length,
-    3,
-    text,
-  );
-
-  assert.equal(
-    repoHeaders(text, "two"),
-    1,
-    text,
-  );
-
-  assert.equal(
-    text.match(/bar function b\.js:1/g)?.length,
-    2,
-    text,
-  );
-
-  assert.doesNotMatch(text, /bar function b\.js:1 repo/);
-  assert.match(text, /^   via bar a\.js:2$/m);
-  assert.match(text, /^   via bar a\.js:3 repo one$/m);
-  assert.match(text, /calls=2/);
+  assert.match(text, /^    3 call bar · → bar b\.js:1 repo two$/m);
 });
 
 it("empty limited pages retain group counts and continuations", async () => {

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { runCardTool } from "../../../dispatch.ts";
-import { sourceRanges } from "../../../source-assertion-fixture.ts";
 import { setCardLimits } from "../shared/limits.ts";
 import {
   assertCardVariants,
@@ -34,8 +33,7 @@ for (const extension of ["js", "ts"] as const) {
 
           for (const graph of [maps, sql]) {
             setCardLimits(graph, {
-              CALLERS_LIST: 1,
-              CALLEES_LIST: 1,
+              CONTEXT_LIST: 1,
               DEAD_LIST: 1,
               FIND_NAME: 1,
               MAP_DOORS: 1,
@@ -56,31 +54,47 @@ for (const extension of ["js", "ts"] as const) {
             });
           }
 
-          const callers = await read(
+          const context = await read(
             maps,
             cards[0]!,
             "all",
           );
 
-          const host = `src/host.${extension}`;
+          assert.equal(
+            (
+              context.match(
+                new RegExp(
+                  `^\\s*\\[SOURCE\\] src/target\\.${extension}$`,
+                  "gm",
+                ),
+              ) ?? []
+            ).length,
+            1,
+            context,
+          );
 
-          assert.deepEqual(
-            sourceRanges(callers, host),
-            Array.from({ length: count }, () => [`source ${host}:1-7`]).flat(),
+          assert.match(context, /\bexport function target\(value = 0\)/);
+
+          assert.match(
+            context,
+            new RegExp(`^incoming ${7 * count} files=\\d+$`, "m"),
           );
 
           assert.equal(
             (
-              callers.match(
-                new RegExp(`^\\s*\\[SOURCE\\] src/host\\.${extension}$`, "gm"),
+              context.match(
+                /^ +test 1 call\n +src\/host\.test\.[jt]s\n +1:\d+ import target[^\n]*\n +2:\d+ call target\b/gm,
               ) ?? []
             ).length,
             count,
-            callers,
+            context,
           );
 
-          assert.match(callers, /^\s*test 1 call$/m);
-          assert.match(callers, /src\/host\.[jt]s 2 call/);
+          assert.equal(
+            (context.match(/^ +4:\d+ 5:\d+ call target\b/gm) ?? []).length,
+            count,
+            context,
+          );
 
           for (const [card, declaration] of [
             [
@@ -109,9 +123,11 @@ for (const extension of ["js", "ts"] as const) {
             );
           }
 
-          for (const repo of names.slice(1)) {
-            assert.match(callers, new RegExp(`^repo ${repo}$`, "m"));
-          }
+          for (const repo of names.slice(1))
+            assert.match(
+              context,
+              new RegExp(`^ repo ${repo}\\n  src/host\\.[jt]s$`, "m"),
+            );
 
           for (const card of scopedCases(extension)) {
             const scoped: CardCase = {

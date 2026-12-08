@@ -5,6 +5,7 @@ import {
   readContinuation,
 } from "./facts-query/card/shared/continuation.ts";
 import { parseMapMore } from "./facts-query/card/map/more.ts";
+import { selectedCandidate } from "./facts-query/card/shared/candidate-selection.ts";
 import {
   hasDeliveryPrefix,
   readDeliveryCursor,
@@ -80,31 +81,22 @@ const deliveryArg = continuationArg.describe(
 );
 
 const querySchemas = {
-  callers: z.strictObject({
+  context: z.strictObject({
     file: z
       .string()
       .min(1)
       .regex(/\S/)
       .describe("Snapshot-root-relative file ID or absolute path"),
-    symbol: symbolArg.describe("Declaration name or exact indexed symbol"),
+    symbol: symbolArg.describe(
+      "Declaration name or exact indexed symbol. Omit for file declarations",
+    ),
     line: lineArg,
     repo: repoArg,
-    more: moreArg,
-  }),
-  callees: z.strictObject({
-    file: z
-      .string()
-      .min(1)
-      .regex(/\S/)
-      .describe("Snapshot-root-relative file ID or absolute path"),
-    symbol: z
-      .string()
-      .min(1)
-      .regex(/\S/)
-      .describe("Declaration name or exact indexed symbol"),
-    line: lineArg,
-    repo: repoArg,
-    more: moreArg,
+    direction: z
+      .enum(["incoming", "outgoing", "both"])
+      .default("both")
+      .describe("Choose relations to the declaration, from its body, or both"),
+    more: moreArg.transform((value) => value?.trim()),
   }),
   find: z.strictObject({
     name: optionalTextArg.describe(
@@ -199,15 +191,29 @@ function selectionError(
   if (name === "map" && !present("prefix") && args.q === undefined)
     return "Укажи prefix или q";
 
-  if (
-    name === "callers" &&
-    !present("symbol") &&
-    typeof args.more === "string"
-  ) {
-    const more = args.more.trim();
+  if (name === "context") {
+    if (!present("symbol") && args.direction !== "both")
+      return "direction: select a symbol to choose one direction";
 
-    if (more && more !== "all" && !more.startsWith("page:"))
-      return "more: a declaration list accepts only all or its supplied page token";
+    const more = args.more;
+
+    if (
+      typeof more === "string" &&
+      more !== "all" &&
+      !more.startsWith("page:")
+    ) {
+      try {
+        if (present("symbol") && selectedCandidate(more)) return undefined;
+      }
+
+      catch {
+        return "more: invalid context candidate";
+      }
+
+      if (present("symbol") && args.direction !== "both") return undefined;
+
+      return "more: use all or a supplied context continuation";
+    }
   }
 
   if (name === "map" && typeof args.more === "string" && !delivery) {
@@ -247,8 +253,7 @@ function batchSchema<T extends z.ZodRawShape>(
 }
 
 export const toolInputSchemas = {
-  callers: batchSchema("callers", querySchemas.callers),
-  callees: batchSchema("callees", querySchemas.callees),
+  context: batchSchema("context", querySchemas.context),
   find: batchSchema("find", querySchemas.find),
   cycles: batchSchema("cycles", querySchemas.cycles),
   dead: batchSchema("dead", querySchemas.dead),

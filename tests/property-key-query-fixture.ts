@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { callersCard, findCard } from "../src/mcp-graph/facts-query/card";
+import { runCardTool } from "../src/mcp-graph/dispatch.ts";
+import { findCard } from "../src/mcp-graph/facts-query/card";
 import { graphFromMaps, indexFromMaps } from "../src/mcp-graph/load.ts";
 import type { GraphData, LoadedIndex } from "../src/mcp-graph/types.ts";
 import {
@@ -22,7 +23,12 @@ export const FIND_ARGS = {
   raw: true,
 };
 
-export const CALLER_ARGS = { file: CONTRACT, symbol: "handler", line: 2 };
+export const CONTEXT_ARGS = {
+  file: CONTRACT,
+  symbol: "handler",
+  line: 2,
+  direction: "incoming",
+};
 
 export function querySources(
   input: Fixture,
@@ -64,21 +70,50 @@ export async function assertFindParity(maps: GraphData, sql: GraphData) {
   return { text, coldMs, repeatedMs };
 }
 
-export async function assertCallerParity(maps: LoadedIndex, sql: LoadedIndex) {
-  const expected = await callersCard(maps, CALLER_ARGS);
+export async function assertContextParity(
+  maps: LoadedIndex,
+  sql: LoadedIndex,
+  snapshot: RepoSnapshot,
+) {
+  const args = { queries: [CONTEXT_ARGS] };
+
+  const expected = await runCardTool(
+    maps,
+    "context",
+    args,
+  );
+
   const coldStart = performance.now();
-  const text = await callersCard(sql, CALLER_ARGS);
+
+  const text = await runCardTool(
+    sql,
+    "context",
+    args,
+  );
+
   const coldMs = performance.now() - coldStart;
   const repeatedStart = performance.now();
-  assert.equal(await callersCard(sql, CALLER_ARGS), text);
+
+  assert.equal(
+    await runCardTool(
+      sql,
+      "context",
+      args,
+    ),
+    text,
+  );
+
   const repeatedMs = performance.now() - repeatedStart;
   assert.equal(text, expected);
-  assert.match(text, /callers=4 files=1\b/);
-  assert.match(text, /^key 4$/m);
+  assert.match(text, /^incoming 4$/m);
+  assert.match(text, /^ key handler · /m);
 
-  for (const coordinate of ["3:27", "6:11", "6:43", "7:35"]) {
-    assert.ok(text.includes(coordinate), text);
-  }
+  assert.deepEqual(
+    [...text.matchAll(/\b\d+@\d+\b/g)].map((match) => match[0]).sort(),
+    propertyKeys(snapshot.factsMap)
+      .map((key) => `${key.line}@${key.name_start}`)
+      .sort(),
+  );
 
   return { text, coldMs, repeatedMs };
 }

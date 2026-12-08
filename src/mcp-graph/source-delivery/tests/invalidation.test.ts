@@ -14,13 +14,13 @@ it("resends only the changed file after its fingerprint changes", () => {
   return withSourceSession(
     { "left.js": left, "right.js": right },
     async ({ absolute, request }) => {
-      const leftQuery = { file: "left.js", symbol: "a" };
-      const rightQuery = { file: "right.js", symbol: "b" };
-      assert.match(await request("callers", leftQuery), /BODY_OLD/);
-      assert.match(await request("callers", rightQuery), /RIGHT_BODY/);
+      const leftQuery = { file: "left.js", symbol: "first" };
+      const rightQuery = { file: "right.js", symbol: "second" };
+      assert.match(await request("context", leftQuery), /BODY_OLD/);
+      assert.match(await request("context", rightQuery), /RIGHT_BODY/);
       writeFileSync(absolute["left.js"], left.replace("BODY_OLD", "BODY_NEW"));
-      assert.match(await request("callers", leftQuery), /BODY_NEW/);
-      assert.doesNotMatch(await request("callers", rightQuery), /RIGHT_BODY/);
+      assert.match(await request("context", leftQuery), /BODY_NEW/);
+      assert.doesNotMatch(await request("context", rightQuery), /RIGHT_BODY/);
     },
   );
 });
@@ -32,9 +32,9 @@ it("retains projected continuations after prepared cache eviction and rejects ch
     { "a.js": source },
     async ({ absolute, request, replay }) => {
       const query = { file: "a.js", symbol: "selected" };
-      await request("callees", query);
+      await request("context", query);
 
-      const projected = nextRequest(await request("callees", query));
+      const projected = nextRequest(await request("context", query));
       const expected = await replay(projected);
       cardCache.clear("prepared-cards");
 
@@ -54,9 +54,9 @@ it("rejects a projected tail after republication even when its visible source st
     { "a.js": source },
     async ({ graph, request, replay }) => {
       const query = { file: "a.js", symbol: "selected" };
-      await request("callees", query);
+      await request("context", query);
 
-      const projected = nextRequest(await request("callees", query));
+      const projected = nextRequest(await request("context", query));
       graph.meta.version = "republished-same-source";
 
       assert.match(await replay(projected), /^view-changed:/);
@@ -71,18 +71,18 @@ it("invalidates source receipts and projected tails after an edit outside the se
     { "a.js": source },
     async ({ absolute, request, replay, finish }) => {
       const query = { file: "a.js", symbol: "selected" };
-      await request("callees", query);
+      await request("context", query);
 
-      const projected = nextRequest(await request("callees", query));
+      const projected = nextRequest(await request("context", query));
       writeFileSync(absolute["a.js"], source.replace("'OLD'", "'NEW'"));
 
       assert.match(await replay(projected), /^view-changed:/);
 
-      const fresh = await request("callees", query);
+      const fresh = await request("context", query);
 
       assert.doesNotMatch(fresh, /context already delivered/);
       assert.match(await finish(fresh), /SAME_END/);
-      assert.doesNotMatch(await request("callees", query), /SAME_END/);
+      assert.doesNotMatch(await request("context", query), /SAME_END/);
     },
   );
 });

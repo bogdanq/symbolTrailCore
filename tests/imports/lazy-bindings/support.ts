@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import { type Fact, type FactsMap } from "../../../src/code-index/fact-graph";
-import { callersCard } from "../../../src/mcp-graph/facts-query/card";
+import { contextCard } from "../../../src/mcp-graph/facts-query/card";
 import { graphQuery } from "../../../src/mcp-graph/facts-query";
 import { graphFromMaps, indexFromMaps } from "../../../src/mcp-graph/load";
 import type {
@@ -113,7 +113,7 @@ export function assertCallers(
 
   const calls = envelope.sites.filter((site) => site.role === "call");
 
-  const card = callersCard(source, query);
+  const card = contextCard(source, { ...query, direction: "incoming" });
 
   for (const name of names) {
     assert.ok(

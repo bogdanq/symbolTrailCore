@@ -33,7 +33,7 @@ it("starts a new model epoch when a source returns to a previously seen version"
 
   const first = cachedModel(
     graph,
-    "callers",
+    "context-incoming",
     args,
     build,
   );
@@ -41,7 +41,7 @@ it("starts a new model epoch when a source returns to a previously seen version"
   assert.strictEqual(
     cachedModel(
       graph,
-      "callers",
+      "context-incoming",
       {
         symbol: "foo",
         file: "a.js",
@@ -57,7 +57,7 @@ it("starts a new model epoch when a source returns to a previously seen version"
 
   const second = cachedModel(
     graph,
-    "callers",
+    "context-incoming",
     args,
     build,
   );
@@ -67,7 +67,7 @@ it("starts a new model epoch when a source returns to a previously seen version"
 
   const third = cachedModel(
     graph,
-    "callers",
+    "context-incoming",
     args,
     build,
   );

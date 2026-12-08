@@ -7,6 +7,7 @@ export type SitePrint = {
   file: string;
   line?: number | string;
   column?: number;
+  offset?: number;
   endLine?: number;
   role: string;
   name: string;

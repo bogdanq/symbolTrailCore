@@ -7,7 +7,7 @@ import { openIndex, writeRepo } from "../../../sqlite/store.ts";
 import { collectDelivery } from "../../context-delivery-fixture.ts";
 import { graphFromMaps } from "../../load.ts";
 import { withFiles } from "../card/fixture.ts";
-import { mapsOf, sqlIndex } from "../card/callers/sql-fixture.ts";
+import { mapsOf, sqlIndex } from "../card/context/sql-fixture.ts";
 
 for (const extension of ["js", "ts"]) {
   it(`retains import sites through local and barrel export aliases (${extension})`, () => {
@@ -83,11 +83,13 @@ for (const extension of ["js", "ts"]) {
           const sql = sqlIndex(db, root);
           graph.meta.version = sql.meta.version;
 
-          const args = { queries: [{ file: leaf, symbol: "local" }] };
+          const args = {
+            queries: [{ file: leaf, symbol: "local", direction: "incoming" }],
+          };
 
           const text = await collectDelivery(
             graph,
-            "callers",
+            "context",
             args,
           );
 
@@ -95,7 +97,7 @@ for (const extension of ["js", "ts"]) {
             text,
             await collectDelivery(
               sql,
-              "callers",
+              "context",
               args,
             ),
           );
@@ -107,7 +109,15 @@ for (const extension of ["js", "ts"]) {
           ]) {
             assert.match(
               text,
-              new RegExp(`${file}\\.${extension}:1(?::\\d+)? import ${name}`),
+              new RegExp(
+                file +
+                  "\\." +
+                  extension +
+                  "\\n +1(?::\\d+)? import " +
+                  name +
+                  "\\b",
+                "m",
+              ),
             );
           }
 

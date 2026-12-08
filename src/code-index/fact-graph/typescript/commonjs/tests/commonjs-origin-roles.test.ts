@@ -6,7 +6,7 @@ import { buildFileGraph } from "../../../../file-graph/index.ts";
 import { createJavascriptPack } from "../../../../lang/index.ts";
 import { buildFactsMap, type Fact } from "../../../index.ts";
 import { graphFromMaps, indexFromMaps } from "../../../../../mcp-graph/load.ts";
-import { callersCard } from "../../../../../mcp-graph/facts-query/card/index.ts";
+import { contextCard } from "../../../../../mcp-graph/facts-query/card/context/index.ts";
 import {
   openIndex,
   sqlFactsByOrigin,
@@ -326,7 +326,7 @@ module.exports();`,
   );
 });
 
-it("SQL and MCP callers contain the real CommonJS RHS read without receiver/write pollution", () => {
+it("SQL and context incoming contain the real CommonJS RHS read without receiver/write pollution", () => {
   withFixture(
     {
       "main.js":
@@ -383,15 +383,16 @@ it("SQL and MCP callers contain the real CommonJS RHS read without receiver/writ
 
         const index = { ...indexFromMaps([graph], { root }), db };
 
-        const card = callersCard(index, {
+        const card = contextCard(index, {
+          direction: "incoming",
           file: "main.js",
           symbol: target.symbol,
         });
 
-        assert.match(card, /callers=2 files=1\b/);
-        assert.match(card, /read 1/);
-        assert.match(card, /main\.js:2:18 read\b/);
-        assert.doesNotMatch(card, /main\.js:2:(?:1|8)\b|^write \d+\b/m);
+        assert.match(card, /incoming 2 files=1\b/);
+        assert.equal((card.match(/^  \d+:\d+ read /gm) ?? []).length, 1);
+        assert.match(card, /^ main\.js\n  2:18 read target\b/m);
+        assert.doesNotMatch(card, /^  2:(?:1|8)\b|^\s*\d+:\d+ write\b/m);
       }
 
       finally {

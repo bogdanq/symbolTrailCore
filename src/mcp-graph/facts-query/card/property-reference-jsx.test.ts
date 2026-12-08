@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { withIndexedSource } from "./property-reference-fixture";
 import { graphQuery } from "../graph";
-import { callersCard } from "./callers";
+import { contextCard } from "./context/index.ts";
 
 const file = "entry.tsx";
 
@@ -52,13 +52,15 @@ it("различает колонку JSX-ключа и переданного �
         assert.equal(references[0]?.name_start, key.name_start);
         assert.deepEqual(references[0]?.origin, key.origin);
 
-        const keyText = await callersCard(source, {
+        const keyText = await contextCard(source, {
+          direction: "incoming",
           file,
           symbol: "handler",
           line: 1,
         });
 
-        const valueText = await callersCard(source, {
+        const valueText = await contextCard(source, {
+          direction: "incoming",
           file,
           symbol: "handler",
           line: 2,

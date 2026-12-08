@@ -9,11 +9,15 @@ export function cases(extension: string): CardCase[] {
   const selection = { repo: "alpha", file, symbol: "target" };
 
   return [
-    { tool: "callers", query: selection, content: /callers=\d+/ },
+    {
+      tool: "context",
+      query: selection,
+      content: /^incoming (?:7|21) files=\d+$/m,
+    },
     {
       tool: "find",
       query: { repo: "alpha", file, name: "target" },
-      content: /callers=\d+|points=1/,
+      content: /^points=1 files=1$/m,
     },
     {
       tool: "find",
@@ -23,9 +27,9 @@ export function cases(extension: string): CardCase[] {
     { tool: "dead", query: { src: "." }, content: /dead \.\s+\d+/ },
     { tool: "map", query: { prefix: "src" }, content: /hotspot/ },
     {
-      tool: "callees",
+      tool: "context",
       query: { repo: "beta", file: `src/host.${extension}`, symbol: "host" },
-      content: /calls=3/,
+      content: /^outgoing 3$/m,
     },
     {
       tool: "review",
@@ -65,22 +69,26 @@ export function emptyCases(extension: string): CardCase[] {
       content: /^no-name$/,
     },
     {
-      tool: "callers",
+      tool: "context",
       query: {
         repo: "alpha",
         file: `src/local.${extension}`,
         symbol: "missing",
       },
-      content: /callers=0 files=0/,
+      content: new RegExp(
+        `^no-symbol: "missing" · "src/local\\.${extension}"$`,
+        "m",
+      ),
     },
     {
-      tool: "callees",
+      tool: "context",
       query: {
         repo: "alpha",
         file: `src/local.${extension}`,
         symbol: "local",
+        direction: "outgoing",
       },
-      content: /^calls=0$/m,
+      content: /^outgoing 0$/m,
     },
     {
       tool: "dead",

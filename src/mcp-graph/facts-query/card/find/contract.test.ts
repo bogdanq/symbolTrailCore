@@ -143,7 +143,7 @@ it("ranks the entire find selection before paging and rebuilds the same remainde
   assert.doesNotMatch(rest, /^page /m);
 });
 
-it("opens a single declaration with a callers continuation bound to its actual method", async () => {
+it("lists a single declaration in find and pages its usages through explicit context", async () => {
   const target = decl(
     "a.js",
     "foo",
@@ -166,30 +166,61 @@ it("opens a single declaration with a callers continuation bound to its actual m
   });
 
   graph.meta.version = "find-contract";
-  setCardLimits(graph, { CALLERS_LIST: 1 });
+  const query = { name: "foo", file: "a.js" };
 
   const first = await runCardTool(
     graph,
     "find",
-    {
-      queries: [{ name: "foo", file: "a.js" }],
-    },
+    { queries: [query] },
   );
 
-  assert.match(first, /^foo\s+a.js:1/m);
-  assert.doesNotMatch(first, /^points /m);
-  const next = transition(first);
-  assert.equal(next.tool, "callers");
+  assert.match(first, /^points=1 files=1$/m);
+  assert.match(first, /^ a\.js:1\b.* decl foo\b/m);
+  assert.doesNotMatch(first, /b\.js|^open context\(/m);
 
-  const rest = await runCardTool(
+  setCardLimits(graph, { CONTEXT_INCOMING_LIST: 1 });
+
+  const incoming = await runCardTool(
     graph,
-    next.tool,
-    next.args,
+    "context",
+    { queries: [{ file: "a.js", symbol: "foo", direction: "incoming" }] },
   );
 
-  assert.match(rest, /^foo\s+a.js:1/m);
-  assert.doesNotMatch(rest, /^selection\b/m);
-  assert.doesNotMatch(rest, /view-changed|^points |^page /m);
+  assert.match(incoming, /^incoming 3 files=1$/m);
+  const page = transition(incoming);
+  assert.equal(page.tool, "context");
+
+  const continued = await runCardTool(
+    graph,
+    page.tool,
+    page.args,
+  );
+
+  assert.match(continued, /^ b\.js\n  3 4 call foo$/m);
+  assert.doesNotMatch(continued, /view-changed|^points /m);
+});
+
+it("lists a single occurrence without a symbol in find", async () => {
+  const graph = project({
+    "a.js": [
+      fact(
+        "a.js",
+        "ref",
+        "value",
+        2,
+        { symbol: "" },
+      ),
+    ],
+  });
+
+  const text = await runCardTool(
+    graph,
+    "find",
+    { queries: [{ name: "value" }] },
+  );
+
+  assert.match(text, /^points=1 files=1$/m);
+  assert.match(text, /^ a\.js:2\b.* ref value\b/m);
 });
 
 it("explains collapsed issue hits and opens their raw addresses with the original selectors", async () => {
@@ -671,7 +702,7 @@ it("keeps column-selected declarations and multiple same-named declarations at t
 
     assert.doesNotMatch(selected, /^selection\b/m);
     assert.match(selected, new RegExp("a.js:1:" + column + " decl foo"));
-    assert.doesNotMatch(selected, /callers|^page /m);
+    assert.doesNotMatch(selected, /^incoming |^page /m);
 
     setCardLimits(graph, { FIND_NAME: 1 });
 

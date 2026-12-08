@@ -44,7 +44,7 @@ function sourceGraph(root: string, sources: Record<string, string>): GraphData {
 }
 
 for (const extension of ["js", "ts"]) {
-  it(`returns complete small consumers and definitions with defaults in ${extension}`, () => {
+  it(`shows caller and callee source by direction in ${extension}`, () => {
     const type = extension === "ts" ? ": number" : "";
     const a = `a.${extension}`;
     const b = `b.${extension}`;
@@ -64,54 +64,47 @@ for (const extension of ["js", "ts"]) {
     return withFiles(sources, async (root) => {
       const graph = sourceGraph(root, sources);
 
-      const callers = await runCardTool(
+      const incoming = await runCardTool(
         graph,
-        "callers",
+        "context",
         {
-          queries: [{ file: a, symbol: "foo" }],
+          queries: [{ file: a, symbol: "foo", direction: "incoming" }],
         },
       );
 
-      assert.ok(callers.includes(`${a}:1:17-3`), callers);
+      assert.match(incoming, /^incoming \d+ files=\d+$/m);
+      assert.match(incoming, /b\.[jt]s(?:[:\d]+)?[^\n]*\bcall\b/);
+      assert.deepEqual(sourceRanges(incoming, a), []);
+      assert.deepEqual(sourceRanges(incoming, b), [`source ${b}:1-5`]);
+      assert.match(incoming, /return foo\(value\);/);
 
-      assert.deepEqual(sourceRanges(callers, b), [`source ${b}:1-5`]);
-
-      assert.equal(callers.split(`[SOURCE] ${b}\n`).length - 1, 1);
-      assert.equal((callers.match(/return foo\(value\);/g) ?? []).length, 1);
-
-      assert.deepEqual(
-        sourceLines(callers).sort((a, b) => parseInt(a) - parseInt(b)),
-        sources[b]
-          .trimEnd()
-          .split(/\r?\n/)
-          .map((line, index) => `${index + 1}  ${line}`),
-      );
-
-      const callees = await runCardTool(
+      const outgoing = await runCardTool(
         graph,
-        "callees",
+        "context",
         {
-          queries: [{ file: b, symbol: "bar" }],
+          queries: [{ file: b, symbol: "bar", direction: "outgoing" }],
         },
       );
 
-      assert.ok(callees.includes(`function bar(value${type} = 9)`), callees);
-      assert.ok(callees.includes(`foo function ${a}:1-3`), callees);
-      assert.deepEqual(sourceRanges(callees, a), [`source ${a}:1-3`]);
-      assert.equal(sourceLines(callees).length, 8);
-      assert.equal((callees.match(/return foo\(value\);/g) ?? []).length, 1);
+      assert.ok(outgoing.includes(`function bar(value${type} = 9)`), outgoing);
+
+      assert.ok(
+        outgoing.includes(`call foo · args value · → foo ${a}:1`),
+        outgoing,
+      );
+
+      assert.deepEqual(sourceRanges(outgoing, b), [`source ${b}:1-5`]);
+      assert.deepEqual(sourceRanges(outgoing, a), []);
+      assert.equal((outgoing.match(/return foo\(value\);/g) ?? []).length, 1);
     });
   });
 }
 
-it("delivers the complete source of a large consumer at its full indexed range", () => {
+it("delivers the complete verified selected body", () => {
   const sources = {
-    "a.js": "export function foo(value) { return value; }\n",
-    "b.js": [
-      "export function large(value = 9) {",
-      ...Array.from({ length: 300 }, (_, index) => `  value += ${index};`),
-      "  if (value < 0) return -1;",
-      "  return foo(value);",
+    "a.js": [
+      "function large() {",
+      ...Array.from({ length: 60 }, (_, index) => `  process(${index});`),
       "}",
     ].join("\n"),
   };
@@ -121,23 +114,15 @@ it("delivers the complete source of a large consumer at its full indexed range",
 
     const text = await runCardTool(
       graph,
-      "callers",
+      "context",
       {
-        queries: [{ file: "a.js", symbol: "foo" }],
+        queries: [{ file: "a.js", symbol: "large", more: "all" }],
       },
     );
 
-    assert.match(text, /large:1:17-304/);
-    assert.match(text, /^1 export function large\(value = 9\) \{$/m);
-    assert.match(text, /b\.js:303:10 call foo/);
-    assert.deepEqual(sourceRanges(text, "b.js"), ["source b.js:1-304"]);
-    assert.equal(sourceLines(text).length, 304);
-
-    for (let index = 0; index < 300; index++) {
-      assert.equal(text.split(`value += ${index};`).length, 2);
-    }
-
-    assert.doesNotMatch(text, /source-omitted|context limited/);
+    assert.match(text, /^outgoing 60$/m);
+    assert.deepEqual(sourceRanges(text, "a.js"), ["source a.js:1-62"]);
+    assert.match(text, /^61 .*process\(59\);$/m);
   });
 });
 
@@ -149,37 +134,37 @@ it("delivers an oversized short body and refuses missing or shifted source", () 
 
   return withFiles(sources, async (root, abs) => {
     const graph = sourceGraph(root, sources);
-    const query = { file: "a.js", symbol: "foo" };
+    const query = { file: "b.js", symbol: "bar" };
 
     const text = await runCardTool(
       graph,
-      "callers",
+      "context",
       { queries: [query] },
     );
 
-    assert.match(text, /bar:1:10-4/);
+    assert.match(text, /^context bar b\.js:1/m);
     assert.deepEqual(sourceRanges(text, "b.js"), ["source b.js:1-4"]);
-    assert.equal(sourceLines(text).length, 4);
+    assert.deepEqual(sourceRanges(text, "a.js"), []);
     assert.equal((text.match(/x{2500}/g) ?? []).length, 1);
 
     fs.writeFileSync(abs["b.js"], "function bar() { return foo(); }\n");
 
     const shifted = await runCardTool(
       graph,
-      "callers",
+      "context",
       { queries: [query] },
     );
 
-    assert.doesNotMatch(shifted, /^source /m);
+    assert.deepEqual(sourceRanges(shifted, "b.js"), []);
     fs.rmSync(abs["b.js"]);
 
     const missing = await runCardTool(
       graph,
-      "callers",
+      "context",
       { queries: [query] },
     );
 
-    assert.doesNotMatch(missing, /^source /m);
+    assert.deepEqual(sourceRanges(missing, "b.js"), []);
     assert.match(missing, /call foo/);
   });
 });
@@ -201,7 +186,7 @@ it("deduplicates nested bodies within each independent query of a batch", () => 
 
     const text = await runCardTool(
       graph,
-      "callees",
+      "context",
       {
         queries: [
           { file: "a.js", symbol: "inner" },
@@ -215,9 +200,9 @@ it("deduplicates nested bodies within each independent query of a batch", () => 
 
     assert.equal(blocks.length, 3);
 
-    for (const [index, block] of blocks.entries()) {
+    for (const block of blocks) {
       const rows = sourceLines(block);
-      const expected = index === 0 ? [2, 3, 4] : [1, 2, 3, 4, 5, 6];
+      const expected = [1, 2, 3, 4, 5, 6];
 
       assert.deepEqual(
         rows.map((line) => parseInt(line)),
@@ -235,7 +220,7 @@ it("bounds batch delivery while preserving the full source of every independent 
   const sources = Object.fromEntries(
     Array.from({ length: 8 }, (_, index) => [
       `f${index}.js`,
-      `function f${index}() {\n  return "${String(index).repeat(1900)}";\n}\n`,
+      `function f${index}() {\n  return "${String(index).repeat(12_000)}";\n}\n`,
     ]),
   );
 
@@ -249,18 +234,18 @@ it("bounds batch delivery while preserving the full source of every independent 
 
     const partial = await deliverCardTool(
       graph,
-      "callees",
+      "context",
       { queries },
     );
 
-    assert.ok(partial.length <= 16_000);
+    assert.ok(partial.length <= 8 * 11_000);
     assert.equal((partial.match(/^delivery .*partial/gm) ?? []).length, 8);
-    assert.equal((partial.match(/^page callees/gm) ?? []).length, 8);
+    assert.equal((partial.match(/^page context/gm) ?? []).length, 8);
     assert.doesNotMatch(partial, /source-omitted|context limited/);
 
     const batch = await runCardTool(
       graph,
-      "callees",
+      "context",
       { queries },
     );
 
@@ -284,7 +269,7 @@ it("bounds batch delivery while preserving the full source of every independent 
 
     const next = await runCardTool(
       graph,
-      "callees",
+      "context",
       { queries: [queries[7]] },
     );
 
@@ -293,7 +278,7 @@ it("bounds batch delivery while preserving the full source of every independent 
 
     const repeated = await runCardTool(
       graph,
-      "callees",
+      "context",
       { queries: [...queries.slice(0, 7), queries[6]] },
     );
 
@@ -325,7 +310,7 @@ it("returns declaration and parent ranges without bodies in list cards", () => {
 
     const file = await runCardTool(
       graph,
-      "callers",
+      "context",
       { queries: [{ file: "c.js" }] },
     );
 
@@ -349,25 +334,33 @@ it("includes arrow functions, methods and classes at their declaration boundarie
   return withFiles(sources, async (root) => {
     const graph = sourceGraph(root, sources);
 
-    const callers = await runCardTool(
+    const method = await runCardTool(
       graph,
-      "callers",
+      "context",
       {
-        queries: [{ file: "a.js", symbol: "foo" }],
+        queries: [{ file: "b.js", symbol: "consume" }],
+      },
+    );
+
+    const arrow = await runCardTool(
+      graph,
+      "context",
+      {
+        queries: [{ file: "c.js", symbol: "arrow" }],
       },
     );
 
     const selectedClass = await runCardTool(
       graph,
-      "callees",
+      "context",
       {
         queries: [{ file: "b.js", symbol: "Box" }],
       },
     );
 
-    assert.deepEqual(sourceRanges(callers, "b.js"), ["source b.js:2-4"]);
-    assert.deepEqual(sourceRanges(callers, "c.js"), ["source c.js:1-3"]);
-    assert.match(callers, /1 const arrow = \(value = '🙂'\) => \{/);
+    assert.deepEqual(sourceRanges(method, "b.js"), ["source b.js:2-4"]);
+    assert.deepEqual(sourceRanges(arrow, "c.js"), ["source c.js:1-3"]);
+    assert.match(arrow, /1 const arrow = \(value = '🙂'\) => \{/);
     assert.deepEqual(sourceRanges(selectedClass, "b.js"), ["source b.js:1-5"]);
     assert.equal(sourceLines(selectedClass).length, 5);
   });
@@ -389,7 +382,7 @@ it("keeps bodies from identical file ids separate across repositories", () =>
 
     const text = await runCardTool(
       index,
-      "callees",
+      "context",
       {
         queries: graphs.map(({ repo }) => ({
           file: "a.js",
@@ -407,7 +400,11 @@ it("keeps bodies from identical file ids separate across repositories", () =>
       const block = blocks[index]!;
       const other = repo === "one" ? "two" : "one";
 
-      assert.match(block, new RegExp(`^foo\\s+a\\.js:1:10-3 repo ${repo} `));
+      assert.match(
+        block,
+        new RegExp(`^context foo a\\.js:1:\\d+-3 repo ${repo}$`, "m"),
+      );
+
       assert.deepEqual(sourceRanges(block, "a.js"), ["source a.js:1-3"]);
       assert.ok(block.includes(`2   return "${repo}";`), block);
       assert.ok(!block.includes(`return "${other}"`), block);
@@ -453,8 +450,8 @@ it("returns the same source blocks and ranges from SQLite and maps", () => {
       index.db = db;
 
       for (const [tool, query] of [
-        ["callers", { file: "a.ts", symbol: "foo" }],
-        ["callees", { file: "b.ts", symbol: "bar" }],
+        ["context", { file: "a.ts", symbol: "foo" }],
+        ["context", { file: "b.ts", symbol: "bar" }],
         ["find", { name: "foo" }],
       ] as const) {
         const args = { queries: [query] };

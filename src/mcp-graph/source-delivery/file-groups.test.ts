@@ -21,44 +21,37 @@ for (const extension of ["js", "ts"] as const) {
 
           await runCardTool(
             graph,
-            "callees",
+            "context",
             { queries: [query] },
             session,
           );
 
           const text = await runCardTool(
             graph,
-            "callees",
+            "context",
             { queries: [{ ...query, more: "all" }] },
             session,
           );
 
           const own = text.indexOf("\nrepo beta\n");
-          const foreign = text.indexOf("\nrepo alpha\n");
-          assert.ok(own >= 0 && foreign > own, text);
+          assert.ok(own >= 0, text);
 
           assert.match(
-            text.slice(own, foreign),
+            text.slice(own),
             new RegExp(
               `^\\[SOURCE\\] src/host\\.${extension}\\n context already delivered 1-7$`,
               "m",
             ),
           );
 
-          assert.match(
-            text.slice(own, foreign),
-            new RegExp(
-              `^\\[SOURCE\\] src/local\\.${extension}\\n context already delivered 1$`,
-              "m",
-            ),
+          assert.doesNotMatch(
+            text,
+            /^\[SOURCE\] src\/(?:local|target)\.[jt]s$/m,
           );
 
           assert.match(
-            text.slice(foreign),
-            new RegExp(
-              `^\\[SOURCE\\] src/target\\.${extension}\\n context already delivered 1$`,
-              "m",
-            ),
+            text,
+            /call target.*→ target src\/target\.[jt]s:1.*repo alpha/,
           );
 
           assert.doesNotMatch(
@@ -68,7 +61,7 @@ for (const extension of ["js", "ts"] as const) {
 
           assert.equal(
             (text.match(/context already delivered/g) ?? []).length,
-            3,
+            1,
           );
         }
       },

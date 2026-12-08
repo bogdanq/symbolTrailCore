@@ -149,10 +149,18 @@ for (const extension of ["js", "ts"]) {
 
           const open = transition(card, "open ");
 
-          assert.equal(open.tool, "callers");
+          assert.equal(open.tool, "context");
 
           assert.deepEqual(open.args, {
-            queries: [{ file, symbol: "foo", line: 5, repo: "app" }],
+            queries: [
+              {
+                file,
+                symbol: "foo",
+                line: 5,
+                repo: "app",
+                direction: "incoming",
+              },
+            ],
           });
 
           const opened = await runCardTool(
@@ -161,9 +169,23 @@ for (const extension of ["js", "ts"]) {
             open.args,
           );
 
-          assert.match(opened, /^foo\s+area\/targets\.[jt]s:5:/);
+          assert.match(
+            opened,
+            /^context foo area\/targets\.[jt]s:5:\d+ repo app$/m,
+          );
+
           assert.match(opened, /foo\(b(?:: unknown)?\)/);
-          assert.match(opened, /^callers=4 files=2$/m);
+          assert.match(opened, /^incoming 4 files=2$/m);
+
+          assert.match(
+            opened,
+            /^ *area\/targets\.[jt]s\n +local:[^\n]+\n +10:\d+ 11:\d+\b/m,
+          );
+
+          assert.match(
+            opened,
+            /^ *main\.[jt]s\n +run:[^\n]+\n +5:\d+ 6:\d+\b/m,
+          );
 
           setCardLimits(source, { MAP_DOORS: 1 });
 
@@ -227,41 +249,43 @@ for (const extension of ["js", "ts"]) {
 
           const open = transition(card, "open ");
 
+          assert.equal(open.tool, "context");
+
           assert.deepEqual(open.args, {
-            queries: [{ file, symbol, repo: "app" }],
+            queries: [{ file, symbol, repo: "app", direction: "incoming" }],
           });
 
-          for (const tool of ["callers", "callees"] as const) {
-            const selected = await runCardTool(
-              source,
-              tool,
-              { queries: [{ file, symbol, repo: "app" }] },
-            );
+          const selected = await runCardTool(
+            source,
+            "context",
+            { queries: [{ file, symbol, repo: "app" }] },
+          );
 
-            assert.match(selected, /^foo\s+area\/targets\.[jt]s:3:/);
-            assert.match(selected, /foo\(b(?:: unknown)?\)/);
+          assert.match(
+            selected,
+            /^context foo area\/targets\.[jt]s:3:\d+(?:-\d+)? repo app$/m,
+          );
 
-            if (tool === "callers") {
-              assert.match(selected, /^callers=4 files=2$/m);
-            }
+          assert.match(selected, /foo\(b(?:: unknown)?\)/);
+          assert.match(selected, /^incoming 4 files=\d+$/m);
+          assert.match(selected, /→ takeB area\/targets\.[jt]s:2:\d+/);
 
-            else {
-              assert.match(selected, /takeB function/);
-              assert.doesNotMatch(selected, /takeA function/);
-            }
+          assert.doesNotMatch(selected, /→ takeA area\/targets\.[jt]s:1:\d+/);
 
-            const missing = await runCardTool(
-              source,
-              tool,
-              {
-                queries: [
-                  { file, symbol: `${file}/Missing//foo/method`, repo: "app" },
-                ],
-              },
-            );
+          const missing = await runCardTool(
+            source,
+            "context",
+            {
+              queries: [
+                { file, symbol: `${file}/Missing//foo/method`, repo: "app" },
+              ],
+            },
+          );
 
-            assert.doesNotMatch(missing, /^foo\s|take[AB] function/m);
-          }
+          assert.doesNotMatch(
+            missing,
+            /^context foo\s|→ .*take[AB]\/function/m,
+          );
         }
       },
     ));

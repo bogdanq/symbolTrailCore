@@ -4,7 +4,7 @@ import { it } from "node:test";
 import { extractFacts } from "../../code-index/lang/index.ts";
 import { parseMcpCall } from "../cli/parse-call.ts";
 import { runCardTool } from "../dispatch.ts";
-import { calleesCard } from "./card/callees/index.ts";
+import { contextCard } from "./card/context/index.ts";
 import { project, withFiles } from "./card/fixture.ts";
 import { preparedCardCache } from "./card/shared/delivery/prepared-cache.ts";
 import { ageCardCache, cardBuildCount } from "./model-cache.ts";
@@ -12,7 +12,13 @@ import { ageCardCache, cardBuildCount } from "./model-cache.ts";
 it("invalidates a prepared tail when a direct card read rebuilds its expired model", () => {
   const file = "a.js";
   const source = `function selected() { return '${"x".repeat(16_384)}'; }`;
-  const query = { file, symbol: "selected" };
+
+  const query = {
+    file,
+    symbol: "selected",
+    direction: "outgoing" as const,
+    more: undefined,
+  };
 
   return withFiles({ [file]: source }, async (root, absolute) => {
     const graph = project(
@@ -29,7 +35,7 @@ it("invalidates a prepared tail when a direct card read rebuilds its expired mod
 
     const first = await runCardTool(
       graph,
-      "callees",
+      "context",
       { queries: [query] },
     );
 
@@ -51,7 +57,7 @@ it("invalidates a prepared tail when a direct card read rebuilds its expired mod
 
     ageCardCache(graph, 0);
 
-    assert.deepEqual(sourceRanges(calleesCard(graph, query), "a.js"), [
+    assert.deepEqual(sourceRanges(contextCard(graph, query), "a.js"), [
       "source a.js:1-1",
     ]);
 

@@ -14,7 +14,7 @@ import { graphQuery } from "../src/mcp-graph/facts-query/graph/index.ts";
 import {
   mapsOf,
   sqlIndex,
-} from "../src/mcp-graph/facts-query/card/callers/sql-fixture.ts";
+} from "../src/mcp-graph/facts-query/card/context/sql-fixture.ts";
 import { openIndex, readFactsMap, writeRepo } from "../src/sqlite/store.ts";
 
 function withGraph(

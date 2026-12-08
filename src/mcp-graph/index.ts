@@ -1,8 +1,8 @@
-/** Семь карточек SymbolTrail. Консоль — cli/. */
+/** Карточки SymbolTrail. Консоль — cli/. */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { toolInputSchemas, type CardInput, type ToolName } from "./tool-input";
-import { runValidatedCardToolLoaded } from "./dispatch";
+import { runValidatedCardToolLoaded, TOOL_NAMES } from "./dispatch";
 import { SourceDeliverySession } from "./source-delivery/session.ts";
 
 const sourceSession = new SourceDeliverySession();
@@ -40,30 +40,20 @@ async function cardResult<Name extends ToolName>(
 }
 
 server.registerTool(
-  "callers",
+  "context",
   {
     description:
-      "Indexed consumers of an identified declaration: calls and non-call uses, with enclosing source when available. Use for declaration-specific usages and use-site behavior. Without symbol, lists file declarations. Text card; follow supplied continuations.",
-    inputSchema: toolInputSchemas.callers,
+      "Indexed links of a declaration with available source. Use incoming for consumers, outgoing for calls, or both when both directions are needed. Omit symbol for the file's declarations. Continue only when the task needs the remaining results.",
+    inputSchema: toolInputSchemas.context,
   },
-  async (args) => cardResult("callers", args),
-);
-
-server.registerTool(
-  "callees",
-  {
-    description:
-      "Outgoing indexed calls of a selected declaration, with target addresses and available source bodies for the declaration and targets. Parameters, types and bindings are not runtime implementation proof. Text card; follow supplied continuations.",
-    inputSchema: toolInputSchemas.callees,
-  },
-  async (args) => cardResult("callees", args),
+  async (args) => cardResult("context", args),
 );
 
 server.registerTool(
   "find",
   {
     description:
-      "Find indexed locations by name, semantic q, issue, sha or file+line. Returns locations or an automatically opened callers card of consumers. Use to locate code, not to request a declaration body. Text card; follow the returned format.",
+      "Find indexed locations by name, semantic q, issue, sha or file+line. Use raw to keep original search hits and context for relations. Ambiguous occurrences may offer candidate openings in context.",
     inputSchema: toolInputSchemas.find,
   },
   async (args) => cardResult("find", args),
@@ -113,9 +103,7 @@ async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);
 
-  console.error(
-    "SymbolTrail MCP: callers / callees / find / cycles / dead / review / map",
-  );
+  console.error(`SymbolTrail MCP: ${TOOL_NAMES.join(" / ")}`);
 }
 
 main().catch(console.error);

@@ -6,7 +6,7 @@ import { file } from "../../facts-query/fixtures.ts";
 import {
   mapsOf,
   sqlIndex,
-} from "../../facts-query/card/callers/sql-fixture.ts";
+} from "../../facts-query/card/context/sql-fixture.ts";
 import { graphFromMaps, indexFromMaps } from "../../load.ts";
 
 for (const kind of ["import", "reexport"] as const) {

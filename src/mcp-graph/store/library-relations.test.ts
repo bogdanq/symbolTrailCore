@@ -5,7 +5,7 @@ import type { Fact, LibCard } from "../../code-index/fact-graph/index.ts";
 import { openIndex, writeRepo } from "../../sqlite/store.ts";
 import { graphFromMaps, indexFromMaps } from "../load.ts";
 import type { DeclRow, GraphData, QuerySource } from "../types.ts";
-import { mapsOf, sqlIndex } from "../facts-query/card/callers/sql-fixture.ts";
+import { mapsOf, sqlIndex } from "../facts-query/card/context/sql-fixture.ts";
 import { factsByLibrary } from "./index.ts";
 
 const CARDS: [LibCard, LibCard, LibCard, LibCard] = [

@@ -14,7 +14,7 @@ import { extractFacts } from "../code-index/lang/index.ts";
 import { indexFromMaps } from "./load.ts";
 import { mapGraph } from "./facts-query/card/repo-groups/fixture.ts";
 
-function callersFixture(count = 5) {
+function incomingFixture(count = 5) {
   const target = decl(
     "a.js",
     "foo",
@@ -42,7 +42,7 @@ function callersFixture(count = 5) {
   });
 
   graph.meta.version = "one";
-  setCardLimits(graph, { CALLERS_LIST: 2 });
+  setCardLimits(graph, { CONTEXT_LIST: 2 });
 
   return graph;
 }
@@ -63,18 +63,18 @@ function continuation(text: string) {
 }
 
 function consumers(text: string) {
-  return [...text.matchAll(/^\s*(b\d+\.js)(?::|\s|$)/gm)].map(
+  return [...text.matchAll(/^\s*(?:call [^·]+ · )?(b\d+\.js)(?::|\s|$)/gm)].map(
     (match) => match[1],
   );
 }
 
-it("continues callers without repeating sites, independently of model cache", async () => {
-  const graph = callersFixture();
+it("continues context without repeating sites, independently of model cache", async () => {
+  const graph = incomingFixture();
   const args = { queries: [{ file: "a.js", symbol: "foo" }] };
 
   const first = await runCardTool(
     graph,
-    "callers",
+    "context",
     args,
   );
 
@@ -88,13 +88,22 @@ it("continues callers without repeating sites, independently of model cache", as
     next.args,
   );
 
-  const fresh = callersFixture();
+  const fresh = incomingFixture();
 
   assert.deepEqual(consumers(first), ["b0.js", "b1.js"]);
-  assert.deepEqual(consumers(rest), ["b2.js", "b3.js", "b4.js"]);
+  assert.deepEqual(consumers(rest), ["b2.js", "b3.js"]);
   assert.match(first, /selection\b 0\+2\/5 partial/m);
-  assert.doesNotMatch(rest, /^selection\b/m);
-  assert.doesNotMatch(rest, /^page /m);
+  assert.match(rest, /^selection 2\+2\/5 partial$/m);
+  const finalPage = continuation(rest);
+
+  const last = await runCardTool(
+    graph,
+    finalPage.tool,
+    finalPage.args,
+  );
+
+  assert.deepEqual(consumers(last), ["b4.js"]);
+  assert.doesNotMatch(last, /^page /m);
 
   assert.equal(
     await runCardTool(
@@ -116,7 +125,7 @@ it("continues callers without repeating sites, independently of model cache", as
 
   const all = await runCardTool(
     graph,
-    "callers",
+    "context",
     {
       queries: [{ file: "a.js", symbol: "foo", more: "all" }],
     },
@@ -128,8 +137,8 @@ it("continues callers without repeating sites, independently of model cache", as
 it("handles empty, exact, last and exhausted pages and rejects obsolete cursors", async () => {
   for (const count of [0, 1, 2]) {
     const text = await runCardTool(
-      callersFixture(count),
-      "callers",
+      incomingFixture(count),
+      "context",
       {
         queries: [{ file: "a.js", symbol: "foo" }],
       },
@@ -140,12 +149,12 @@ it("handles empty, exact, last and exhausted pages and rejects obsolete cursors"
     assert.doesNotMatch(text, /^page /m);
   }
 
-  const graph = callersFixture(3);
+  const graph = incomingFixture(3);
   const query = { file: "a.js", symbol: "foo" };
 
   const first = await runCardTool(
     graph,
-    "callers",
+    "context",
     { queries: [query] },
   );
 
@@ -175,7 +184,7 @@ it("handles empty, exact, last and exhausted pages and rejects obsolete cursors"
 
   const exhausted = await runCardTool(
     graph,
-    "callers",
+    "context",
     altered(3),
   );
 
@@ -185,7 +194,7 @@ it("handles empty, exact, last and exhausted pages and rejects obsolete cursors"
   assert.match(
     await runCardTool(
       graph,
-      "callers",
+      "context",
       altered(4),
     ),
     /^invalid-input:/,
@@ -196,7 +205,7 @@ it("handles empty, exact, last and exhausted pages and rejects obsolete cursors"
   assert.equal(
     await runCardTool(
       graph,
-      "callers",
+      "context",
       spaced,
     ),
     rest,
@@ -215,7 +224,7 @@ it("handles empty, exact, last and exhausted pages and rejects obsolete cursors"
 
   const changed = await runCardTool(
     graph,
-    "callers",
+    "context",
     {
       queries: [{ ...query, more: obsolete }],
     },
@@ -224,7 +233,7 @@ it("handles empty, exact, last and exhausted pages and rejects obsolete cursors"
   assert.match(changed, /^invalid-input:.*Unsupported continuation format/);
 });
 
-it("continues find, dead and callees with disjoint places", async () => {
+it("continues find, dead and context with disjoint places", async () => {
   const files = Object.fromEntries(
     Array.from({ length: 5 }, (_, index) => [
       `b${index}.js`,
@@ -295,13 +304,13 @@ it("continues find, dead and callees with disjoint places", async () => {
     ],
   });
 
-  setCardLimits(graph, { CALLEES_LIST: 2 });
+  setCardLimits(graph, { CONTEXT_OUTGOING_LIST: 2 });
 
   const calls = await runCardTool(
     graph,
-    "callees",
+    "context",
     {
-      queries: [{ file: "host.js", symbol: "host" }],
+      queries: [{ file: "host.js", symbol: "host", direction: "outgoing" }],
     },
   );
 
@@ -317,7 +326,9 @@ it("continues find, dead and callees with disjoint places", async () => {
   assert.match(calls, /leaf1/);
   assert.doesNotMatch(remainder, /leaf[01]/);
   assert.match(remainder, /leaf2/);
+  assert.match(remainder, /leaf3/);
   assert.match(remainder, /leaf4/);
+  assert.doesNotMatch(remainder, /^page /m);
 });
 
 it("continues only the selected map section with its original query", async () => {
@@ -349,7 +360,7 @@ it("continues only the selected map section with its original query", async () =
 
   assert.doesNotMatch(
     rest,
-    /\nrepo one\n|neighbors|inside|hotspot|open callers/,
+    /\nrepo one\n|neighbors|inside|hotspot|open context/,
   );
 
   assert.doesNotMatch(rest, /^page /m);
@@ -378,11 +389,11 @@ it("keeps distinct occurrences on one line across a page boundary", async () => 
 
     const graph = project(files, root);
 
-    setCardLimits(graph, { CALLERS_LIST: 2 });
+    setCardLimits(graph, { CONTEXT_LIST: 2 });
 
     const first = await runCardTool(
       graph,
-      "callers",
+      "context",
       {
         queries: [{ file: "target.js", symbol: "target" }],
       },
@@ -405,7 +416,7 @@ it("keeps distinct occurrences on one line across a page boundary", async () => 
   });
 });
 
-it("preserves a legacy file subset when the response budget creates its continuation", async () => {
+it("preserves all grouped occurrences across a delivery continuation", async () => {
   const calls = Array.from(
     { length: 2000 },
     (_, index) => ` target(${index});`,
@@ -435,11 +446,17 @@ it("preserves a legacy file subset when the response budget creates its continua
     }
 
     const graph = project(files, root);
-    const query = { file: "target.js", symbol: "target", more: "b.js" };
+
+    const query = {
+      file: "target.js",
+      symbol: "target",
+      more: "all",
+      direction: "incoming",
+    };
 
     const batch = await deliverCardTool(
       graph,
-      "callers",
+      "context",
       { queries: Array.from({ length: 8 }, () => query) },
     );
 
@@ -452,28 +469,25 @@ it("preserves a legacy file subset when the response budget creates its continua
       next.args,
     );
 
-    assert.ok(batch.length <= 64_000);
-    assert.doesNotMatch(rest, /other.js/);
-
+    assert.ok(batch.length <= 8 * 11_000);
     const complete = deliveryPart(first.replace(/^\[1\]\n/, "")) + rest;
 
-    assert.doesNotMatch(complete, /^selection "b.js"/m);
+    assert.match(complete, /other\.js/);
     assert.doesNotMatch(complete, /^selection\b/m);
 
-    const locations = (text: string) =>
-      text.split("\n").flatMap((line) => {
-        const list = line.match(
-          /^\s*(?:b\.js:)?(\d+:\d+(?: \d+:\d+)*)(?=\s|$)/,
-        )?.[1];
+    const locations = complete.split("\n").flatMap((line) => {
+      const positions = line.match(
+        /^\s*(?:b\.js:)?(\d+:\d+(?: \d+:\d+)*)(?=\s|$)/,
+      )?.[1];
 
-        return [...(list ?? "").matchAll(/(\d+):(\d+)/g)].map((match) => [
-          Number(match[1]),
-          Number(match[2]),
-        ]);
-      });
+      return [...(positions ?? "").matchAll(/(\d+):(\d+)/g)].map((match) => [
+        Number(match[1]),
+        Number(match[2]),
+      ]);
+    });
 
     assert.deepEqual(
-      locations(complete),
+      locations,
       Array.from({ length: 2000 }, (_, index) => [index + 2, 2]),
     );
   });
@@ -512,7 +526,7 @@ it("bounds large replies and makes progress until every consumer is returned onc
     const fragments: string[] = [];
 
     let query = {
-      tool: "callers",
+      tool: "context",
       args: { queries: [{ file: "target.js", symbol: "target" }] } as Record<
         string,
         unknown
@@ -552,11 +566,11 @@ it("bounds large replies and makes progress until every consumer is returned onc
 });
 
 it("binds a continuation to the query and publication and rejects malformed tokens", async () => {
-  const graph = callersFixture();
+  const graph = incomingFixture();
 
   const first = await runCardTool(
     graph,
-    "callers",
+    "context",
     {
       queries: [{ file: "a.js", symbol: "foo" }],
     },
@@ -568,7 +582,7 @@ it("binds a continuation to the query and publication and rejects malformed toke
   assert.match(
     await runCardTool(
       graph,
-      "callers",
+      "context",
       {
         queries: [{ ...query, symbol: "other" }],
       },
@@ -579,7 +593,7 @@ it("binds a continuation to the query and publication and rejects malformed toke
   assert.match(
     await runCardTool(
       graph,
-      "callers",
+      "context",
       {
         queries: [{ ...query, more: "page:broken" }],
       },

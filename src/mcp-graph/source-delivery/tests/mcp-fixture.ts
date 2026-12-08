@@ -90,14 +90,14 @@ function createMcpFixture(root: string) {
       return client;
     },
 
-    cli(args: Record<string, unknown>) {
+    cli(args: Record<string, unknown>, name = "context") {
       return spawnSync(
         process.execPath,
         [
           "--import",
           loader,
           path.join(root, "src/mcp-graph/cli/index.ts"),
-          JSON.stringify({ name: "callers", arguments: args }),
+          JSON.stringify({ name, arguments: args }),
         ],
         { cwd: root, env, encoding: "utf8", timeout: 10_000 },
       );

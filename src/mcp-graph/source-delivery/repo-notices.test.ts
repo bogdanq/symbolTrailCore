@@ -20,61 +20,56 @@ it("places notices in their inherited and foreign repository groups", () => {
           session,
         );
 
-      await request("callees", {
+      await request("context", {
         file: "src/host.js",
         symbol: "host",
         repo: "beta",
       });
 
-      await request("callees", {
+      await request("context", {
         file: "src/target.js",
         symbol: "target",
         repo: "alpha",
       });
 
-      const query = { file: "src/host.js", symbol: "host", repo: "beta" };
-      const first = await request("callees", query);
-      const foreign = first.indexOf("\nrepo alpha\n");
+      const queries = [
+        {
+          file: "src/host.js",
+          symbol: "host",
+          repo: "beta",
+          direction: "outgoing",
+        },
+        {
+          file: "src/target.js",
+          symbol: "target",
+          repo: "alpha",
+          direction: "incoming",
+        },
+      ];
 
-      const ownNotice = first.indexOf("\n context already delivered 1-7\n");
-
-      const foreignNotice = first.indexOf(
-        "\n[SOURCE] src/target.js\n context already delivered 1",
+      const repeated = await runCardTool(
+        sql,
+        "context",
+        { queries },
+        session,
       );
 
-      assert.ok(ownNotice >= 0 && ownNotice < foreign, first);
+      const [own, foreign] = repeated.split(/^\[\d+\]\n/gm).slice(1);
 
-      assert.ok(ownNotice < first.indexOf("\n[SOURCE] src/local.js\n"), first);
-
-      assert.ok(foreignNotice > foreign, first);
-      assert.match(first, /via target src\/host\.js:4 repo beta/);
-
-      assert.doesNotMatch(
-        first,
-        /context already delivered .* repo (?:alpha|beta)/,
-      );
-
-      const repeated = await request("callees", { ...query, more: "all" });
-      const alpha = repeated.indexOf("\nrepo alpha\n");
-
-      assert.ok(
-        repeated.indexOf(
-          "[SOURCE] src/host.js\n context already delivered 1-7",
-        ) < alpha,
-      );
-
-      assert.ok(
-        repeated.indexOf(
-          "[SOURCE] src/local.js\n context already delivered 1",
-        ) < alpha,
+      assert.match(
+        own!,
+        /^repo beta\n(?:(?!^repo ).*\n)*?\[SOURCE\] src\/host\.js\n context already delivered 1-7$/m,
       );
 
       assert.match(
-        repeated.slice(alpha),
-        /^\[SOURCE\] src\/target\.js\n context already delivered 1$/m,
+        foreign!,
+        /^repo beta\n(?:(?!^repo ).*\n)*?\[SOURCE\] src\/host\.js\n context already delivered 1-7$/m,
       );
 
-      assert.doesNotMatch(repeated, /context already delivered .*src\//);
+      assert.match(own!, /call target.*→ target src\/target\.js:1.*repo alpha/);
+      assert.doesNotMatch(own!, /^\[SOURCE\] src\/(?:target|local)\.js$/m);
+
+      assert.doesNotMatch(repeated, /context already delivered .*repo/);
     },
   );
 });
@@ -99,10 +94,17 @@ it("keeps generated open commands valid at repository boundaries", () => {
       assert.ok(open, text);
       const call = parseMcpCall(open.slice(5));
       assert.ok(!("error" in call), open);
-      assert.equal(call.tool, "callers");
+      assert.equal(call.tool, "context");
 
       assert.deepEqual(call.args, {
-        queries: [{ file: "src/target.js", symbol: "target", repo: "alpha" }],
+        queries: [
+          {
+            file: "src/target.js",
+            symbol: "target",
+            repo: "alpha",
+            direction: "incoming",
+          },
+        ],
       });
     },
   );

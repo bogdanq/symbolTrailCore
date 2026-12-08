@@ -8,17 +8,17 @@
 
 - signature:
 
-<!-- Example: `foo` in `a.js`. From the `callees` header on the decl point. -->
+<!-- Example: `foo` in `a.js`. From the `context` header on the decl point. -->
 
 ## Return
 
 - returnText:
 
-<!-- From the `callees` header on the decl point. Empty for JS functions with no return type suffix. -->
+<!-- From the `context` header on the decl point. Empty for JS functions with no return type suffix. -->
 
 ## Keep
 
-<!-- An external call the edit must preserve, confirmed in current source or outbound `callees`. Incoming callers are not outbound calls. Omit when irrelevant. -->
+<!-- An external call the edit must preserve, confirmed in current source or `context` with `direction: "outgoing"`. Omit when irrelevant. -->
 
 - `a.js:1` `call` `foo()`
 

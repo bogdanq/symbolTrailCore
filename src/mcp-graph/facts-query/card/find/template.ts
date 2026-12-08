@@ -1,4 +1,4 @@
-/** Варианты find: список точек и единственная точка без объявления. */
+/** Список точек поисковой карточки. */
 import { repoSectionLines, type RepoSection } from "../shared/repo.ts";
 import type { CardTemplate } from "../shared/template.ts";
 
@@ -25,18 +25,5 @@ export const findListTemplate: CardTemplate<FindListInput> = {
     input.notes,
     repoSectionLines([...input.metadata, ...input.points, ...input.candidates]),
     input.tail || undefined,
-  ],
-};
-
-type FindPointInput = {
-  location: string;
-  role: string;
-  name: string;
-  repo?: string;
-};
-
-export const findPointTemplate: CardTemplate<FindPointInput> = {
-  render: (input) => [
-    `${input.location} ${input.role} ${input.name}${input.repo ? ` repo ${input.repo}` : ""}`,
   ],
 };

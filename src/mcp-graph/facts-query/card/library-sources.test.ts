@@ -79,9 +79,9 @@ async function libraryCards(src: QuerySource) {
   return Promise.all([
     runCardTool(
       src,
-      "callees",
+      "context",
       {
-        queries: [{ file: "host.ts", symbol: "host" }],
+        queries: [{ file: "host.ts", symbol: "host", direction: "outgoing" }],
       },
     ),
     runCardTool(
@@ -100,21 +100,23 @@ async function libraryCards(src: QuerySource) {
 function assertLibrarySources(
   results: Awaited<ReturnType<typeof libraryCards>>,
 ): void {
-  const [callees, read, type] = results;
-
-  assert.match(callees, /source first · work · export function work\(\): void/);
+  const [outgoing, read, type] = results;
 
   assert.match(
-    callees,
+    outgoing,
+    /source first · work · export function work\(\): void/,
+  );
+
+  assert.match(
+    outgoing,
     /source first · work · export function work\(value: number\): void/,
   );
 
-  assert.match(callees, /source second · work/);
-  assert.doesNotMatch(callees, /undefined|node_modules/);
+  assert.match(outgoing, /source second · work/);
 
-  assert.match(callees, /definitions=1/);
-  assert.match(callees, /local function host\.ts:7/);
-  assert.doesNotMatch(callees, /work function|work .*\.d\.ts/);
+  assert.match(outgoing, /5:\d+ call local · → local host\.ts:7/);
+
+  assert.doesNotMatch(outgoing, /undefined|node_modules/);
   assert.match(read, /source first · value · export const value: number/);
   assert.match(type, /source first · Model/);
 }
@@ -176,13 +178,13 @@ it("renders library sources for calls, reads and types with map/SQL parity", () 
 it("keeps the correct library source on continuation pages", () =>
   withFiles({ "host.ts": SOURCE }, async (root, abs) => {
     const graph = libraryGraph(root, abs["host.ts"]);
-    setCardLimits(graph, { CALLEES_LIST: 1 });
+    setCardLimits(graph, { CONTEXT_OUTGOING_LIST: 1 });
 
     const first = await runCardTool(
       graph,
-      "callees",
+      "context",
       {
-        queries: [{ file: "host.ts", symbol: "host" }],
+        queries: [{ file: "host.ts", symbol: "host", direction: "outgoing" }],
       },
     );
 
@@ -195,26 +197,39 @@ it("keeps the correct library source on continuation pages", () =>
     const next = parseMcpCall(line.slice(5));
     assert.ok(!("error" in next));
 
-    const rest = await runCardTool(
-      graph,
-      next.tool,
-      next.args,
-    );
+    const pages = [first];
+    let page = first;
 
-    assert.match(rest, /source second · work/);
+    while (true) {
+      const tail = page.split("\n").find((row) => row.startsWith("page "));
 
-    assert.match(
-      rest,
-      /source first · work · export function work\(value: number\): void/,
-    );
+      if (!tail) break;
 
-    assert.doesNotMatch(
-      rest,
+      const call = parseMcpCall(tail.slice(5));
+
+      assert.ok(!("error" in call));
+      assert.equal(call.tool, "context");
+      assert.ok(pages.length < 6, "outgoing continuation repeated");
+
+      page = await runCardTool(
+        graph,
+        call.tool,
+        call.args,
+      );
+
+      pages.push(page);
+    }
+
+    for (const overload of [
       /source first · work · export function work\(\): void/,
-    );
+      /source first · work · export function work\(value: number\): void/,
+      /source second · work/,
+    ]) {
+      assert.equal(pages.filter((part) => overload.test(part)).length, 1);
+    }
 
     const changed = libraryGraph(root, abs["host.ts"]);
-    setCardLimits(changed, { CALLEES_LIST: 1 });
+    setCardLimits(changed, { CONTEXT_OUTGOING_LIST: 1 });
 
     const call = changed.factsMap["host.ts"].facts.find(
       (row) => row.role === "call" && row.name === "invoke",

@@ -13,7 +13,6 @@ import {
   replay,
   drain,
   QUERY,
-  PAYLOAD_CHARS,
 } from "./fixture.ts";
 
 it("shares a prepared card within a batch and accepts its token alone or in another batch", () => {
@@ -25,7 +24,7 @@ it("shares a prepared card within a batch and accepts its token alone or in anot
 
     const text = await runCardTool(
       graph,
-      "callees",
+      "context",
       { queries: Array.from({ length: 8 }, () => QUERY) },
     );
 
@@ -51,7 +50,7 @@ it("shares a prepared card within a batch and accepts its token alone or in anot
 
     const otherBatch = await runCardTool(
       graph,
-      "callees",
+      "context",
       { queries: [query, QUERY] },
     );
 
@@ -87,28 +86,40 @@ it("separates original address-page selectors in the prepared-card key", () => {
 });
 
 it("prepares distinct logical address pages and reuses each page's delivery tail", () => {
-  const payload = "x".repeat(PAYLOAD_CHARS / 2);
-
   const sources = {
-    "a.js": "function selected() { first(); second(); }",
-    "first.js": `function first() { return '${payload}FIRST_BODY_END'; }`,
-    "second.js": `function second() { return '${payload}SECOND_BODY_END'; }`,
+    "a.js": "function selected() {}",
+    "first.js": sourceCode("selected();").replace(
+      "function selected()",
+      "function first()",
+    ),
+    "second.js": sourceCode("selected();").replace(
+      "function selected()",
+      "function second()",
+    ),
   };
 
   return withFiles(sources, async (root) => {
     const graph = graphFromSources(root, sources);
 
-    setCardLimits(graph, { CALLEES_LIST: 1 });
+    setCardLimits(graph, { CONTEXT_INCOMING_LIST: 1 });
 
     const before = preparedCardCache.stats();
-    const first = await drain(graph, await initial(graph));
 
-    assert.match(first.text, /FIRST_BODY_END/);
-    assert.doesNotMatch(first.text, /SECOND_BODY_END/);
+    const first = await drain(
+      graph,
+      await initial(graph, {
+        file: "a.js",
+        symbol: "selected",
+        direction: "incoming",
+      }),
+    );
+
+    assert.match(first.text, /^ first\.js:2:3 call selected\b/m);
+    assert.doesNotMatch(first.text, /^ second\.js:2:3 call selected\b/m);
 
     const address = first.text
       .split("\n")
-      .find((line) => line.startsWith("page callees("));
+      .find((line) => line.startsWith("page context("));
 
     assert.ok(address, first.text.slice(-1000));
 
@@ -122,8 +133,9 @@ it("prepares distinct logical address pages and reuses each page's delivery tail
 
     const second = await drain(graph, await replay(graph, request));
 
-    assert.match(second.text, /SECOND_BODY_END/);
-    assert.doesNotMatch(second.text, /FIRST_BODY_END/);
+    assert.match(second.text, /^ second\.js:2:3 call selected\b/m);
+    assert.doesNotMatch(second.text, /^ first\.js:2:3 call selected\b/m);
+    assert.ok(first.pages > 1 && second.pages > 1);
     assert.equal(preparedCardCache.stats().builds - before.builds, 2);
 
     assert.equal(
@@ -148,11 +160,11 @@ it("revalidates a prepared tail when address-page limits change", () => {
 
     const before = preparedCardCache.stats();
 
-    setCardLimits(graph, { CALLEES_LIST: 1 });
+    setCardLimits(graph, { CONTEXT_OUTGOING_LIST: 1 });
 
     assert.match(
       await replay(graph, request),
-      /^view-changed:.*\nrestart callees/,
+      /^view-changed:.*\nrestart context/,
     );
 
     assert.equal(preparedCardCache.stats().builds - before.builds, 1);

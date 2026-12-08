@@ -54,7 +54,7 @@ it("repository grouping matches SQLite output for usage cards and all map sectio
       const maps = indexFromMaps(graphs, { root: "/fixture" });
       const sql = { ...indexFromMaps(sqlGraphs, { root: "/fixture" }), db };
 
-      for (const tool of ["callers", "dead", "map"] as const) {
+      for (const tool of ["context", "dead", "map"] as const) {
         const query =
           tool === "map"
             ? { prefix: "src/area" }

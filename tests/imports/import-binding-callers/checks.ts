@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { callersCard } from "../../../src/mcp-graph/facts-query/card";
+import { contextCard } from "../../../src/mcp-graph/facts-query/card";
 import { graphQuery } from "../../../src/mcp-graph/facts-query";
 import type { QuerySource } from "../../../src/mcp-graph/types";
 
@@ -19,7 +19,7 @@ function assertImportedCallers(
   assert.ok(envelope.sites.length > 0, `${name} has indexed uses`);
   assert.ok(envelope.sites.every((site) => site.role !== "decl"));
 
-  const text = callersCard(src, query);
+  const text = contextCard(src, { ...query, direction: "incoming" });
 
   assert.ok(
     text.split("\n").some((row) => row.startsWith(`source ${source} · `)),

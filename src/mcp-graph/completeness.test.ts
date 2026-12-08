@@ -65,7 +65,7 @@ function consumers(text: string) {
 
     else if (/^[AB]$/.test(line)) repo = line;
 
-    const file = /^\s*(b\d+\.js)(?::|\s|$)/.exec(line)?.[1];
+    const file = /^\s*(?:call [^·]+ · )?(b\d+\.js)(?::|\s|$)/.exec(line)?.[1];
 
     if (file) places.push(`${repo}/${file}`);
   }
@@ -76,7 +76,7 @@ function consumers(text: string) {
 it("keeps one complete selection and two independent continuations in a three-query batch", async () => {
   const graph = project(
     Object.fromEntries(
-      [1, 4, 5].map((count, index) => {
+      [1, 4, 4].map((count, index) => {
         const file = `target${index}.js`;
 
         const target = decl(
@@ -105,11 +105,11 @@ it("keeps one complete selection and two independent continuations in a three-qu
   );
 
   graph.meta.version = "one";
-  setCardLimits(graph, { CALLERS_LIST: 2 });
+  setCardLimits(graph, { CONTEXT_LIST: 2 });
 
   const first = await runCardTool(
     graph,
-    "callers",
+    "context",
     {
       queries: [0, 1, 2].map((index) => ({
         file: `target${index}.js`,
@@ -147,12 +147,12 @@ it("exposes a wholly hidden repository and preserves identical paths across a re
     version: "one",
   });
 
-  setCardLimits(graph, { CALLERS_LIST: 3 });
+  setCardLimits(graph, { CONTEXT_LIST: 3 });
   const query = { file: "a.js", symbol: "foo", repo: "A" };
 
   const first = await runCardTool(
     graph,
-    "callers",
+    "context",
     { queries: [query] },
   );
 
@@ -162,25 +162,28 @@ it("exposes a wholly hidden repository and preserves identical paths across a re
   );
 
   assert.doesNotMatch(first, /^B$/m);
-  const next = pages(first)[0];
+  const combined = consumers(first);
+  let page = pages(first)[0];
 
-  const rest = await runCardTool(
-    graph,
-    next.tool,
-    next.args,
-  );
+  for (let index = 0; page; index++) {
+    assert.ok(index < 3);
 
-  assert.doesNotMatch(rest, /^selection\b/m);
+    const rest = await runCardTool(
+      graph,
+      page.tool,
+      page.args,
+    );
 
-  assert.equal(pages(rest).length, 0);
+    combined.push(...consumers(rest));
+    page = pages(rest)[0];
+  }
 
   const all = await runCardTool(
     graph,
-    "callers",
+    "context",
     { queries: [{ ...query, more: "all" }] },
   );
 
-  const combined = [...consumers(first), ...consumers(rest)];
   assert.equal(new Set(combined).size, 8);
   assert.deepEqual(combined.sort(), consumers(all).sort());
 });
@@ -196,11 +199,11 @@ it("bounds repository progress metadata without hiding the number of unlisted re
     { root: "/fixture", version: "one" },
   );
 
-  setCardLimits(graph, { CALLERS_LIST: 1 });
+  setCardLimits(graph, { CONTEXT_LIST: 1 });
 
   const first = await runCardTool(
     graph,
-    "callers",
+    "context",
     { queries: [{ file: "a.js", symbol: "foo", repo: "A" }] },
   );
 
@@ -213,7 +216,7 @@ it("bounds repository progress metadata without hiding the number of unlisted re
   assert.ok(progress.length < 650);
 });
 
-it("uses the same all-role and repository-aware counts as the callers selection", async () => {
+it("keeps all indexed direct roles across repositories", async () => {
   const graph = indexFromMaps([usageGraph("one"), usageGraph("two")], {
     root: "/fixture",
     version: "one",
@@ -221,13 +224,17 @@ it("uses the same all-role and repository-aware counts as the callers selection"
 
   const text = await runCardTool(
     graph,
-    "callers",
+    "context",
     { queries: [{ file: "a.js", symbol: "foo", repo: "one" }] },
   );
 
-  assert.match(text, /^callers=6 files=4$/m);
+  assert.match(text, /^incoming 6 files=\d+$/m);
   assert.doesNotMatch(text, /^selection\b/m);
-  assert.match(text, /testCall=2/);
+
+  assert.equal(
+    (text.match(/^ +[^\n]*test\.js:\d+ call foo/gm) ?? []).length,
+    2,
+  );
 });
 
 it("find and dead preserve full multi-repository selections across hidden-repository boundaries", async () => {
@@ -324,7 +331,7 @@ it("interleaves independent map scopes and all starts every section from zero", 
 
   assert.doesNotMatch(d1, /^selection "doors"/m);
 
-  assert.doesNotMatch(d1, /selection ·|neighbors|inside|hotspot|open callers/);
+  assert.doesNotMatch(d1, /selection ·|neighbors|inside|hotspot|open context/);
 
   const n1 = await runCardTool(
     graph,
@@ -389,7 +396,7 @@ it("rejects unsupported continuation actions and keeps valid legacy map offsets"
   assert.match(
     await runCardTool(
       graph,
-      "callers",
+      "context",
       {
         queries: [
           { file: "src/area/a.js", repo: "one", more: "ignored-file.js" },
@@ -434,24 +441,24 @@ it("delivers exact addresses for oversized same-line sites and removes the final
     );
 
     graph.meta.version = "one";
-    setCardLimits(graph, { CALLERS_LIST: 1 });
+    setCardLimits(graph, { CONTEXT_LIST: 1 });
 
     const first = await runCardTool(
       graph,
-      "callers",
+      "context",
       { queries: [{ file: "a.js", symbol: "foo" }] },
     );
 
-    assert.match(first, /^b.js:1:1 call foo/m);
+    assert.match(first, /^ b\.js:1:1 call foo$/m);
     assert.doesNotMatch(first, /truncated|context limited/);
-    assert.ok(first.includes("x".repeat(70_000)));
+    assert.match(first, /x{70000}/);
     assert.match(first, /^selection 0\+1\/2 partial/m);
 
     assert.ok(
       (
         await deliverCardTool(
           graph,
-          "callers",
+          "context",
           {
             queries: [{ file: "a.js", symbol: "foo" }],
           },
@@ -468,11 +475,13 @@ it("delivers exact addresses for oversized same-line sites and removes the final
     );
 
     assert.doesNotMatch(rest, /truncated|context limited/);
-    assert.ok(rest.includes("y".repeat(70_000)));
+    assert.match(rest, /y{70000}/);
     assert.doesNotMatch(rest, /^selection\b/m);
 
     const locations = [first, rest].flatMap((text) =>
-      [...text.matchAll(/^b.js:1:(\d+) call foo/gm)].map((match) => match[1]),
+      [...text.matchAll(/^ b\.js:1:(\d+) call foo$/gm)].map(
+        (match) => match[1],
+      ),
     );
 
     assert.equal(new Set(locations).size, 2);
@@ -502,12 +511,16 @@ it("oversized optional callee names do not make their addresses inaccessible", a
 
   const text = await runCardTool(
     graph,
-    "callees",
+    "context",
     { queries: [{ file: "host.js", symbol: "host" }] },
   );
 
   assert.doesNotMatch(text, /^addresses-only:/);
-  assert.ok(text.includes(`host.js:2 call ${"x".repeat(70_000)}`));
+
+  assert.ok(
+    text.includes(`host.js:2 call ${"x".repeat(70_000)} · unresolved · host:1`),
+  );
+
   assert.doesNotMatch(text, /^selection\b/m);
   assert.equal(pages(text).length, 0);
 });

@@ -29,7 +29,7 @@ it("keeps source text byte-for-byte in flat numbered blocks under repository hea
 
     const text = await collectDelivery(
       graph,
-      "callees",
+      "context",
       {
         queries: [{ repo: "app", file: "a.js", symbol: "selected" }],
       },
@@ -46,23 +46,23 @@ it("keeps source text byte-for-byte in flat numbered blocks under repository hea
 
     assert.doesNotMatch(text, /^selection\b/m);
     assert.doesNotMatch(text, /^\s+\[SOURCE\]|^\d+-\d+$/m);
-    assert.match(text, /^calls=0$/m);
-    assert.ok(text.split("\n")[0]?.includes("value = 'a  b'"));
+    assert.match(text, /^outgoing 0$/m);
+    assert.ok(text.split("\n")[1]?.includes("value = 'a  b'"));
   });
 });
 
 it("omits complete selection summaries independently in a mixed batch", async () => {
   const graph = graphFromSources("/missing", {
-    "a.js": "function selected() {}\nselected();",
+    "a.js": "function selected() {}\nselected();\nfunction unused() {}",
   });
 
   const text = await runCardTool(
     graph,
-    "callers",
+    "context",
     {
       queries: [
         { file: "a.js", symbol: "selected" },
-        { file: "a.js", symbol: "missing" },
+        { file: "a.js", symbol: "unused" },
       ],
     },
   );
@@ -70,6 +70,6 @@ it("omits complete selection summaries independently in a mixed batch", async ()
   assert.match(text, /^\[1\]\n/m);
   assert.match(text, /^\[2\]\n/m);
   assert.doesNotMatch(text, /^selection\b/m);
-  assert.match(text, /^fanIn=0 fanOut=0 testCall=0 fragilityCallers=0$/m);
-  assert.match(text, /^callers=1 files=1$/m);
+  assert.match(text, /^incoming 0 files=\d+$/m);
+  assert.match(text, /^incoming 1 files=\d+$/m);
 });

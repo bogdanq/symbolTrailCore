@@ -6,7 +6,12 @@ import { project } from "../facts-query/card/fixture.ts";
 import type { QuerySource } from "../types.ts";
 
 export const PAYLOAD_CHARS = 64 * 1024;
-export const QUERY = { file: "a.js", symbol: "selected" };
+
+export const QUERY = {
+  file: "a.js",
+  symbol: "selected",
+  direction: "outgoing",
+};
 
 type Request = { tool: string; args: Record<string, unknown> };
 
@@ -98,7 +103,7 @@ export function initial(
 ) {
   return runCardTool(
     graph,
-    "callees",
+    "context",
     { queries: [query] },
   );
 }

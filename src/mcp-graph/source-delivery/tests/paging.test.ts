@@ -10,8 +10,8 @@ it("does not mark a partly delivered long line and replays frozen projected page
     { "a.js": source },
     async ({ request, replay, finish }) => {
       const query = { file: "a.js", symbol: "selected" };
-      const first = await request("callees", query);
-      const repeated = await request("callees", query);
+      const first = await request("context", query);
+      const repeated = await request("context", query);
       const next = nextRequest(repeated);
 
       assert.deepEqual(Object.keys(next.args), ["queries"]);
@@ -28,7 +28,7 @@ it("does not mark a partly delivered long line and replays frozen projected page
         /LONG_LINE_END/,
       );
 
-      const covered = await request("callees", query);
+      const covered = await request("context", query);
 
       assert.doesNotMatch(covered, /LONG_LINE_END|x{100}/);
       assert.match(covered, /context already delivered 1-3/);
@@ -41,11 +41,11 @@ it("deduplicates source through all-selector continuations and retains undeliver
 
   return withSourceSession({ "a.js": source }, async ({ request, finish }) => {
     const query = { file: "a.js", symbol: "selected" };
-    const first = await request("callees", query);
+    const first = await request("context", query);
     assert.deepEqual(Object.keys(nextRequest(first).args), ["queries"]);
 
     const allQuery = { ...query, more: "all" };
-    const all = await request("callees", allQuery);
+    const all = await request("context", allQuery);
     assert.deepEqual(Object.keys(nextRequest(all).args), ["queries"]);
 
     const completed = await finish(all);
@@ -54,25 +54,30 @@ it("deduplicates source through all-selector continuations and retains undeliver
     assert.doesNotMatch(completed, /^\s*1 function selected/m);
     assert.match(completed, /context already delivered 1/);
 
-    const repeated = await request("callees", allQuery);
+    const repeated = await request("context", allQuery);
 
     assert.doesNotMatch(repeated, /PAYLOAD_END|x{100}/);
     assert.match(repeated, /context already delivered 1-3/);
   });
 });
 
-it("does not claim unreceived locations when identical snippets are packed across delivery pages", () => {
-  const source = [
-    "function a() {}",
-    ...Array.from({ length: 1000 }, () => "a();"),
-  ].join("\n");
+it("does not claim selected source after an incomplete relation delivery", () => {
+  const sources = {
+    "a.js": "function a() { return 'SELECTED_BODY'; }",
+    ...Object.fromEntries(
+      Array.from({ length: 400 }, (_, index) => [
+        `consumer-${index}.js`,
+        "a();",
+      ]),
+    ),
+  };
 
-  return withSourceSession({ "a.js": source }, async ({ request }) => {
+  return withSourceSession(sources, async ({ request }) => {
     const query = { file: "a.js", symbol: "a" };
 
     const first = await request(
-      "callers",
-      query,
+      "context",
+      { ...query, more: "all" },
       ...Array.from({ length: 7 }, () => ({ file: "absent.js" })),
     );
 
@@ -82,9 +87,11 @@ it("does not claim unreceived locations when identical snippets are packed acros
       .trimEnd();
 
     assert.ok(part(firstBlock).next);
+    assert.doesNotMatch(firstBlock, /SELECTED_BODY/);
 
-    const nextQuery = await request("callers", query);
+    const nextQuery = await request("context", query);
 
-    assert.match(nextQuery, /a\(\);/);
+    assert.match(nextQuery, /^1 .*SELECTED_BODY/m);
+    assert.doesNotMatch(nextQuery, /context already delivered/);
   });
 });

@@ -1,8 +1,11 @@
 /** Сбор проверенных тел и контекста привязок с общим покрытием карточки. */
-import type { DeclRow, QuerySource } from "../../../../types.ts";
+import { sourcePosition } from "../../../../snippet.ts";
+import type { DeclRow, FactSite, QuerySource } from "../../../../types.ts";
 import { bindingRanges } from "../bindings.ts";
+import { positionOf } from "../column.ts";
 import {
   currentSourceFrame,
+  sourceCovered,
   sourceFileKey,
   withCardSources,
   type SourceFrame,
@@ -15,6 +18,10 @@ import {
 } from "./declaration.ts";
 
 export type SourceOptions = {
+  includeDeclaration?: DeclRow;
+  callSites?: readonly FactSite[];
+  rankDeclaration?: (row: DeclRow) => number;
+  rankFile?: (file: Pick<DeclRow, "file" | "repo">) => number;
   exclude?: (target: Pick<DeclRow, "file" | "repo">) => boolean;
   omitted?: (
     row: Pick<DeclRow, "file" | "repo"> & { start?: number; end?: number },
@@ -27,7 +34,10 @@ function verifiedDeclaration(
   row: DeclRow,
   options: SourceOptions,
 ): CurrentDeclaration | undefined {
-  if (!["function", "method", "class"].includes(row.fact.declKind ?? ""))
+  if (
+    row !== options.includeDeclaration &&
+    !["function", "method", "class"].includes(row.fact.declKind ?? "")
+  )
     return undefined;
 
   const current = currentDeclaration(src, row);
@@ -39,6 +49,47 @@ function verifiedDeclaration(
   }
 
   return current;
+}
+
+/** Место без тела родителя использует тот же учёт строк, что и определения. */
+function collectCallSources(
+  src: QuerySource,
+  sites: readonly FactSite[],
+  frame: SourceFrame,
+): SourceBlock[] {
+  const blocks: SourceBlock[] = [];
+
+  for (const site of sites) {
+    if (site.role !== "call" || sourceCovered(site)) continue;
+
+    const position = positionOf(src, site);
+
+    if (position.line == null || position.column == null) continue;
+
+    const file = readSourceFile(src, site);
+
+    if (!file) continue;
+
+    const start =
+      site.call_start == null
+        ? undefined
+        : sourcePosition(file.absolute, site.call_start)?.line;
+
+    const end =
+      site.call_end == null
+        ? undefined
+        : sourcePosition(file.absolute, site.call_end - 1)?.line;
+
+    blocks.push(
+      ...appendSource(
+        frame,
+        file,
+        { start: start ?? position.line, end: end ?? position.line },
+      ),
+    );
+  }
+
+  return blocks;
 }
 
 function selectedDeclarations(
@@ -55,6 +106,8 @@ function selectedDeclarations(
 
   return [...unique.values()].sort(
     (a, b) =>
+      (options.rankDeclaration?.(a) ?? 0) -
+        (options.rankDeclaration?.(b) ?? 0) ||
       sourceFileKey(a).localeCompare(sourceFileKey(b)) ||
       (a.fact.span_start ?? 0) - (b.fact.span_start ?? 0) ||
       (b.fact.span_end ?? 0) - (a.fact.span_end ?? 0),
@@ -142,6 +195,11 @@ export function collectSources(
       contextual,
       frame,
       options,
+    ),
+    ...collectCallSources(
+      src,
+      options.callSites ?? [],
+      frame,
     ),
   );
 

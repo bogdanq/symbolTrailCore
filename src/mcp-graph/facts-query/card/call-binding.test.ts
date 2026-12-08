@@ -196,32 +196,24 @@ for (const extension of ["js", "ts"]) {
 
           const aliasCard = await runCardTool(
             src,
-            "callers",
+            "context",
             {
-              queries: [{ file, symbol: "a" }],
+              queries: [{ file, symbol: "a", direction: "incoming" }],
             },
           );
 
           const workCard = await runCardTool(
             src,
-            "callers",
+            "context",
             {
-              queries: [{ file, symbol: "work" }],
+              queries: [{ file, symbol: "work", direction: "incoming" }],
             },
           );
 
-          assert.match(aliasCard, /callers=2/);
-
-          assert.equal(
-            aliasCard.split("\n").filter((line) => line.startsWith("binding "))
-              .length,
-            0,
-          );
-
-          assert.deepEqual(
-            workCard.split("\n").filter((line) => line.startsWith("binding ")),
-            [`binding a ${file}:2:7`],
-          );
+          assert.match(aliasCard, /^incoming 2 files=1$/m);
+          assert.match(aliasCard, /^ +[\d:]+ [\d:]+ call a\b/m);
+          assert.ok(workCard.includes(`binding a ${file}:2:7`), workCard);
+          assert.match(workCard, /^incoming [3-9]\d* files=1$/m);
 
           const usage = graphQuery(src, {
             file,
@@ -255,7 +247,7 @@ for (const extension of ["js", "ts"]) {
     );
   });
 
-  it(`shows only selected call-binding addresses when the indexed parent body cannot be verified (${extension})`, async () => {
+  it(`keeps the selected binding and exact call site when the indexed parent body cannot be verified (${extension})`, async () => {
     const target = `target.${extension}`;
     const consumer = `consumer.${extension}`;
 
@@ -329,51 +321,63 @@ export function run() {
             `binding b ${consumer}:3:7`,
           ]);
 
-          setCardLimits(src, { CALLEES_LIST: 1, CALLERS_LIST: 4 });
+          setCardLimits(src, {
+            CONTEXT_OUTGOING_LIST: 1,
+            CONTEXT_INCOMING_LIST: 4,
+          });
 
-          const callees = await runCardTool(
+          const outgoing = await runCardTool(
             src,
-            "callees",
+            "context",
             {
-              queries: [{ file: consumer, symbol: "run" }],
+              queries: [
+                { file: consumer, symbol: "run", direction: "outgoing" },
+              ],
             },
           );
 
-          const callers = await runCardTool(
+          const incoming = await runCardTool(
             src,
-            "callers",
+            "context",
             {
-              queries: [{ file: target, symbol: "work" }],
+              queries: [
+                { file: target, symbol: "work", direction: "incoming" },
+              ],
             },
           );
 
-          for (const card of [callees, callers]) {
-            assert.deepEqual(
-              card.split("\n").filter((line) => line.startsWith("binding ")),
-              [`binding a ${consumer}:2:7`],
-            );
+          assert.ok(outgoing.includes(`binding a ${consumer}:2:7`), outgoing);
 
-            assert.ok(!card.includes(`binding b ${consumer}`));
-          }
+          assert.ok(!outgoing.includes(`binding b ${consumer}:3:7`), outgoing);
+
+          assert.doesNotMatch(outgoing, /^\[SOURCE\]/m);
+          assert.match(outgoing, /consumer\.[jt]s:5:3 call a\b/);
+          assert.doesNotMatch(outgoing, /function raw/);
+          assert.match(incoming, /^incoming \d+ files=\d+$/m);
 
           const all = await runCardTool(
             src,
-            "callees",
+            "context",
             {
-              queries: [{ file: consumer, symbol: "run", more: "all" }],
+              queries: [
+                {
+                  file: consumer,
+                  symbol: "run",
+                  direction: "outgoing",
+                  more: "all",
+                },
+              ],
             },
           );
 
-          assert.deepEqual(
-            all.split("\n").filter((line) => line.startsWith("binding ")),
-            [`binding a ${consumer}:2:7`, `binding b ${consumer}:3:7`],
-          );
+          assert.ok(all.includes(`binding a ${consumer}:2:7`), all);
+          assert.ok(all.includes(`binding b ${consumer}:3:7`), all);
         }
       },
     );
   });
 
-  it(`omits call-binding pointers when source already supplies the declaration (${extension})`, async () => {
+  it(`keeps both target and binding addresses alongside the selected source (${extension})`, async () => {
     const file = `entry.${extension}`;
 
     await withIndexedSources(
@@ -385,17 +389,15 @@ export function run() {
         for (const src of sources) {
           const card = await runCardTool(
             src,
-            "callees",
+            "context",
             {
-              queries: [{ file, symbol: "run" }],
+              queries: [{ file, symbol: "run", direction: "both" }],
             },
           );
 
-          assert.match(card, /2 const a = work;/);
-
-          assert.ok(
-            !card.split("\n").some((line) => line.startsWith("binding ")),
-          );
+          assert.ok(card.includes(`→ work ${file}:1:`), card);
+          assert.ok(card.includes(`· binding a ${file}:2:`), card);
+          assert.match(card, /3 export function run\(\) \{ a\(\); \}/);
         }
       },
     );

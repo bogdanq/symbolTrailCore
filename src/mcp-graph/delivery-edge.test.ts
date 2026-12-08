@@ -162,7 +162,7 @@ it("splits a long Unicode source line without losing or breaking a code point", 
     );
 
     const parts = await chain(graph, {
-      tool: "callees",
+      tool: "context",
       args: { queries: [{ file: "a.js", symbol: "candidate" }] },
     });
 
@@ -195,13 +195,13 @@ it("replays a batch delivery tail alone or in a different batch without changing
 
     const batch = await runCardTool(
       graph,
-      "callees",
+      "context",
       {
         queries: Array.from({ length: 8 }, () => query),
       },
     );
 
-    assert.ok(batch.length <= 16_000);
+    assert.ok(batch.length <= 8 * 11_000);
 
     const first = batch
       .split(/^\[2\]\n/m)[0]!
@@ -219,7 +219,7 @@ it("replays a batch delivery tail alone or in a different batch without changing
 
     const expected = await collectDelivery(
       graph,
-      "callees",
+      "context",
       { queries: [query] },
     );
 
@@ -246,7 +246,7 @@ it("replays a batch delivery tail alone or in a different batch without changing
 
     const resumedBatch = await collectDelivery(
       graph,
-      "callees",
+      "context",
       {
         queries: [resumedQuery, { file: "empty.js", symbol: "candidate" }],
       },
@@ -279,7 +279,7 @@ it("rejects malformed and nested delivery cursors and restarts a tail used for a
 
     const first = await runCardTool(
       graph,
-      "callees",
+      "context",
       { queries: [{ file: "a.js", symbol: "candidate" }] },
     );
 
@@ -307,7 +307,7 @@ it("rejects malformed and nested delivery cursors and restarts a tail used for a
     ]) {
       const result = await runCardTool(
         graph,
-        "callees",
+        "context",
         {
           queries: [{ ...query, more }],
         },
@@ -322,19 +322,19 @@ it("rejects malformed and nested delivery cursors and restarts a tail used for a
 
     const changed = await runCardTool(
       graph,
-      "callees",
+      "context",
       {
         queries: [{ ...query, file: "other.js" }],
       },
     );
 
-    assert.match(changed, /^view-changed:.*\nrestart callees/);
+    assert.match(changed, /^view-changed:.*\nrestart context/);
     assert.doesNotMatch(changed, /page:3\./);
   });
 });
 
-it("delivers several address footers across a consistently small batch budget without stalling", async () => {
-  const prefix = "src/" + "long-area-".repeat(16);
+it("delivers several address footers across batched responses without stalling", async () => {
+  const prefix = "src/" + "long-area-".repeat(220);
   const file = `${prefix}/a.js`;
 
   const graphs = ["A", "B", "C", "D", "E"].map((repo) => {
@@ -412,7 +412,7 @@ it("delivers several address footers across a consistently small batch budget wi
       },
     );
 
-    assert.ok(batch.length <= 16_000, String(batch.length));
+    assert.ok(batch.length <= 8 * 11_000, String(batch.length));
     assert.doesNotMatch(batch, /response-too-large|view-changed/);
 
     const first = batch

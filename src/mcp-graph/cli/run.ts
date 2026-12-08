@@ -9,7 +9,7 @@ const server = packaged ? "symboltrail mcp" : "npm run mcp";
 
 const USAGE = `SymbolTrail MCP CLI, один вызов (тот же текст, что tool):
 
-  ${query} 'callees({ queries: [{ file: "a.js", symbol: "foo" }] })'
+  ${query} 'context({ queries: [{ file: "a.js", symbol: "foo" }] })'
   ${query} 'find({ queries: [{ q: "reject empty" }] })'
   ${query} 'find({ queries: [{ name: "foo" }, { name: "bar" }] })'
   ${query} 'cycles({ queries: [{}] })'

@@ -6,7 +6,7 @@ import { createJavascriptPack } from "../../../code-index/lang";
 import { openIndex, writeRepo } from "../../../sqlite/store";
 import { graphFromMaps } from "../../load";
 import type { GraphData, LoadedIndex } from "../../types";
-import { mapsOf, sqlIndex } from "./callers/sql-fixture";
+import { mapsOf, sqlIndex } from "./context/sql-fixture";
 import { withFiles } from "./fixture";
 
 export function withIndexedSource(

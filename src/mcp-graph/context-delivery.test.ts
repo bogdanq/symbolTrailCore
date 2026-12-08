@@ -81,7 +81,7 @@ it(
     fs.writeFileSync(path.join(root, "package.json"), '{"type":"module"}');
 
     const markers = Array.from(
-      { length: 48 },
+      { length: 34 },
       (_, index) => `PAYLOAD_${String(index).padStart(3, "0")}_END`,
     );
 
@@ -129,7 +129,7 @@ it(
     env.FILEGRAPH_SET = "fixture";
 
     const initial: CardCall = {
-      tool: "callees",
+      tool: "context",
       args: {
         queries: [
           { file: "candidates.js", symbol: "candidates", repo: "fixture" },
@@ -254,7 +254,7 @@ it(
       )[0]!;
 
       const malformedCall: CardCall = {
-        tool: "callees",
+        tool: "context",
         args: { queries: [{ ...staleQuery, more: "page:3.broken" }] },
       };
 
@@ -283,7 +283,7 @@ it(
         sourceChanged.stderr,
       );
 
-      assert.match(sourceChanged.stdout, /^view-changed:.*\nrestart callees/);
+      assert.match(sourceChanged.stdout, /^view-changed:.*\nrestart context/);
       assert.equal(await stdio(firstTail), sourceChanged.stdout.trimEnd());
 
       fs.writeFileSync(absolute, code);
@@ -305,7 +305,7 @@ it(
 
       assert.match(
         publicationChanged.stdout,
-        /^view-changed:.*\nrestart callees/,
+        /^view-changed:.*\nrestart context/,
       );
 
       assert.equal(await stdio(firstTail), publicationChanged.stdout.trimEnd());

@@ -32,44 +32,43 @@ function graphFromSources(root: string, sources: Record<string, string>) {
   return project(files, root);
 }
 
-for (const tool of ["callers", "callees"] as const) {
-  it(`delivers every verified source range in ${tool}`, () => {
-    const sources = {
-      "target.js": "function target() { return 1; }\n",
-      "uses.js":
-        "function first() { target(); }\n\nfunction second() { target(); }\n",
-      "host.js": "function host() { first(); second(); }\n",
+it("delivers verified consumer source ranges through incoming context", () => {
+  const sources = {
+    "target.js": "function target() { return 1; }\n",
+    "uses.js":
+      "function first() { target(); }\n\nfunction second() { target(); }\n",
+    "host.js": "function host() { first(); second(); }\n",
+  };
+
+  return withFiles(sources, async (root) => {
+    const graph = graphFromSources(root, sources);
+
+    const query = {
+      file: "target.js",
+      symbol: "target",
+      direction: "incoming",
     };
 
-    return withFiles(sources, async (root) => {
-      const graph = graphFromSources(root, sources);
+    const text = await runCardTool(
+      graph,
+      "context",
+      { queries: [query] },
+    );
 
-      const query =
-        tool === "callers"
-          ? { file: "target.js", symbol: "target" }
-          : { file: "host.js", symbol: "host" };
+    assert.deepEqual(sourceRanges(text, "uses.js"), [
+      "source uses.js:1-1",
+      "source uses.js:3-3",
+    ]);
 
-      const text = await runCardTool(
-        graph,
-        tool,
-        { queries: [query] },
-      );
+    assert.equal((text.match(/^\[SOURCE\] uses\.js$/gm) ?? []).length, 1);
 
-      assert.deepEqual(sourceRanges(text, "uses.js"), [
-        "source uses.js:1-1",
-        "source uses.js:3-3",
-      ]);
+    assert.equal((text.match(/^1 function first\(\)/gm) ?? []).length, 1);
 
-      assert.equal((text.match(/^\[SOURCE\] uses\.js$/gm) ?? []).length, 1);
+    assert.equal((text.match(/^3 function second\(\)/gm) ?? []).length, 1);
 
-      assert.equal((text.match(/^1 function first\(\)/gm) ?? []).length, 1);
-
-      assert.equal((text.match(/^3 function second\(\)/gm) ?? []).length, 1);
-
-      assert.doesNotMatch(text, /source-omitted|context limited/);
-    });
+    assert.doesNotMatch(text, /source-omitted|context limited/);
   });
-}
+});
 
 it("delivers an outer source once when nested consumers share its lines", () => {
   const sources = {
@@ -89,8 +88,12 @@ it("delivers an outer source once when nested consumers share its lines", () => 
 
     const text = await runCardTool(
       graph,
-      "callers",
-      { queries: [{ file: "target.js", symbol: "target" }] },
+      "context",
+      {
+        queries: [
+          { file: "target.js", symbol: "target", direction: "incoming" },
+        ],
+      },
     );
 
     assert.deepEqual(sourceRanges(text, "uses.js"), ["source uses.js:1-6"]);
@@ -106,7 +109,7 @@ it("delivers an outer source once when nested consumers share its lines", () => 
   });
 });
 
-it("inherits the callers repository across usage and imported source blocks", () => {
+it("inherits the incoming repository across usage and imported source blocks", () => {
   const sources = {
     "target.js": "export function target() { return 1; }\n",
     "uses.js": [
@@ -126,15 +129,24 @@ it("inherits the callers repository across usage and imported source blocks", ()
 
     const text = await runCardTool(
       graph,
-      "callers",
-      { queries: [{ repo: "app", file: "target.js", symbol: "target" }] },
+      "context",
+      {
+        queries: [
+          {
+            repo: "app",
+            file: "target.js",
+            symbol: "target",
+            direction: "incoming",
+          },
+        ],
+      },
     );
 
-    assert.match(text, /^target\s+target\.js:1:.* repo app\s+/);
-    assert.match(text, /callers=2 files=1/);
+    assert.match(text, /^context target\s+target\.js:1:.* repo app\s+/);
+    assert.match(text, /incoming 2 files=1/);
 
     assert.equal(
-      (text.match(/\bapp\b/g) ?? []).length,
+      (text.match(/^ ?repo app$/gm) ?? []).length,
       2,
       text,
     );
@@ -182,11 +194,12 @@ it("keeps complete source scopes separate for identical paths and repeated queri
       repo,
       file: "target.js",
       symbol: "target",
+      direction: "incoming",
     }));
 
     const text = await runCardTool(
       graph,
-      "callers",
+      "context",
       { queries },
     );
 
@@ -201,7 +214,7 @@ it("keeps complete source scopes separate for identical paths and repeated queri
       ]);
 
       assert.equal(
-        (block.match(new RegExp(`\\brepo ${repos[index]}\\b`, "g")) ?? [])
+        (block.match(new RegExp(`^ ?repo ${repos[index]}$`, "gm")) ?? [])
           .length,
         2,
         block,
@@ -214,7 +227,7 @@ it("keeps complete source scopes separate for identical paths and repeated queri
   });
 });
 
-it("groups callers and their complete sources under one scope per repository", () => {
+it("groups incoming links and their complete sources under one scope per repository", () => {
   const sources = {
     "target.js": "function target() { return 1; }\n",
     "uses.js":
@@ -242,11 +255,20 @@ it("groups callers and their complete sources under one scope per repository", (
 
     const text = await runCardTool(
       graph,
-      "callers",
-      { queries: [{ repo: "left", file: "target.js", symbol: "target" }] },
+      "context",
+      {
+        queries: [
+          {
+            repo: "left",
+            file: "target.js",
+            symbol: "target",
+            direction: "incoming",
+          },
+        ],
+      },
     );
 
-    assert.match(text, /callers=4 files=2/);
+    assert.match(text, /incoming 4 files=2/);
 
     const boundary = text.indexOf("\nrepo right\n");
 
@@ -269,14 +291,14 @@ it("groups callers and their complete sources under one scope per repository", (
     assert.equal((foreign.match(/^\[SOURCE\] uses\.js$/gm) ?? []).length, 1);
 
     assert.equal(
-      (text.match(/\bleft\b/g) ?? []).length,
+      (text.match(/^ ?repo left$/gm) ?? []).length,
       2,
       text,
     );
 
     assert.equal(
-      (text.match(/\bright\b/g) ?? []).length,
-      1,
+      (text.match(/^ ?repo right$/gm) ?? []).length,
+      2,
       text,
     );
 
@@ -299,22 +321,25 @@ it("delivers every source range from a long consumer list through bounded tails"
 
   return withFiles(sources, async (root) => {
     const graph = graphFromSources(root, sources);
-    const args = { queries: [{ file: "target.js", symbol: "target" }] };
+
+    const args = {
+      queries: [{ file: "target.js", symbol: "target", direction: "incoming" }],
+    };
 
     const partial = await deliverCardTool(
       graph,
-      "callers",
+      "context",
       args,
     );
 
     assert.ok(partial.length <= 16_000);
     assert.match(partial, /^delivery .*partial/m);
-    assert.match(partial, /^page callers/m);
+    assert.match(partial, /^page context/m);
     assert.doesNotMatch(partial, /source-omitted|context limited/);
 
     const text = await runCardTool(
       graph,
-      "callers",
+      "context",
       args,
     );
 

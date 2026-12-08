@@ -45,7 +45,7 @@ it("map: retains identical paths from different repositories and scoped transiti
   );
 
   assert.doesNotMatch(text, /fanIn=2/);
-  assert.match(text, /open callers.*repo: "one"/);
+  assert.match(text, /open context\(.*repo: "one".*direction: "incoming"/);
 
   const scoped = await runCardTool(
     index,

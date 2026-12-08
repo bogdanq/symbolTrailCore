@@ -7,50 +7,45 @@ import { setCardLimits } from "../shared/limits.ts";
 import { parseMcpCall } from "../../../cli/parse-call.ts";
 import { repoHeaders, usageGraph } from "./fixture.ts";
 
-for (const tool of ["callers", "find"] as const) {
-  it(`${tool}: groups calls, reads and tests under each repository once`, async () => {
-    const index = indexFromMaps([usageGraph("one"), usageGraph("two")], {
-      root: "/fixture",
-    });
+it("context groups calls, reads and tests under each repository once", async () => {
+  const index = indexFromMaps([usageGraph("one"), usageGraph("two")], {
+    root: "/fixture",
+  });
 
-    const query =
-      tool === "find"
-        ? { file: "a.js", name: "foo", repo: "one" }
-        : { file: "a.js", symbol: "foo", repo: "one" };
+  const text = await runCardTool(
+    index,
+    "context",
+    {
+      queries: [
+        { file: "a.js", symbol: "foo", repo: "one", direction: "incoming" },
+      ],
+    },
+  );
 
-    const text = await runCardTool(
-      index,
-      tool,
-      { queries: [query] },
-    );
-
-    for (const repo of ["one", "two"]) {
-      assert.equal(
-        repoHeaders(text, repo),
-        1,
-        text,
-      );
-    }
-
+  for (const repo of ["one", "two"]) {
     assert.equal(
-      (text.match(/\bone\b/g) ?? []).length,
-      2,
+      repoHeaders(text, repo),
+      1,
       text,
     );
+  }
 
-    assert.match(text, /^foo\s+a\.js:1 repo one\s+/);
+  assert.equal(
+    (text.match(/\bone\b/g) ?? []).length,
+    2,
+    text,
+  );
 
-    const two = text.slice(text.indexOf("\nrepo two\n"));
+  assert.match(text, /^context foo a\.js:1 repo one$/m);
+  assert.match(text, /^incoming 6 files=4$/m);
 
-    assert.match(two, /b\.js:2 call foo/);
-    assert.match(two, /read 1/);
-    assert.match(two, /b\.js:3 read/);
-    assert.match(two, /b\.test\.js:2/);
-    assert.match(two, /test 1 call/);
-  });
-}
+  assert.match(
+    text,
+    /^ repo two\n  b\.js\n   2 call foo\n   3 read foo\n\n  test 1 call\n   b\.test\.js:2 call foo$/m,
+  );
+});
 
-it("callers: groups a foreign binding even when its repository has no consumers", async () => {
+it("context keeps the address of a foreign binding without consumers in its repository", async () => {
   const target = decl(
     "target.js",
     "target",
@@ -99,14 +94,26 @@ it("callers: groups a foreign binding even when its repository has no consumers"
 
   const text = await runCardTool(
     graph,
-    "callers",
-    { queries: [{ repo: "library", file: "target.js", symbol: "target" }] },
+    "context",
+    {
+      queries: [
+        {
+          repo: "library",
+          file: "target.js",
+          symbol: "target",
+          direction: "incoming",
+        },
+      ],
+    },
   );
 
-  assert.match(text, /^target\s+target\.js:1 repo library\s+/);
-  assert.match(text, /callers=1 files=1/);
-  assert.match(text, /^repo app\n\s+use\.js:1 call handler/m);
-  assert.match(text, /^repo bindings\n binding handler binding\.js:1$/m);
+  assert.match(text, /^context target target\.js:1 repo library\nfunction$/m);
+  assert.match(text, /^incoming 1 files=1$/m);
+
+  assert.match(
+    text,
+    /^ repo app\n  use\.js:1 call handler · binding handler binding\.js:1 repo bindings$/m,
+  );
 
   assert.equal(
     (text.match(/\bbindings\b/g) ?? []).length,
@@ -117,7 +124,7 @@ it("callers: groups a foreign binding even when its repository has no consumers"
   assert.doesNotMatch(text, /^library$/m);
 });
 
-it("callers: preserves repository counts and categories without prioritizing calls on a capped page", async () => {
+it("context continues distinct calls, reads and tests across repository pages", async () => {
   const graphs = ["one", "two"].map((repo) => {
     const graph = usageGraph(repo);
     const origin = graph.factsMap["b.js"]!.facts[0]!.origin;
@@ -144,36 +151,26 @@ it("callers: preserves repository counts and categories without prioritizing cal
 
   const index = indexFromMaps(graphs, { root: "/fixture" });
 
-  setCardLimits(index, { CALLERS_LIST: 5 });
+  setCardLimits(index, { CONTEXT_INCOMING_LIST: 5 });
 
   const text = await runCardTool(
     index,
-    "callers",
+    "context",
     {
-      queries: [{ file: "a.js", symbol: "foo", repo: "one" }],
+      queries: [
+        { file: "a.js", symbol: "foo", repo: "one", direction: "incoming" },
+      ],
     },
   );
 
-  assert.equal(
-    text.match(/b\.js 3 call/g)?.length,
-    1,
-    text,
-  );
-
-  assert.match(text, /fanIn=8/);
-  assert.match(text, /page callers/);
-  assert.match(text, /repos covered "one" 5\/5, "two" 0\/5/);
-
-  assert.match(
-    text,
-    /categories covered · prod call 3\/6 · prod read 1\/2 · test call 1\/2/,
-  );
+  assert.match(text, /^incoming 10 files=4$/m);
 
   const line = text.split("\n").find((row) => row.startsWith("page "));
 
   assert.ok(line);
   const next = parseMcpCall(line.slice(5));
   assert.ok(!("error" in next));
+  assert.equal(next.tool, "context");
 
   const rest = await runCardTool(
     index,
@@ -181,6 +178,17 @@ it("callers: preserves repository counts and categories without prioritizing cal
     next.args,
   );
 
-  assert.match(rest, /two\n\s+b.js 3 call/);
-  assert.doesNotMatch(rest, /^selection\b/m);
+  assert.doesNotMatch(rest, /^page context/m);
+
+  assert.match(text, /^ repo one\n  b\.js\n   2 4 5 call foo\n   3 read foo$/m);
+
+  assert.match(text, /^ repo two\n  b\.js:2 call foo$/m);
+  assert.doesNotMatch(text, /b\.test\.js/);
+
+  assert.match(rest, /^ repo one\n  test 1 call\n   b\.test\.js:2 call foo$/m);
+
+  assert.match(
+    rest,
+    /^ repo two\n  b\.js\n   3 read foo\n   4 5 call foo\n\n  test 1 call\n   b\.test\.js:2 call foo$/m,
+  );
 });

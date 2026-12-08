@@ -7,7 +7,7 @@ import { usageCounts } from "../shared";
 import { usedBySites } from "./used-by";
 import { collectUnusedCatalog } from "./unused/model";
 import { decl, fact, project } from "../card/fixture.ts";
-import { mapsOf, sqlIndex } from "../card/callers/sql-fixture.ts";
+import { mapsOf, sqlIndex } from "../card/context/sql-fixture.ts";
 
 it("keeps prod/test counts for calls, reads and types in maps and SQLite", () => {
   const target = decl(

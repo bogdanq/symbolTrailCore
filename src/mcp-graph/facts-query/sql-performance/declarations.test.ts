@@ -34,7 +34,7 @@ it("ranks find declarations without resolving names or reading unused bodies per
   });
 });
 
-it("summarizes exported declarations in batches on cold and expired callers models", async () => {
+it("summarizes exported declarations in batches on cold and expired context models", async () => {
   const declarations = Array.from({ length: 205 }, (_, index) =>
     decl(
       "a.js",
@@ -57,7 +57,7 @@ it("summarizes exported declarations in batches on cold and expired callers mode
 
     const expected = await runCardTool(
       graph,
-      "callers",
+      "context",
       args,
     );
 
@@ -69,7 +69,7 @@ it("summarizes exported declarations in batches on cold and expired callers mode
       assert.equal(
         await runCardTool(
           index,
-          "callers",
+          "context",
           args,
         ),
         expected,
@@ -113,14 +113,14 @@ it("batches type members and pass-through lookups across exported types", async 
 
     const expected = await runCardTool(
       graph,
-      "callers",
+      "context",
       args,
     );
 
     assert.equal(
       await runCardTool(
         index,
-        "callers",
+        "context",
         args,
       ),
       expected,
@@ -164,7 +164,7 @@ it("preserves type preference when exported type and callable declarations share
 
     const expected = await runCardTool(
       graph,
-      "callers",
+      "context",
       args,
     );
 
@@ -174,7 +174,7 @@ it("preserves type preference when exported type and callable declarations share
     assert.equal(
       await runCardTool(
         index,
-        "callers",
+        "context",
         args,
       ),
       expected,

@@ -18,7 +18,11 @@ import {
   readDeliveryCursor,
 } from "./facts-query/card/shared/delivery/index.ts";
 
-const RESPONSE_CHARS = 16_000;
+const DEFAULT_CARD_CHARS = 16_000;
+const MEDIUM_BATCH_CARD_CHARS = 13_000;
+const LARGE_BATCH_CARD_CHARS = 11_000;
+const SMALL_BATCH_MAX_QUERIES = 3;
+const MEDIUM_BATCH_MAX_QUERIES = 6;
 const BATCH_HEADER_CHARS = 16;
 
 type CardSelection = Record<string, unknown> & { more?: string };
@@ -90,6 +94,16 @@ export function runCardRuntime<Query extends CardSelection>(
   build: CardBuilder<Query>,
   session?: SourceDeliverySession,
 ): Promise<string> {
+  let cardChars = DEFAULT_CARD_CHARS;
+
+  if (queries.length > MEDIUM_BATCH_MAX_QUERIES)
+    cardChars = LARGE_BATCH_CARD_CHARS;
+
+  else if (queries.length > SMALL_BATCH_MAX_QUERIES)
+    cardChars = MEDIUM_BATCH_CARD_CHARS;
+
+  const maxChars = cardChars - BATCH_HEADER_CHARS;
+
   const run = (history?: SourceHistory) =>
     withCardSources(async () => {
       const blocks: string[] = [];
@@ -100,7 +114,7 @@ export function runCardRuntime<Query extends CardSelection>(
             graph,
             name,
             query,
-            Math.floor(RESPONSE_CHARS / queries.length) - BATCH_HEADER_CHARS,
+            maxChars,
             build,
             history,
           ),

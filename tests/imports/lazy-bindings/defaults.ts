@@ -8,7 +8,7 @@ import {
   createJavascriptPack,
   parseModule,
 } from "../../../src/code-index/lang";
-import { calleesCard } from "../../../src/mcp-graph/facts-query/card";
+import { contextCard } from "../../../src/mcp-graph/facts-query/card";
 import { graphQuery } from "../../../src/mcp-graph/facts-query";
 import type { QuerySource } from "../../../src/mcp-graph/types";
 import { withFixture } from "../../../src/test/pipeline";
@@ -169,7 +169,7 @@ export function App() { return <><AliasPage /><NamespacePage /><DefaultPage /></
       );
     });
 
-    it(`shows original lazy definitions in App callees alongside a static control (${extension})`, () => {
+    it(`shows original lazy targets in App outgoing context alongside a static control (${extension})`, () => {
       withFixture(
         fixtureFiles({
           [`component.${extension}`]:
@@ -229,19 +229,24 @@ export function App() { return <><StaticPage /><DirectPage /><BarrelPage /></>; 
 
             for (const site of sites) assert.deepEqual(site.origin, origin);
 
-            const card = calleesCard(source, {
+            const card = contextCard(source, {
+              direction: "outgoing",
               file: `app.${extension}`,
               symbol: "App",
             });
 
-            assert.match(card, /definitions=1\b/);
+            assert.match(card, /^outgoing 3$/m);
 
-            assert.ok(
-              card.includes(`OriginalPage function ${componentFile}:1`),
-              card,
-            );
+            for (const call of ["BarrelPage", "DirectPage", "StaticPage"]) {
+              assert.ok(
+                card.includes(
+                  `call ${call} · → OriginalPage ${componentFile}:1:`,
+                ),
+                card,
+              );
+            }
 
-            assert.ok(card.includes("function OriginalPage()"), card);
+            assert.ok(card.includes(`[SOURCE] app.${extension}`), card);
           };
 
           verify(graph);

@@ -7,7 +7,7 @@ import { openIndex, writeRepo } from "../../../../sqlite/store.ts";
 import { runCardTool } from "../../../dispatch.ts";
 import { graphFromMaps } from "../../../load.ts";
 import { withFiles } from "../fixture.ts";
-import { mapsOf, sqlIndex } from "../callers/sql-fixture.ts";
+import { mapsOf, sqlIndex } from "../context/sql-fixture.ts";
 
 for (const extension of ["js", "ts"]) {
   it(`keeps exact parent ranges for single and grouped namesake methods (${extension})`, () => {

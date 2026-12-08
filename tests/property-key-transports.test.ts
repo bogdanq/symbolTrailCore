@@ -12,7 +12,7 @@ import {
 import {
   querySources,
   assertFindParity,
-  assertCallerParity,
+  assertContextParity,
   assertOriginIndex,
 } from "./property-key-query-fixture.ts";
 
@@ -32,9 +32,15 @@ it("согласует maps, SQLite, CLI и новый stdio-процесс на
   );
 
   const find = await assertFindParity(sources.maps, sources.sql);
-  const callers = await assertCallerParity(sources.mapsIndex, sources.sqlIndex);
+
+  const context = await assertContextParity(
+    sources.mapsIndex,
+    sources.sqlIndex,
+    snapshot,
+  );
+
   const originAddressPlan = assertOriginIndex(db, snapshot);
-  const expected = { find: find.text, callers: callers.text };
+  const expected = { find: find.text, context: context.text };
   assertCliOutputs(input, expected);
   await assertStdioOutputs(input, expected);
 
@@ -48,8 +54,8 @@ it("согласует maps, SQLite, CLI и новый stdio-процесс на
       propertyKeys: propertyKeys(snapshot.factsMap).length,
       mapsAndSqlColdMs: find.coldMs,
       sqlRepeatedMs: find.repeatedMs,
-      sqlCallersColdMs: callers.coldMs,
-      sqlCallersRepeatedMs: callers.repeatedMs,
+      sqlContextColdMs: context.coldMs,
+      sqlContextRepeatedMs: context.repeatedMs,
       databaseBytes: fs.statSync(input.database).size,
       originAddressPlan,
     }),

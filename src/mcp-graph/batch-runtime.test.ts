@@ -645,23 +645,28 @@ it(
 
       const preciseArgs = {
         queries: [
-          { file: "same.js", symbol: "foo" },
-          { file: "same.js", symbol: "bar" },
-          { file: "same-barrel.js", symbol: "renamed" },
+          { file: "same.js", symbol: "foo", direction: "incoming" },
+          { file: "same.js", symbol: "bar", direction: "incoming" },
+          { file: "same-barrel.js", symbol: "renamed", direction: "incoming" },
         ],
       };
 
-      const precise = await card("callers", preciseArgs);
+      const precise = await card("context", preciseArgs);
       const preciseParts = precise.split(/^\[\d+\]\n/gm).slice(1);
-      assert.match(preciseParts[0], /callers=0/);
-      assert.doesNotMatch(preciseParts[0], /same-barrel.js:1.*reexport/);
-      assert.match(preciseParts[1], /same-barrel.js:1.*reexport renamed/);
-      assert.match(preciseParts[2], /bar same.js:1.*function bar/);
-      assert.match(preciseParts[2], /same-barrel.js:1.*reexport renamed/);
+      assert.match(preciseParts[0], /^incoming 0 files=0$/m);
+      assert.doesNotMatch(preciseParts[0], /same-barrel\.js:1.*reexport/);
+      assert.match(preciseParts[1], /same-barrel\.js:1.*reexport renamed/);
+
+      assert.match(
+        preciseParts[2],
+        /^context bar same\.js:1[^\n]*\nfunction bar/m,
+      );
+
+      assert.match(preciseParts[2], /same-barrel\.js:1.*reexport renamed/);
       assert.doesNotMatch(precise, /reexports unresolved/);
 
       const preciseCli = cli(
-        JSON.stringify({ name: "callers", arguments: preciseArgs }),
+        JSON.stringify({ name: "context", arguments: preciseArgs }),
       );
 
       assert.equal(
@@ -679,7 +684,7 @@ it(
         })),
       };
 
-      const packed = await card("callers", packingArgs);
+      const packed = await card("context", packingArgs);
       const packedParts = packed.split(/^\[\d+\]\n/gm).slice(1);
 
       assert.equal(packedParts.length, 2);
@@ -688,7 +693,7 @@ it(
         const expected = Array.from({ length: 3 }, (_, offset) => {
           const start = index * 200 + offset * 20 + 10;
 
-          return `${index * 10 + offset + 2}@${start}-${start + 7}`;
+          return `${index * 10 + offset + 2}@${start}`;
         });
 
         assert.doesNotMatch(part, /^selection\b/m);
@@ -696,7 +701,7 @@ it(
         assert.ok(part.includes(expected.join(" ")), part);
 
         assert.deepEqual(
-          [...part.matchAll(/\b\d+@\d+-\d+/g)].map((match) => match[0]),
+          [...part.matchAll(/\b\d+@\d+/g)].map((match) => match[0]),
           expected,
         );
 
@@ -704,7 +709,7 @@ it(
       }
 
       const packedCli = cli(
-        JSON.stringify({ name: "callers", arguments: packingArgs }),
+        JSON.stringify({ name: "context", arguments: packingArgs }),
       );
 
       assert.equal(
@@ -801,7 +806,7 @@ it(
 
       assert.doesNotMatch(
         mapRest,
-        /selection ·|neighbors|inside|hotspot|open callers|^\s*page /m,
+        /selection ·|neighbors|inside|hotspot|open context|^\s*page /m,
       );
 
       const mapPlaces = [
@@ -946,14 +951,7 @@ it(
 
       const cases: [string, Record<string, unknown>[]][] = [
         [
-          "callers",
-          [
-            { file: "a.js", symbol: "foo" },
-            { file: "c.js", symbol: "foo" },
-          ],
-        ],
-        [
-          "callees",
+          "context",
           [
             { file: "a.js", symbol: "foo" },
             { file: "c.js", symbol: "foo" },
@@ -992,56 +990,54 @@ it(
         }
       }
 
-      const pagedArgs = { queries: [{ file: "paged.js", symbol: "paged" }] };
-      const firstCallees = await card("callees", pagedArgs);
-      assert.match(firstCallees, /selection\b 0\+100\/130 partial/m);
+      const pagedArgs = {
+        queries: [{ file: "paged.js", symbol: "paged", direction: "outgoing" }],
+      };
 
-      assert.deepEqual(sourceRanges(firstCallees, "paged.js"), [
+      const firstOutgoing = await card("context", pagedArgs);
+      assert.match(firstOutgoing, /selection\b 0\+100\/130 partial/m);
+
+      assert.deepEqual(sourceRanges(firstOutgoing, "paged.js"), [
         "source paged.js:1-1",
       ]);
 
-      assert.match(firstCallees, /if \(flag\)/);
-      assert.match(firstCallees, /bounded function bounded\.js:1-3/);
+      assert.match(firstOutgoing, /if \(flag\)/);
 
-      const calleePage = firstCallees
+      assert.match(firstOutgoing, /call bounded · → bounded bounded\.js:1:/);
+      assert.doesNotMatch(firstOutgoing, /^\[SOURCE\] bounded\.js$/m);
+
+      const outgoingPage = firstOutgoing
         .split("\n")
         .find((line) => line.startsWith("page "));
 
-      assert.ok(calleePage, firstCallees);
+      assert.ok(outgoingPage, firstOutgoing);
 
-      const parsedCalleePage = parseMcpCall(calleePage.slice(5));
-      assert.ok(!("error" in parsedCalleePage));
+      const parsedOutgoingPage = parseMcpCall(outgoingPage.slice(5));
+      assert.ok(!("error" in parsedOutgoingPage));
 
-      const remainingCallees = await card(
-        parsedCalleePage.tool,
-        parsedCalleePage.args,
+      const nextOutgoing = await card(
+        parsedOutgoingPage.tool,
+        parsedOutgoingPage.args,
       );
 
-      assert.doesNotMatch(remainingCallees, /^selection\b/m);
+      assert.doesNotMatch(nextOutgoing, /^selection\b/m);
+      assert.match(nextOutgoing, /^outgoing 130$/m);
+      assert.match(nextOutgoing, /call last · → last last\.js:1:/);
+      assert.match(nextOutgoing, /call bounded · → bounded bounded\.js:1:/);
 
-      assert.match(remainingCallees, /definitions=2.*new=1.*prior=1/);
-      assert.match(remainingCallees, /last function last\.js:1/);
+      assert.doesNotMatch(nextOutgoing, /^\[SOURCE\]|^page /m);
 
-      assert.deepEqual(sourceRanges(remainingCallees, "last.js"), [
-        "source last.js:1-1",
-      ]);
+      assert.doesNotMatch(nextOutgoing, /if \(flag\)/);
 
-      assert.doesNotMatch(
-        remainingCallees,
-        /bounded function|^source (?:paged|bounded)\.js|^page /m,
-      );
-
-      assert.doesNotMatch(remainingCallees, /if \(flag\)/);
-
-      const remainingCalleesCli = cli(calleePage.slice(5));
+      const nextOutgoingCli = cli(outgoingPage.slice(5));
 
       assert.equal(
-        remainingCalleesCli.status,
+        nextOutgoingCli.status,
         0,
-        remainingCalleesCli.stderr,
+        nextOutgoingCli.stderr,
       );
 
-      assert.equal(remainingCalleesCli.stdout.trimEnd(), remainingCallees);
+      assert.equal(nextOutgoingCli.stdout.trimEnd(), nextOutgoing);
 
       const sourceArgs = {
         queries: [
@@ -1050,15 +1046,16 @@ it(
         ],
       };
 
-      const bounded = await freshCard("callees", sourceArgs);
+      const bounded = await freshCard("context", sourceArgs);
 
-      assert.match(bounded, /consumer\.js:2:10-4/);
+      assert.match(bounded, /^context consumer consumer\.js:2/m);
 
-      assert.match(bounded, /1 import \{ bounded \} from '\.\/bounded\.js';/);
+      assert.match(
+        bounded,
+        /consumer\.js:3:\d+ call bounded · → bounded bounded\.js:1:/,
+      );
 
-      assert.deepEqual(sourceRanges(bounded, "bounded.js"), [
-        "source bounded.js:1-3",
-      ]);
+      assert.doesNotMatch(bounded, /return value \+ 1;/);
 
       assert.equal((bounded.match(/return bounded\(\);/g) ?? []).length, 1);
 
@@ -1086,7 +1083,7 @@ it(
       }
 
       const boundedCli = cli(
-        JSON.stringify({ name: "callees", arguments: sourceArgs }),
+        JSON.stringify({ name: "context", arguments: sourceArgs }),
       );
 
       assert.equal(
@@ -1099,16 +1096,16 @@ it(
 
       const queries = [
         { file: "c.js", symbol: "foo" },
-        { file: "many.js", symbol: "foo" },
-        { file: "many.js", symbol: "foo" },
+        { file: "many.js", symbol: "foo", direction: "incoming", more: "all" },
+        { file: "many.js", symbol: "foo", direction: "incoming", more: "all" },
       ];
 
-      const batch = await cardPart("callers", { queries });
+      const batch = await cardPart("context", { queries });
       const selections = batch.split(/^\[\d+\]\n/gm).slice(1);
 
       assert.doesNotMatch(selections[0], /^page /m);
-      assert.match(selections[1], /^page callers/m);
-      assert.match(selections[2], /^page callers/m);
+      assert.match(selections[1], /^page context/m);
+      assert.match(selections[2], /^page context/m);
 
       const page = batch.split("\n").find((line) => line.startsWith("page "));
 
@@ -1123,7 +1120,7 @@ it(
       assert.match(String(selection.more), /^page:3\./);
 
       const rejectedView = await client.callTool({
-        name: "callers",
+        name: "context",
         arguments: {
           queries: [{ file: "many.js", symbol: "foo", view: "old" }],
         },
@@ -1132,14 +1129,14 @@ it(
       assert.equal(rejectedView.isError, true);
 
       const rejectedViewCli = cli(
-        'callers({ queries: [{ file: "many.js", symbol: "foo", view: "old" }] })',
+        'context({ queries: [{ file: "many.js", symbol: "foo", view: "old" }] })',
       );
 
       assert.equal(rejectedViewCli.status, 1);
       assert.match(rejectedViewCli.stdout, /^invalid-input:/);
 
       const rejectedCursor = await client.callTool({
-        name: "callers",
+        name: "context",
         arguments: {
           queries: [{ file: "many.js", symbol: "foo", more: "page:1.old" }],
         },
@@ -1148,7 +1145,7 @@ it(
       assert.equal(rejectedCursor.isError, true);
 
       const rejectedCursorCli = cli(
-        'callers({ queries: [{ file: "many.js", symbol: "foo", more: "page:1.old" }] })',
+        'context({ queries: [{ file: "many.js", symbol: "foo", more: "page:1.old" }] })',
       );
 
       assert.equal(rejectedCursorCli.status, 1);
@@ -1159,7 +1156,7 @@ it(
 
       assert.equal(
         deliveryPart(selections[1]!).body + remaining,
-        await card("callers", { queries: [queries[1]!] }),
+        await card("context", { queries: [queries[1]!] }),
       );
 
       const cliPage = cli(
@@ -1175,7 +1172,7 @@ it(
       assert.equal(cliPage.stdout.trimEnd(), remaining);
 
       const badPage = await client.callTool({
-        name: "callers",
+        name: "context",
         arguments: { queries: [{ ...selection, more: "page:broken" }] },
       });
 
@@ -1184,18 +1181,22 @@ it(
       const oversizedArgs = { queries: [{ file: "oversized.js" }] };
 
       const oversized = await client.callTool({
-        name: "callers",
+        name: "context",
         arguments: oversizedArgs,
       });
 
       assert.notEqual(oversized.isError, true);
 
       const oversizedCli = cli(
-        JSON.stringify({ name: "callers", arguments: oversizedArgs }),
+        JSON.stringify({ name: "context", arguments: oversizedArgs }),
       );
 
       assert.equal(oversizedCli.status, 0);
-      assert.match(oversizedCli.stdout, /^oversized\.js decls=1/m);
+
+      assert.match(
+        oversizedCli.stdout,
+        /^oversized\.js(?: repo fixture)? decls=1/m,
+      );
 
       assert.ok(
         oversizedCli.stdout.includes(" 1 " + "x".repeat(64_000) + " function"),
@@ -1223,7 +1224,7 @@ it(
       assert.equal(invalidMap.isError, true);
 
       const cliResult = cli(
-        JSON.stringify({ name: "callers", arguments: { queries } }),
+        JSON.stringify({ name: "context", arguments: { queries } }),
       );
 
       assert.equal(
@@ -1234,12 +1235,12 @@ it(
 
       assert.equal(
         cliResult.stdout.trimEnd(),
-        await card("callers", { queries }),
+        await card("context", { queries }),
       );
 
       assert.equal(
         cliPart(
-          JSON.stringify({ name: "callers", arguments: { queries } }),
+          JSON.stringify({ name: "context", arguments: { queries } }),
         ).stdout.trimEnd(),
         batch,
       );
@@ -1260,18 +1261,23 @@ it(
       for (const args of [
         { file: "a.js", symbol: "foo" },
         { queries: [] },
-        { queries: [{ file: "a.js", symbol: "foo" }, { file: "a.js" }] },
+        {
+          queries: [
+            { file: "a.js", symbol: "foo" },
+            { file: "a.js", direction: "incoming" },
+          ],
+        },
         { file: "a.js", queries },
       ]) {
         const rejected = await client.callTool({
-          name: "callees",
+          name: "context",
           arguments: args,
         });
 
         assert.equal(rejected.isError, true);
 
         const result = cli(
-          JSON.stringify({ name: "callees", arguments: args }),
+          JSON.stringify({ name: "context", arguments: args }),
         );
 
         assert.equal(result.status, 1);
@@ -1305,33 +1311,33 @@ it(
             const start = performance.now();
 
             if (mode === "batch") {
-              await card("callers", { queries: goals });
+              await card("context", { queries: goals });
             }
 
             else if (mode === "parallel") {
               await Promise.all(
-                goals.map((goal) => card("callers", { queries: [goal] })),
+                goals.map((goal) => card("context", { queries: [goal] })),
               );
             }
 
             else {
               for (const goal of goals)
-                await card("callers", { queries: [goal] });
+                await card("context", { queries: [goal] });
             }
 
             timings[mode].push(performance.now() - start);
           }
         }
 
-        const batchText = await card("callers", { queries: goals });
+        const batchText = await card("context", { queries: goals });
 
         const singleText = await Promise.all(
-          goals.map((goal) => card("callers", { queries: [goal] })),
+          goals.map((goal) => card("context", { queries: [goal] })),
         );
 
         context.diagnostic(
           JSON.stringify({
-            benchmark: "warm stdio; 8 callers goals; rotated mode order",
+            benchmark: "warm stdio; 8 context goals; rotated mode order",
             rounds,
             milliseconds: Object.fromEntries(
               Object.entries(timings).map(([mode, values]) => {
@@ -1385,14 +1391,14 @@ it(
         assert.equal(changedCli.stdout.trimEnd(), changed);
       }
 
-      const stale = await card("callers", {
+      const stale = await card("context", {
         queries: [selection, queries[0]],
       });
 
-      assert.match(stale, /view-changed:.*\nrestart callers/);
+      assert.match(stale, /view-changed:.*\nrestart context/);
       assert.match(stale, /^\[2\]$/m);
-      assert.match(stale, /foo c\.js:1/);
-      assert.match(stale, /restart callers\(\{ queries:/);
+      assert.match(stale, /context foo c\.js:1/);
+      assert.match(stale, /restart context\(\{ queries:/);
 
       const restartLine = stale
         .split("\n")
@@ -1535,21 +1541,21 @@ syncBuiltinESMExports();
 
 try {
   const query = { file: "a.js", symbol: "foo" };
-  const result = await runCardToolLoaded("callers", {
+  const result = await runCardToolLoaded("context", {
     queries: [query, query],
   });
 
   assert.equal(typeof result, "string");
   assert.equal(switched, true);
   assert.equal(
-    (result.match(/callers=91/g) ?? []).length,
+    (result.match(/incoming 91/g) ?? []).length,
     2,
     result,
   );
 
-  const next = await runCardToolLoaded("callers", { queries: [query] });
+  const next = await runCardToolLoaded("context", { queries: [query] });
 
-  assert.match(next, /callers=1/);
+  assert.match(next, /incoming 1/);
 }
 
 finally {

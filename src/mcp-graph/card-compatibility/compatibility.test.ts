@@ -17,7 +17,7 @@ import {
   FORMAT_V4_SCENARIOS,
 } from "./format-v2.ts";
 import { replay } from "./replay.ts";
-import { SCENARIOS } from "./scenarios.ts";
+import { retiredRelationTool, SCENARIOS } from "./scenarios.ts";
 import { withSql } from "./sql.ts";
 import { collect } from "./transcript.ts";
 
@@ -84,6 +84,9 @@ it("restarts frozen content cursors after explicit format changes on maps and SQ
       for (const index of [maps, sql]) {
         for (const transcript of frozen.transcripts) {
           if (!updated.has(transcript.name)) continue;
+
+          if (retiredRelationTool(transcript.exchanges[0]?.tool ?? ""))
+            continue;
 
           await assertContentRestart(index, transcript);
 

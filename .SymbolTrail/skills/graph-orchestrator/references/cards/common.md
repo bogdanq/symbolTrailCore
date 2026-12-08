@@ -2,9 +2,11 @@
 
 ## Requests
 
-All seven tools and CLI use `{ queries: [{ ... }] }`: 1–8 selections of one method. Each element owns its selectors, `repo`, filters and continuations; order and duplicates are preserved. File paths are absolute or snapshot-root-relative (the root may already be `src`). `repo` is the snapshot's `IndexRoot.name`, not a directory name; omit it when unknown.
+MCP cards and the local CLI accept `{ queries: [{ ... }] }` with 1–8 selections of one method. Each element owns its selectors, `repo`, filters and continuations. Order and duplicates are preserved. File paths are absolute or snapshot-root-relative (the root may already be `src`). Use the snapshot's `IndexRoot.name` for `repo` and omit it when unknown.
 
-`callers`/`callees` accept a declaration name or exact indexed `symbol`. Disambiguate repeated names with declaration `line`, or exact symbol when name and line coincide. `find` uses `column` for same-line occurrences. Validation errors identify the element/field. Index-loading failures abort the call; rendered errors or restarts can coexist with successful elements. Missing/error results do not prove absence or completeness.
+`context` accepts a declaration name or exact indexed `symbol`. Disambiguate repeated names with declaration `line`, or exact symbol when name and line coincide. `find` uses `column` for same-line occurrences. Validation errors identify the element and field. Index-loading failures abort the call. Rendered errors or restarts can coexist with successful elements. An absence or completeness claim requires a valid result covering the relevant selection.
+
+See the [context card](context.md) for incoming consumers, outgoing calls, a shared page for both directions, and the file declaration inventory.
 
 ## Read locations
 
@@ -28,9 +30,9 @@ Keep three notions separate: selected indexed sites (`selection`), delivered tex
 - Copy returned `page`/`open`/`restart` calls unchanged, including method and every selector. Treat cursors as opaque. Track the latest continuation independently per unfinished scope; following one does not invalidate others.
 - `page` continues text or indexed items. Content tails precede address tails; retain the pending content continuation until required text and whole address commands arrive. Use delivery positions to join fragments; summaries are not source.
 - Open `more` only when the continuation can supply evidence needed for a specific conclusion or verify completeness required by the task. Use `selection` and the `delivery` source pointer to identify what is missing. Decide separately for each batch element. A `partial` card can support a fact already shown.
-- For an exhaustive claim or a claim of absence, finish the required content and address pages in the relevant scopes, including grouped hits and overview sections. Selection completeness applies to the selected representation. See the method card for grouped and raw results.
+- For an exhaustive claim or a claim of absence, specify the target, roles and scope, such as direct calls to one declaration or indexed uses across roles. Finish the relevant address selections and the text delivery needed for their evidence. State any unresolved targets or index gaps that limit the result. Selection completeness applies to the selected representation. See the method card for grouped and raw results.
 - `open` changes target/selection; follow it when needed. Supported manual `more: "all"` starts selection at the beginning, not at the current page, and does not reset delivered-source coverage. Manual subsets are method-specific.
-- Cursors survive backend/cache restart with the same index; content continuations also need unchanged rendered text. On changed publication/query/selection/text, use the supplied `restart`; never mix old/new pages. For an invalid cursor without restart, rerun the original query.
+- Address cursors can survive restarts with the same publication and selection. Delivery cursors need the same rendered text. If delivery omitted previously shown source, continuing also depends on the saved view in the same MCP session. If the tool returns a `restart`, run it and keep results from different views separate. For an invalid cursor without a restart command, rerun the original query.
 
 ## Source and freshness
 
@@ -45,5 +47,3 @@ Markers:
 - `response-too-large` means incomplete delivery.
 
 Long verified code normally continues rather than being discarded.
-
-Batch elements share the output budget; a one-element continuation can deliver a larger fragment.

@@ -5,7 +5,7 @@ import { runCardTool } from "../../dispatch.ts";
 import {
   mapsOf,
   sqlIndex,
-} from "../../facts-query/card/callers/sql-fixture.ts";
+} from "../../facts-query/card/context/sql-fixture.ts";
 import { file } from "../../facts-query/fixtures.ts";
 import { graphFromMaps, indexFromMaps } from "../../load.ts";
 

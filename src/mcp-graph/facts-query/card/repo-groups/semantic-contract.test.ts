@@ -128,7 +128,7 @@ for (const extension of ["js", "ts"] as const) {
           const next = parseMcpCall(transition.slice(5));
 
           assert.ok(!("error" in next), transition);
-          assert.equal(next.tool, "callers");
+          assert.equal(next.tool, "context");
 
           assert.deepEqual(next.args, {
             queries: [
@@ -136,6 +136,7 @@ for (const extension of ["js", "ts"] as const) {
                 file: `src/target.${extension}`,
                 symbol: "target",
                 repo: "alpha",
+                direction: "incoming",
               },
             ],
           });
@@ -148,11 +149,24 @@ for (const extension of ["js", "ts"] as const) {
 
           assert.match(
             consumers,
-            /^target\s+src\/target\.[jt]s:1:17 repo alpha\s/,
+            /^context target src\/target\.[jt]s:1:17 repo alpha$/m,
           );
 
-          assert.match(consumers, /\nrepo beta\n\s+src\/host\.[jt]s\s+2 call/);
-          assert.match(consumers, /\nrepo gamma\n\s+src\/host\.[jt]s\s+2 call/);
+          for (const repo of ["beta", "gamma"]) {
+            const lines = consumers.split("\n");
+            const heading = lines.indexOf(" repo " + repo);
+
+            assert.notEqual(
+              heading,
+              -1,
+              consumers,
+            );
+
+            assert.match(lines[heading + 1]!, /^  src\/host\.[jt]s$/);
+            const block = lines.slice(heading + 1, heading + 8).join("\n");
+
+            assert.match(block, /^    4:\d+ 5:\d+ call target\b/m);
+          }
         }
       },
     ));
@@ -202,7 +216,7 @@ for (const extension of ["js", "ts"] as const) {
           );
 
           assert.doesNotMatch(beta, /\btarget\s+src\/target\.[jt]s:1/);
-          assert.doesNotMatch(beta, /^open callers\(/m);
+          assert.doesNotMatch(beta, /^open context\(/m);
         }
       },
     ));
@@ -234,7 +248,7 @@ for (const extension of ["js", "ts"] as const) {
       },
     ));
 
-  it(`callees via names the caller repository inside a foreign definition (${extension})`, () =>
+  it(`outgoing context keeps the repositories of the call and its target (${extension})`, () =>
     withIntegrationFixture(
       extension,
       3,
@@ -256,13 +270,14 @@ for (const extension of ["js", "ts"] as const) {
           [maps, sql].map((graph) =>
             runCardTool(
               graph,
-              "callees",
+              "context",
               {
                 queries: [
                   {
                     repo: "beta",
                     file: `src/host.${extension}`,
                     symbol: "host",
+                    direction: "outgoing",
                   },
                 ],
               },
@@ -271,32 +286,16 @@ for (const extension of ["js", "ts"] as const) {
         );
 
         for (const card of cards) {
-          assert.match(card, /^host\s+src\/host\.[jt]s:3:17-7 repo beta\s+/);
-
-          const foreign = card.split("\nrepo alpha\n")[1];
-
-          assert.ok(foreign, card);
-          assert.match(foreign, /^\s+target function src\/target\.[jt]s:1$/m);
-
-          const via = foreign
-            .split("\n")
-            .find((line) => line.trimStart().startsWith("via target "));
-
-          assert.ok(via, foreign);
-
-          const addresses = via.trim().slice("via ".length).split(", ");
-
-          assert.deepEqual(
-            addresses.map(
-              (address) => address.match(/src\/host\.[jt]s:(\d+)/)?.[1],
-            ),
-            ["4", "5"],
+          assert.match(
+            card,
+            /^context host src\/host\.[jt]s:3:17-7 repo beta$/m,
           );
 
-          assert.deepEqual(
-            addresses.map((address) => address.match(/\brepo (\S+)/)?.[1]),
-            ["beta", "beta"],
-            "Под alpha расположен target, а оба via указывают на beta/host",
+          assert.match(card, /^ repo beta\n  src\/host\.[jt]s$/m);
+
+          assert.match(
+            card,
+            /^    4:\d+ 5:\d+ call target.*→ target src\/target\.[jt]s:1:\d+ repo alpha/m,
           );
         }
       },

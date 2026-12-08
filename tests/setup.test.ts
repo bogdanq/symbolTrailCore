@@ -23,15 +23,21 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const cli = path.join(root, "setup/index.mjs");
 
 function projectFixture() {
-  return realpathSync(mkdtempSync(path.join(os.tmpdir(), "SymbolTrail setup project ")));
+  return realpathSync(
+    mkdtempSync(path.join(os.tmpdir(), "SymbolTrail setup project ")),
+  );
 }
 
 function run(project: string, args: string[] = []) {
-  return spawnSync(process.execPath, [cli, "--project", project, ...args], {
-    cwd: os.tmpdir(),
-    encoding: "utf8",
-    timeout: 30_000,
-  });
+  return spawnSync(
+    process.execPath,
+    [cli, "--project", project, ...args],
+    {
+      cwd: os.tmpdir(),
+      encoding: "utf8",
+      timeout: 30_000,
+    },
+  );
 }
 
 function write(project: string, relative: string, content: string) {
@@ -61,9 +67,13 @@ it("installs project skills and all MCP configs, then makes no changes on repeat
   try {
     const first = run(project);
 
-    assert.equal(first.status, 0, first.stderr);
+    assert.equal(
+      first.status,
+      0,
+      first.stderr,
+    );
 
-    assert.doesNotMatch(first.stdout, /SymbolTrail MCP: callers/);
+    assert.doesNotMatch(first.stdout, /SymbolTrail MCP:/);
 
     for (const agent of ["cursor", "codex", "gigacode"]) {
       for (const skill of ["graph-orchestrator", "graph-bugfix"]) {
@@ -75,8 +85,14 @@ it("installs project skills and all MCP configs, then makes no changes on repeat
     }
 
     assert.equal(
-      text(project, ".cursor/skills/graph-orchestrator/references/cards/find.md"),
-      text(root, ".SymbolTrail/skills/graph-orchestrator/references/cards/find.md"),
+      text(
+        project,
+        ".cursor/skills/graph-orchestrator/references/cards/find.md",
+      ),
+      text(
+        root,
+        ".SymbolTrail/skills/graph-orchestrator/references/cards/find.md",
+      ),
     );
 
     const cursor = JSON.parse(text(project, ".cursor/mcp.json"));
@@ -85,7 +101,10 @@ it("installs project skills and all MCP configs, then makes no changes on repeat
 
     assert(!existsSync(path.join(project, ".gigacode/settingss.json")));
 
-    assert.deepEqual(JSON.parse(JSON.stringify(codex.mcp_servers)), cursor.mcpServers);
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(codex.mcp_servers)),
+      cursor.mcpServers,
+    );
 
     assert.deepEqual(giga.mcpServers, cursor.mcpServers);
     assert.equal(cursor.mcpServers.SymbolTrail.command, "node");
@@ -97,11 +116,18 @@ it("installs project skills and all MCP configs, then makes no changes on repeat
       path.join(root, "src/mcp-graph/index.ts"),
     );
 
-    const before = files(project).map((file) => [file, readFileSync(file, "utf8")]);
+    const before = files(project).map((file) => [
+      file,
+      readFileSync(file, "utf8"),
+    ]);
 
     const second = run(project);
 
-    assert.equal(second.status, 0, second.stderr);
+    assert.equal(
+      second.status,
+      0,
+      second.stderr,
+    );
 
     assert.deepEqual(
       files(project).map((file) => [file, readFileSync(file, "utf8")]),
@@ -112,7 +138,9 @@ it("installs project skills and all MCP configs, then makes no changes on repeat
     assert(!existsSync(path.join(project, ".agents")));
     assert(!existsSync(path.join(project, "src")));
     assert(!existsSync(path.join(project, "node_modules")));
-  } finally {
+  }
+
+  finally {
     rmSync(project, { recursive: true, force: true });
   }
 });
@@ -152,14 +180,26 @@ it("migrates legacy MCP names for every client and keeps existing connection opt
 
       const original = agent.toml
         ? stringifyToml(config)
-        : JSON.stringify(config, null, 2);
+        : JSON.stringify(
+            config,
+            null,
+            2,
+          );
 
       try {
-        write(project, agent.file, original);
+        write(
+          project,
+          agent.file,
+          original,
+        );
 
         const result = run(project, ["--agent", agent.name]);
 
-        assert.equal(result.status, 0, result.stderr);
+        assert.equal(
+          result.status,
+          0,
+          result.stderr,
+        );
 
         const updated = text(project, agent.file);
 
@@ -172,7 +212,10 @@ it("migrates legacy MCP names for every client and keeps existing connection opt
         assert.equal(installed.command, "node");
         assert.equal(installed.cwd, root);
 
-        assert.equal(installed.args.at(-1), path.join(root, "src/mcp-graph/index.ts"));
+        assert.equal(
+          installed.args.at(-1),
+          path.join(root, "src/mcp-graph/index.ts"),
+        );
 
         assert.equal(installed.enabled, hasCurrent);
         assert.equal(installed.startup_timeout_sec, 42);
@@ -181,7 +224,11 @@ it("migrates legacy MCP names for every client and keeps existing connection opt
         const backups = files(path.join(project, ".SymbolTrail/setup-backups"));
         const repeated = run(project, ["--agent", agent.name]);
 
-        assert.equal(repeated.status, 0, repeated.stderr);
+        assert.equal(
+          repeated.status,
+          0,
+          repeated.stderr,
+        );
 
         assert.equal(text(project, agent.file), updated);
 
@@ -189,7 +236,9 @@ it("migrates legacy MCP names for every client and keeps existing connection opt
           files(path.join(project, ".SymbolTrail/setup-backups")),
           backups,
         );
-      } finally {
+      }
+
+      finally {
         rmSync(project, { recursive: true, force: true });
       }
     }
@@ -202,12 +251,20 @@ it("creates Cursor skills or adds graph skills alongside existing skills", () =>
 
     try {
       if (existing) {
-        write(project, ".cursor/skills/my-skill/SKILL.md", "мой существующий скилл");
+        write(
+          project,
+          ".cursor/skills/my-skill/SKILL.md",
+          "мой существующий скилл",
+        );
       }
 
       const result = run(project, ["--agent", "cursor"]);
 
-      assert.equal(result.status, 0, result.stderr);
+      assert.equal(
+        result.status,
+        0,
+        result.stderr,
+      );
 
       for (const skill of ["graph-orchestrator", "graph-bugfix"]) {
         assert.equal(
@@ -226,7 +283,9 @@ it("creates Cursor skills or adds graph skills alongside existing skills", () =>
       assert(!existsSync(path.join(project, ".agents")));
       assert(!existsSync(path.join(project, ".codex")));
       assert(!existsSync(path.join(project, ".gigacode")));
-    } finally {
+    }
+
+    finally {
       rmSync(project, { recursive: true, force: true });
     }
   }
@@ -239,7 +298,11 @@ it("uses an explicit shared skills directory once for multiple agents", () => {
     const args = ["--agent", "all", "--skills-dir", ".team/skills"];
     const result = run(project, args);
 
-    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      result.status,
+      0,
+      result.stderr,
+    );
 
     for (const skill of ["graph-orchestrator", "graph-bugfix"]) {
       assert.equal(
@@ -253,10 +316,16 @@ it("uses an explicit shared skills directory once for multiple agents", () => {
     assert(!existsSync(path.join(project, ".gigacode/skills")));
     const repeated = run(project, args);
 
-    assert.equal(repeated.status, 0, repeated.stderr);
+    assert.equal(
+      repeated.status,
+      0,
+      repeated.stderr,
+    );
 
     assert(!existsSync(path.join(project, ".SymbolTrail/setup-backups")));
-  } finally {
+  }
+
+  finally {
     rmSync(project, { recursive: true, force: true });
   }
 });
@@ -274,17 +343,33 @@ it("keeps JSONC comments and other servers, backing up changed skills and config
 }\n`;
 
   try {
-    write(project, ".cursor/mcp.json", original);
+    write(
+      project,
+      ".cursor/mcp.json",
+      original,
+    );
 
-    write(project, ".cursor/skills/graph-bugfix/SKILL.md", "моя версия");
+    write(
+      project,
+      ".cursor/skills/graph-bugfix/SKILL.md",
+      "моя версия",
+    );
 
     const result = run(project);
 
-    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      result.status,
+      0,
+      result.stderr,
+    );
 
     const updated = text(project, ".cursor/mcp.json");
 
-    const parsed = parseJson(updated, [], { allowTrailingComma: true });
+    const parsed = parseJson(
+      updated,
+      [],
+      { allowTrailingComma: true },
+    );
 
     assert.match(updated, /\/\/ пользовательская настройка/);
     assert.equal(parsed.theme, "dark");
@@ -303,7 +388,9 @@ it("keeps JSONC comments and other servers, backing up changed skills and config
       text(project, ".cursor/skills/graph-bugfix/SKILL.md"),
       text(root, ".SymbolTrail/skills/graph-bugfix/SKILL.md"),
     );
-  } finally {
+  }
+
+  finally {
     rmSync(project, { recursive: true, force: true });
   }
 });
@@ -321,11 +408,19 @@ command = "old"
 `;
 
   try {
-    write(project, ".codex/config.toml", original);
+    write(
+      project,
+      ".codex/config.toml",
+      original,
+    );
 
     const result = run(project, ["--agent", "codex"]);
 
-    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      result.status,
+      0,
+      result.stderr,
+    );
 
     const config = parseToml(text(project, ".codex/config.toml"), {
       integersAsBigInt: "asNeeded",
@@ -347,7 +442,9 @@ command = "old"
 
     assert.equal(backups.length, 1);
     assert.equal(readFileSync(backups[0]!, "utf8"), original);
-  } finally {
+  }
+
+  finally {
     rmSync(project, { recursive: true, force: true });
   }
 });
@@ -363,11 +460,19 @@ it("updates GigaCode settings.json mcpServers while preserving existing settings
 }\n`;
 
   try {
-    write(project, ".gigacode/settings.json", original);
+    write(
+      project,
+      ".gigacode/settings.json",
+      original,
+    );
 
     const result = run(project, ["--agent", "gigacode"]);
 
-    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      result.status,
+      0,
+      result.stderr,
+    );
 
     const updated = text(project, ".gigacode/settings.json");
     const config = JSON.parse(updated);
@@ -383,12 +488,21 @@ it("updates GigaCode settings.json mcpServers while preserving existing settings
     assert.equal(readFileSync(backups[0]!, "utf8"), original);
     const repeated = run(project, ["--agent", "gigacode"]);
 
-    assert.equal(repeated.status, 0, repeated.stderr);
+    assert.equal(
+      repeated.status,
+      0,
+      repeated.stderr,
+    );
 
     assert.equal(text(project, ".gigacode/settings.json"), updated);
 
-    assert.deepEqual(files(path.join(project, ".SymbolTrail/setup-backups")), backups);
-  } finally {
+    assert.deepEqual(
+      files(path.join(project, ".SymbolTrail/setup-backups")),
+      backups,
+    );
+  }
+
+  finally {
     rmSync(project, { recursive: true, force: true });
   }
 });
@@ -402,14 +516,20 @@ it("rejects invalid configurations before writing any skills or other configs", 
     const project = projectFixture();
 
     try {
-      write(project, relative!, invalid!);
+      write(
+        project,
+        relative!,
+        invalid!,
+      );
 
       const result = run(project, ["--agent", "all"]);
 
       assert.equal(result.status, 1);
       assert.equal(text(project, relative!), invalid);
       assert.equal(files(project).length, 1);
-    } finally {
+    }
+
+    finally {
       rmSync(project, { recursive: true, force: true });
     }
   }
@@ -431,11 +551,17 @@ it("rejects unknown agents and skills paths outside the selected project", () =>
     ]) {
       const result = run(project, args);
 
-      assert.equal(result.status, 1, result.stdout);
+      assert.equal(
+        result.status,
+        1,
+        result.stdout,
+      );
 
       assert.deepEqual(readdirSync(project), []);
     }
-  } finally {
+  }
+
+  finally {
     rmSync(project, { recursive: true, force: true });
   }
 });
@@ -445,7 +571,11 @@ it("does not follow project skills links to a directory outside the project", ()
   const outside = projectFixture();
 
   try {
-    symlinkSync(outside, path.join(project, ".agents"), "dir");
+    symlinkSync(
+      outside,
+      path.join(project, ".agents"),
+      "dir",
+    );
 
     const result = run(project, ["--skills-dir", ".agents/skills"]);
 
@@ -453,7 +583,9 @@ it("does not follow project skills links to a directory outside the project", ()
     assert.match(result.stderr, /Путь выходит за пределы проекта/);
     assert.deepEqual(readdirSync(outside), []);
     assert.deepEqual(readdirSync(project), [".agents"]);
-  } finally {
+  }
+
+  finally {
     rmSync(project, { recursive: true, force: true });
     rmSync(outside, { recursive: true, force: true });
   }
@@ -464,9 +596,17 @@ it("configures a project without invoking npm or starting the MCP server", () =>
   const project = projectFixture();
 
   try {
-    write(clone, "package.json", '{"type":"module"}\n');
+    write(
+      clone,
+      "package.json",
+      '{"type":"module"}\n',
+    );
 
-    cpSync(path.join(root, "setup"), path.join(clone, "setup"), { recursive: true });
+    cpSync(
+      path.join(root, "setup"),
+      path.join(clone, "setup"),
+      { recursive: true },
+    );
 
     cpSync(
       path.join(root, ".SymbolTrail/skills"),
@@ -474,11 +614,19 @@ it("configures a project without invoking npm or starting the MCP server", () =>
       { recursive: true },
     );
 
-    cpSync(path.join(root, "openspec"), path.join(clone, "openspec"), {
-      recursive: true,
-    });
+    cpSync(
+      path.join(root, "openspec"),
+      path.join(clone, "openspec"),
+      {
+        recursive: true,
+      },
+    );
 
-    symlinkSync(path.join(root, "node_modules"), path.join(clone, "node_modules"), "dir");
+    symlinkSync(
+      path.join(root, "node_modules"),
+      path.join(clone, "node_modules"),
+      "dir",
+    );
 
     const serverStarts = path.join(clone, "server-started");
 
@@ -501,7 +649,13 @@ throw new Error("setup не должен запускать MCP-сервер");
 
     const result = spawnSync(
       process.execPath,
-      [path.join(clone, "setup/index.mjs"), "--project", project, "--agent", "gigacode"],
+      [
+        path.join(clone, "setup/index.mjs"),
+        "--project",
+        project,
+        "--agent",
+        "gigacode",
+      ],
       {
         cwd: project,
         encoding: "utf8",
@@ -513,13 +667,19 @@ throw new Error("setup не должен запускать MCP-сервер");
     assert(!existsSync(npmCalls), "setup не должен запускать npm");
     assert(!existsSync(serverStarts), "setup не должен запускать MCP-сервер");
 
-    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      result.status,
+      0,
+      result.stderr,
+    );
 
     assert(!existsSync(path.join(clone, ".codex")));
     const config = JSON.parse(text(project, ".gigacode/settings.json"));
 
     assert.equal(config.mcpServers.SymbolTrail.cwd, clone);
-  } finally {
+  }
+
+  finally {
     rmSync(clone, { recursive: true, force: true });
     rmSync(project, { recursive: true, force: true });
   }

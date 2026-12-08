@@ -14,11 +14,13 @@ type LeafGroup = {
 function leafLocation(site: SitePrint): string {
   if (site.line == null || site.line === "") return "";
 
-  return formatLine(
+  const line = formatLine(
     site.line,
     site.column,
     site.endLine,
   );
+
+  return site.offset == null ? line : `${line}@${site.offset}`;
 }
 
 function collapsedLine(locs: readonly string[], text: string): string {

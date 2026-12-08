@@ -26,7 +26,7 @@ function withSources<T>(
 }
 
 for (const extension of ["js", "ts"]) {
-  it(`includes the exact import and renamed reexport in ${extension}`, () => {
+  it(`shows the renamed dependency and its selected declarations in ${extension}`, () => {
     const sources = {
       [`core.${extension}`]:
         "export function normalizeLimit(value) { return value ?? 2; }\n",
@@ -56,46 +56,57 @@ for (const extension of ["js", "ts"]) {
           fact.origin = { file: targetFile, symbol: target.symbol };
       }
 
-      const callees = await runCardTool(
+      const outgoing = await runCardTool(
         graph,
-        "callees",
-        { queries: [{ file, symbol: "runBatch" }] },
+        "context",
+        { queries: [{ file, symbol: "runBatch", direction: "outgoing" }] },
       );
 
-      assert.deepEqual(sourceRanges(callees, file), [
+      assert.deepEqual(sourceRanges(outgoing, file), [
         `source ${file}:1-1`,
         `source ${file}:3-5`,
       ]);
 
-      assert.deepEqual(sourceRanges(callees, `public.${extension}`), [
+      assert.ok(outgoing.includes(`→ normalizeLimit ${targetFile}:1`));
+      assert.match(outgoing, /^ +4:\d+ call selectLimit · args limit/m);
+
+      assert.deepEqual(sourceRanges(outgoing, `public.${extension}`), [
         `source public.${extension}:1-1`,
       ]);
 
-      assert.equal(callees.split(`[SOURCE] ${file}\n`).length - 1, 1);
+      assert.doesNotMatch(outgoing, /unrelated|import \{ unused \}/);
 
-      assert.ok(
-        callees.includes(sources[`public.${extension}`].trim()),
-        callees,
-      );
-
-      assert.doesNotMatch(callees, /unrelated|import \{ unused \}/);
-
-      const callers = await runCardTool(
+      const incoming = await runCardTool(
         graph,
-        "callers",
-        { queries: [{ file: targetFile, symbol: "normalizeLimit" }] },
+        "context",
+        {
+          queries: [
+            {
+              file: targetFile,
+              symbol: "normalizeLimit",
+              direction: "incoming",
+            },
+          ],
+        },
       );
 
-      assert.deepEqual(sourceRanges(callers, `public.${extension}`), [
+      assert.match(incoming, /call selectLimit/);
+
+      assert.deepEqual(sourceRanges(incoming, `public.${extension}`), [
         `source public.${extension}:1-1`,
       ]);
 
-      assert.equal((callers.match(/return items\.slice/g) ?? []).length, 1);
+      assert.deepEqual(sourceRanges(incoming, targetFile), []);
+
+      assert.deepEqual(sourceRanges(incoming, file), [
+        `source ${file}:1-1`,
+        `source ${file}:3-5`,
+      ]);
     });
   });
 }
 
-it("includes a registry and its local alias without claiming runtime dispatch", () => {
+it("keeps dynamic registry access unresolved and opens the registry itself", () => {
   const sources = {
     "dispatch.ts": "export function dispatch(items) { return items; }\n",
     "registry.ts": [
@@ -116,24 +127,33 @@ it("includes a registry and its local alias without claiming runtime dispatch", 
   return withSources(sources, async (graph) => {
     const text = await runCardTool(
       graph,
-      "callees",
-      { queries: [{ file: "main.ts", symbol: "execute" }] },
+      "context",
+      {
+        queries: [
+          { file: "main.ts", symbol: "execute", direction: "outgoing" },
+        ],
+      },
     );
 
     assert.deepEqual(sourceRanges(text, "main.ts"), ["source main.ts:1-4"]);
+    assert.doesNotMatch(text, /call .* → dispatch\.ts\//);
 
-    assert.deepEqual(sourceRanges(text, "registry.ts"), [
+    const registry = await runCardTool(
+      graph,
+      "context",
+      { queries: [{ file: "registry.ts", symbol: "commands" }] },
+    );
+
+    assert.deepEqual(sourceRanges(registry, "registry.ts"), [
       "source registry.ts:1-5",
     ]);
 
-    assert.equal((text.match(/^\[SOURCE\] registry\.ts$/gm) ?? []).length, 1);
-    assert.match(text, /4   send: forward,/);
-    assert.match(text, /2 const forward = dispatch;/);
-    assert.doesNotMatch(text, /^\[SOURCE\] dispatch\.ts/m);
+    assert.match(registry, /4   send: forward,/);
+    assert.doesNotMatch(registry, /^\[SOURCE\] dispatch\.ts/m);
   });
 });
 
-it("delivers a binding registry larger than one response exactly once", () => {
+it("delivers a selected registry larger than one response exactly once", () => {
   const payload = "registry-payload-".repeat(1400);
 
   const sources = {
@@ -143,11 +163,11 @@ it("delivers a binding registry larger than one response exactly once", () => {
   };
 
   return withSources(sources, async (graph) => {
-    const args = { queries: [{ file: "main.js", symbol: "run" }] };
+    const args = { queries: [{ file: "registry.js", symbol: "registry" }] };
 
     const initial = await deliverCard(
       graph,
-      "callees",
+      "context",
       args,
     );
 
@@ -156,7 +176,7 @@ it("delivers a binding registry larger than one response exactly once", () => {
 
     const complete = await runCardTool(
       graph,
-      "callees",
+      "context",
       args,
     );
 
@@ -188,8 +208,8 @@ it("does not attach imports shadowed by parameters or local declarations", () =>
   return withSources(sources, async (graph) => {
     const text = await runCardTool(
       graph,
-      "callees",
-      { queries: [{ file: "b.js", symbol: "run" }] },
+      "context",
+      { queries: [{ file: "b.js", symbol: "run", direction: "outgoing" }] },
     );
 
     assert.deepEqual(sourceRanges(text, "b.js"), ["source b.js:2-4"]);
@@ -216,7 +236,7 @@ it("terminates reexport cycles and delivers each batch element independently", (
 
     const text = await runCardTool(
       graph,
-      "callees",
+      "context",
       { queries: [query, query] },
     );
 
@@ -229,51 +249,55 @@ it("terminates reexport cycles and delivers each batch element independently", (
     assert.equal(blocks[0], blocks[1]);
 
     for (const block of blocks) {
-      assert.deepEqual(sourceRanges(block, "a.js"), ["source a.js:1-1"]);
-      assert.deepEqual(sourceRanges(block, "b.js"), ["source b.js:1-1"]);
-
       assert.deepEqual(sourceRanges(block, "run.js"), ["source run.js:1-4"]);
 
+      assert.match(block, /call foo · (?:unresolved|binding)/);
+      assert.deepEqual(sourceRanges(block, "a.js"), ["source a.js:1-1"]);
+      assert.deepEqual(sourceRanges(block, "b.js"), ["source b.js:1-1"]);
       assert.equal((block.match(/return foo\(\);/g) ?? []).length, 1);
     }
   });
 });
 
-it("delivers every binding statement within bounded batch responses", () => {
+it("delivers each selected declaration within bounded batch responses", () => {
   const sources: Record<string, string> = {};
 
   for (let index = 0; index < 8; index++) {
     sources[`table${index}.js`] =
-      `export const table = { value: '${"x".repeat(1900)}' };\n`;
-
-    sources[`run${index}.js`] =
-      `import { table } from './table${index}.js';\nfunction run${index}() {\n  return table.value + '${"y".repeat(1300)}';\n}\n`;
+      `export const table = { value: '${"x".repeat(2700)}' };\n`;
   }
 
   return withSources(sources, async (graph) => {
     const queries = Array.from({ length: 8 }, (_, index) => ({
-      file: `run${index}.js`,
-      symbol: `run${index}`,
+      file: `table${index}.js`,
+      symbol: "table",
     }));
 
     const initial = await deliverCard(
       graph,
-      "callees",
+      "context",
       { queries },
     );
 
-    assert.ok(initial.length <= 16_000, String(initial.length));
-    assert.match(initial, /more: "page:3\./);
+    assert.ok(initial.length > 16_000, String(initial.length));
+
+    assert.ok(
+      initial.length <= queries.length * 11_000,
+      String(initial.length),
+    );
+
+    assert.doesNotMatch(initial, /^delivery .*partial/m);
 
     const text = await runCardTool(
       graph,
-      "callees",
+      "context",
       { queries },
     );
 
+    assert.equal(text, initial);
     assert.doesNotMatch(text, /source-omitted|context limited/);
     assert.match(text, /^\[8\]$/m);
-    assert.match(text, /run7 run7\.js:2:10-4/);
+    assert.match(text, /^context table table7\.js:1:\d+$/m);
 
     for (let index = 0; index < queries.length; index++) {
       const file = `table${index}.js`;
@@ -284,7 +308,7 @@ it("delivers every binding statement within bounded batch responses", () => {
 
       const independent = await runCardTool(
         graph,
-        "callees",
+        "context",
         { queries: [queries[index]] },
       );
 

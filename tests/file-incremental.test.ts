@@ -517,17 +517,19 @@ function resolvePath(name${extension === "ts" ? ": string" : ""}) { return name;
         sqlIndex.db = reader;
 
         for (const symbol of ["inner", "outer"]) {
-          const query = { queries: [{ file: entry, symbol }] };
+          const query = {
+            queries: [{ file: entry, symbol, direction: "outgoing" }],
+          };
 
           const expected = await runCardTool(
             maps,
-            "callees",
+            "context",
             query,
           );
 
           const actual = await runCardTool(
             sqlIndex,
-            "callees",
+            "context",
             query,
           );
 

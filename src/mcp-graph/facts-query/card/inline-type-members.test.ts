@@ -7,8 +7,10 @@ import { createJavascriptPack } from "../../../code-index/lang";
 import { openIndex, readFactsMap, writeRepo } from "../../../sqlite/store";
 import type { QuerySource } from "../../types";
 import { graphFromMaps } from "../../load";
-import { calleesCard, callersCard, findCard } from "./index";
-import { mapsOf, sqlIndex } from "./callers/sql-fixture";
+import { contextCard } from "./context/index.ts";
+import { findCard } from "./index";
+import { runCardTool } from "../../dispatch";
+import { mapsOf, sqlIndex } from "./context/sql-fixture";
 import { withFiles } from "./fixture";
 
 const file = "entry.ts";
@@ -77,15 +79,22 @@ async function assertMemberCards(
 ): Promise<void> {
   for (const member of members) {
     const args = { file, symbol: member.symbol };
-    const callers = await callersCard(maps, args);
-    assert.equal(await callersCard(sql, args), callers);
+    const callers = await contextCard(maps, { ...args, direction: "incoming" });
+
+    assert.equal(
+      await contextCard(sql, { ...args, direction: "incoming" }),
+      callers,
+    );
 
     assert.match(
       callers,
-      member === first ? /callers=3 files=1/ : /callers=2 files=1/,
+      member === first ? /incoming 3 files=1/ : /incoming 2 files=1/,
     );
 
-    assert.match(callers, member === first ? /key 1/ : /key 2/);
+    assert.match(
+      callers,
+      member === first ? /8:\d+ key run/ : /4:\d+ key run[\s\S]*8:\d+ key run/,
+    );
 
     const lineStart = code
       .split("\n")
@@ -105,7 +114,7 @@ async function assertMemberCards(
   }
 }
 
-it("согласует callers, callees и find inline-членов в свежих maps и SQLite", async () => {
+it("согласует context и find inline-членов в свежих maps и SQLite", async () => {
   await withFiles({ [file]: code }, async (root) => {
     const { fileMap } = buildFileGraph(root, createJavascriptPack(root));
     const factsMap = buildFactsMap(fileMap);
@@ -142,10 +151,28 @@ it("согласует callers, callees и find inline-членов в свеж�
         first,
       );
 
-      const callees = await calleesCard(maps, { file, symbol: "first" });
-      assert.equal(await calleesCard(sql, { file, symbol: "first" }), callees);
-      assert.match(callees, /calls=2/);
-      assert.match(callees, /definitions=1/);
+      const query = {
+        queries: [{ file, symbol: "first", direction: "outgoing" }],
+      };
+
+      const outgoing = await runCardTool(
+        maps,
+        "context",
+        query,
+      );
+
+      assert.equal(
+        await runCardTool(
+          sql,
+          "context",
+          query,
+        ),
+        outgoing,
+      );
+
+      assert.match(outgoing, /^outgoing 2$/m);
+      assert.match(outgoing, /call .* · → /);
+      assert.match(outgoing, /2:\d+ 2:\d+ call spec\.run · → run entry\.ts:1:/);
     }
 
     finally {

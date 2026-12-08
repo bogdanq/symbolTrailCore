@@ -6,14 +6,11 @@ import { buildFileGraph } from "../src/code-index/file-graph/index.ts";
 import { buildFactsMap } from "../src/code-index/fact-graph/index.ts";
 import { createJavascriptPack } from "../src/code-index/lang/index.ts";
 import { graphQuery } from "../src/mcp-graph/facts-query/graph/index.ts";
-import {
-  calleesCard,
-  callersCard,
-} from "../src/mcp-graph/facts-query/card/index.ts";
+import { contextCard } from "../src/mcp-graph/facts-query/card/index.ts";
 import {
   mapsOf,
   sqlIndex,
-} from "../src/mcp-graph/facts-query/card/callers/sql-fixture.ts";
+} from "../src/mcp-graph/facts-query/card/context/sql-fixture.ts";
 import { graphFromMaps } from "../src/mcp-graph/load.ts";
 import {
   openIndex,
@@ -119,14 +116,17 @@ make().run();
           assert.deepEqual(actual, expected);
 
           assert.equal(
-            calleesCard(index, { file, symbol }),
-            calleesCard(graph, { file, symbol }),
+            contextCard(index, { direction: "outgoing", file, symbol }),
+            contextCard(graph, { direction: "outgoing", file, symbol }),
           );
         }
 
         const callers = { file, symbol: "work" };
 
-        assert.equal(callersCard(index, callers), callersCard(graph, callers));
+        assert.equal(
+          contextCard(index, { ...callers, direction: "incoming" }),
+          contextCard(graph, { ...callers, direction: "incoming" }),
+        );
 
         const incoming = graphQuery(index, {
           file,

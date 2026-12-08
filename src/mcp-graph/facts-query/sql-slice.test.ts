@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { callersCard } from "./card/index.ts";
+import { contextCard } from "./card/context/index.ts";
 import { mapCard } from "./card/map/index.ts";
 import { graphQuery } from "./graph/index.ts";
 import { searchQuery } from "./search/query.ts";
@@ -319,7 +319,7 @@ describe("MCP SQL slice (no full readRepo)", () => {
     }
   });
 
-  it("repo of the single snapshot selects it and the card stays unnamed", async () => {
+  it("repo of the single snapshot selects its declarations", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-sql-repo-"));
     const dbPath = path.join(dir, "index.sqlite");
     const aPath = path.join(dir, "a.js");
@@ -436,15 +436,15 @@ describe("MCP SQL slice (no full readRepo)", () => {
 
       assert.equal(missing.error, "Репо не найден: other");
 
-      const card = callersCard(index, {
+      const card = contextCard(index, {
+        direction: "incoming",
         file: "a.js",
         symbol: "foo",
         repo: "app",
       });
 
       assert.equal(card.includes("Репо не найден"), false);
-      assert.equal(card.includes("repo app"), false);
-      assert.ok(card.startsWith("foo "), card);
+      assert.match(card, /^context foo a\.js:1(?::\d+)?$/m);
 
       const area = await mapCard(index, { prefix: "a.js", repo: "app" });
       assert.ok(area.includes("doors"), area);

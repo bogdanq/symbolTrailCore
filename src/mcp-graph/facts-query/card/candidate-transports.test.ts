@@ -8,12 +8,12 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { openIndex, writeRepo } from "../../../sqlite/store";
 import { parseMcpCall } from "../../cli/parse-call";
-import { mapsOf } from "./callers/sql-fixture";
+import { mapsOf } from "./context/sql-fixture";
 import { withCandidateSources } from "./candidate-fixture";
 import { candidateMore } from "./shared/candidate-selection";
 
 it(
-  "opens a candidate in fresh CLI and stdio processes and rejects a missing choice",
+  "opens a find candidate in fresh CLI and stdio processes and rejects a missing choice",
   { timeout: 60_000 },
   async () => {
     await withCandidateSources(async (maps) => {
@@ -68,14 +68,14 @@ it(
       env.FILEGRAPH_SET = "app";
       const loader = path.resolve("node_modules/tsx/dist/loader.mjs");
 
-      function cli(args: Record<string, unknown>): string {
+      function cli(name: string, args: Record<string, unknown>): string {
         const result = spawnSync(
           process.execPath,
           [
             "--import",
             loader,
             path.join(root, "src/mcp-graph/cli/index.ts"),
-            JSON.stringify({ name: "callers", arguments: { queries: [args] } }),
+            JSON.stringify({ name, arguments: args }),
           ],
           { cwd: root, env, encoding: "utf8", timeout: 20_000 },
         );
@@ -91,21 +91,24 @@ it(
         return result.stdout.trim();
       }
 
-      const choices = cli({ file: "entry.ts", symbol: "parse", line: 3 });
+      const query = { queries: [{ file: "entry.ts", line: 3, column: 9 }] };
+
+      const choices = cli("find", query);
       assert.match(choices, /candidates 2 · union · partial/);
 
       const open = choices
         .split("\n")
-        .find((line) => line.trim().startsWith("open callers("));
+        .find((line) => line.trim().startsWith("open context("));
 
       assert.ok(open, choices);
       const parsed = parseMcpCall(open.trim().slice(5));
       assert.ok(!("error" in parsed));
       const selection = (parsed.args.queries as Record<string, unknown>[])[0]!;
-      const expected = cli(selection);
+
+      const expected = cli(parsed.tool, parsed.args);
       assert.match(expected, /source parser@1/);
-      assert.match(expected, /callers=0 files=0/);
-      assert.match(expected, /possible callers 1/);
+      assert.match(expected, /^incoming 0 files=0$/m);
+      assert.match(expected, /^possible incoming 1$/m);
 
       const client = new Client({ name: "candidate-targets", version: "1" });
 
@@ -122,6 +125,16 @@ it(
       try {
         await client.connect(transport);
 
+        const found = await client.callTool({ name: "find", arguments: query });
+        assert.ok(Array.isArray(found.content));
+
+        assert.equal(
+          found.content
+            .map((block) => (block.type === "text" ? block.text : ""))
+            .join("\n"),
+          choices,
+        );
+
         for (const [query, verify] of [
           [selection, (text: string) => assert.equal(text, expected)],
           [
@@ -130,11 +143,11 @@ it(
           ],
           [
             { ...selection, more: "candidate:!" },
-            (text: string) => assert.match(text, /Invalid candidate selection/),
+            (text: string) => assert.match(text, /invalid context candidate/i),
           ],
         ] as const) {
           const result = await client.callTool({
-            name: "callers",
+            name: parsed.tool,
             arguments: { queries: [query] },
           });
 

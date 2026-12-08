@@ -18,9 +18,9 @@ it("accounts projected cards in the shared 120 MiB budget and restarts an evicte
   return withSourceSession(
     { "a.js": SOURCE },
     async ({ request, replay, finish }) => {
-      await request("callees", QUERY);
+      await request("context", QUERY);
 
-      const continuation = nextRequest(await request("callees", QUERY));
+      const continuation = nextRequest(await request("context", QUERY));
       const views = cardCache.stats("source-views");
 
       assert.equal(views.entries, 1);
@@ -33,10 +33,10 @@ it("accounts projected cards in the shared 120 MiB budget and restarts an evicte
 
       assert.match(
         await replay(continuation),
-        /^view-changed:.*\nrestart callees/,
+        /^view-changed:.*\nrestart context/,
       );
 
-      const restarted = await request("callees", QUERY);
+      const restarted = await request("context", QUERY);
       const completed = await finish(restarted);
 
       assert.match(completed, /context already delivered 1/);
@@ -47,9 +47,9 @@ it("accounts projected cards in the shared 120 MiB budget and restarts an evicte
 
 it("keeps projected continuations after timed caches expire", () => {
   return withSourceSession({ "a.js": SOURCE }, async ({ request, replay }) => {
-    await request("callees", QUERY);
+    await request("context", QUERY);
 
-    const continuation = nextRequest(await request("callees", QUERY));
+    const continuation = nextRequest(await request("context", QUERY));
     const expected = await replay(continuation);
 
     cardCache.prune(Number.MAX_SAFE_INTEGER);
@@ -64,9 +64,9 @@ it("isolates saved projected cards between MCP sessions", () => {
   return withSourceSession(
     { "a.js": SOURCE },
     async ({ graph, request, replay }) => {
-      await request("callees", QUERY);
+      await request("context", QUERY);
 
-      const continuation = nextRequest(await request("callees", QUERY));
+      const continuation = nextRequest(await request("context", QUERY));
       const expected = await replay(continuation);
       const independent = sourceClient(graph);
 
@@ -80,14 +80,14 @@ it("restarts a projected continuation when its shared cache namespace is cleared
   return withSourceSession(
     { "a.js": SOURCE },
     async ({ request, replay, finish }) => {
-      const first = await request("callees", QUERY);
-      const continuation = nextRequest(await request("callees", QUERY));
+      const first = await request("context", QUERY);
+      const continuation = nextRequest(await request("context", QUERY));
 
       cardCache.clear("source-views");
 
       assert.match(
         await replay(continuation),
-        /^view-changed:.*\nrestart callees/,
+        /^view-changed:.*\nrestart context/,
       );
 
       assert.match(await finish(await replay(nextRequest(first))), /VIEW_END/);

@@ -46,7 +46,7 @@ it("restarts a prepared continuation when the index publication changes", () => 
 
     assert.match(
       await replay(graph, request),
-      /^view-changed:.*\nrestart callees/,
+      /^view-changed:.*\nrestart context\(.*direction: "outgoing".*symbol: "selected"/,
     );
   });
 });
@@ -118,7 +118,7 @@ it("rebuilds unversioned mutable maps before validating a delivery tail", () => 
 
     assert.match(
       await replay(graph, request),
-      /^view-changed:.*\nrestart callees/,
+      /^view-changed:.*\nrestart context\(.*direction: "outgoing".*symbol: "selected"/,
     );
 
     assert.equal(preparedCardCache.stats().builds - before.builds, 1);

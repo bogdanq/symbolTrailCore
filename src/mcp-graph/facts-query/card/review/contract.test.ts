@@ -499,7 +499,7 @@ it("review delivers all code independently after a bounded initial batch", async
       args,
     );
 
-    assert.ok(initial.length <= 16_000, String(initial.length));
+    assert.ok(initial.length <= 8 * 11_000, String(initial.length));
     assert.match(initial, /more: "page:3\./);
 
     const rich = await runCardTool(

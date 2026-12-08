@@ -56,47 +56,18 @@ describe("mcp-graph leftover", () => {
       "utf-8",
     );
 
-    for (const tool of [
-      "callers",
-      "callees",
+    const names = [...src.matchAll(/registerTool\(\s*"([^"]+)"/g)].map(
+      ([, name]) => name,
+    );
+
+    assert.deepEqual(names, [
+      "context",
       "find",
       "cycles",
       "dead",
       "review",
       "map",
-    ]) {
-      assert.equal(
-        src.includes(`"${tool}"`),
-        true,
-        tool,
-      );
-    }
-
-    for (const old of [
-      '"graph"',
-      '"search"',
-      '"resolve"',
-      '"get_definition"',
-      '"get_references"',
-      '"uses"',
-      '"frame"',
-      '"get_hover"',
-      '"prepare_context"',
-      '"import_cycles"',
-      '"search_calls"',
-    ]) {
-      assert.equal(
-        src.includes(`registerTool(\n  ${old}`),
-        false,
-        old,
-      );
-
-      assert.equal(
-        src.includes(`registerTool(${old}`),
-        false,
-        old,
-      );
-    }
+    ]);
 
     assert.equal(src.includes("JSON.stringify"), false);
     assert.equal(src.includes("StdioServerTransport"), true);

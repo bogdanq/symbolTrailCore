@@ -23,16 +23,16 @@ describe("mcp console call", () => {
     assert.ok(text.includes("c.js"), text);
   });
 
-  it("callers({ queries: [{ file, symbol }] }) names call foo in b.js", async () => {
+  it("context({ queries: [{ file, symbol }] }) names call foo in b.js", async () => {
     const call = parseMcpCall(
-      'callers({ queries: [{ file: "a.js", symbol: "foo" }] })',
+      'context({ queries: [{ file: "a.js", symbol: "foo" }] })',
     );
 
     assert.equal("tool" in call, true);
 
     if (!("tool" in call)) return;
 
-    assert.equal(call.tool, "callers");
+    assert.equal(call.tool, "context");
 
     const text = await runCardTool(
       sample(),

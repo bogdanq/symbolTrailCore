@@ -6,8 +6,8 @@ import type { QuerySource } from "../../types";
 import type { Fact } from "../../../code-index/fact-graph/index.ts";
 import { extractFacts } from "../../../code-index/lang/index.ts";
 import { openIndex, writeRepo } from "../../../sqlite/store.ts";
-import { callersCard } from "../card/callers/card.ts";
-import { mapsOf, sqlIndex } from "../card/callers/sql-fixture.ts";
+import { contextCard } from "../card/context/index.ts";
+import { mapsOf, sqlIndex } from "../card/context/sql-fixture.ts";
 import { project, withFiles } from "../card/fixture.ts";
 import { queryCallers } from "../graph/callers.ts";
 
@@ -86,8 +86,8 @@ function assertSeparateCallers(source: QuerySource): string {
 
   assert.ok(contractCallers.sites.every((site) => site.role === "ref"));
 
-  const card = callersCard(source, query);
-  assert.match(card, /^callers=4 files=1$/m);
+  const card = contextCard(source, { ...query, direction: "incoming" });
+  assert.match(card, /^incoming 4 files=1$/m);
 
   const valueCallers = queryCallers(source, {
     file: "original.ts",

@@ -162,7 +162,7 @@ describe("published snapshot / bound pages", () => {
 
     const first = cachedModel(
       graph,
-      "callers",
+      "context",
       args,
       model,
     );
@@ -170,7 +170,7 @@ describe("published snapshot / bound pages", () => {
     assert.equal(
       cachedModel(
         graph,
-        "callers",
+        "context",
         { ...args, more: "all" },
         model,
       ),
@@ -181,14 +181,14 @@ describe("published snapshot / bound pages", () => {
 
     const view = answerView(
       graph,
-      "callers",
+      "context",
       args,
     );
 
     assert.equal(
       answerView(
         graph,
-        "callers",
+        "context",
         { ...args, more: "all" },
       ),
       view,
@@ -197,7 +197,7 @@ describe("published snapshot / bound pages", () => {
     assert.notEqual(
       answerView(
         graph,
-        "callers",
+        "context",
         { ...args, repo: "other" },
       ),
       view,
@@ -259,7 +259,7 @@ describe("published snapshot / bound pages", () => {
     assert.notEqual(
       answerView(
         graph,
-        "callers",
+        "context",
         args,
       ),
       view,
@@ -268,7 +268,7 @@ describe("published snapshot / bound pages", () => {
     assert.notEqual(
       cachedModel(
         graph,
-        "callers",
+        "context",
         args,
         model,
       ),
@@ -278,7 +278,7 @@ describe("published snapshot / bound pages", () => {
     assert.equal(cardBuildCount(graph), builds + 1);
 
     assert.match(
-      restartCard("callers", { ...args, more: "all" }),
+      restartCard("context", { ...args, more: "all" }),
       /do not merge pages/,
     );
   });
@@ -306,9 +306,9 @@ describe("published snapshot / bound pages", () => {
       contextualCard(
         "map",
         { prefix: "src" },
-        'map src\nnext callers({ file: "a.js", symbol: "foo" })',
+        'map src\nnext context({ file: "a.js", symbol: "foo" })',
       ),
-      'map src\nopen callers({ queries: [{ file: "a.js", symbol: "foo" }] })',
+      'map src\nopen context({ queries: [{ file: "a.js", symbol: "foo" }] })',
     );
 
     const page = contextualCard(
@@ -321,12 +321,12 @@ describe("published snapshot / bound pages", () => {
     assert.doesNotMatch(page, /view:/);
 
     const caller = contextualCard(
-      "callers",
+      "context",
       { file: "a.js", symbol: "foo", repo: "app" },
-      'foo\nnext callers({ file: "a.js", symbol: "foo", more: "all" })',
+      'foo\nnext context({ file: "a.js", symbol: "foo", more: "all" })',
     );
 
-    assert.match(caller, /page callers/);
+    assert.match(caller, /page context/);
     assert.match(caller, /repo: "app"/);
     assert.doesNotMatch(caller, /view:/);
   });

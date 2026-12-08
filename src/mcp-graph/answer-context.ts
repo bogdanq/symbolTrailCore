@@ -84,6 +84,10 @@ export function contextualCard(
       const page =
         parsed.tool === name &&
         parsed.args.more !== undefined &&
+        !(
+          parsed.args.direction !== undefined &&
+          args.direction !== parsed.args.direction
+        ) &&
         !(args.form === undefined && parsed.args.form !== undefined) &&
         !(args.symbol === undefined && parsed.args.symbol !== undefined);
 

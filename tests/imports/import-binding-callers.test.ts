@@ -1,4 +1,4 @@
-/** Импортные binding доступны callers через карты, SQLite и новый CLI-процесс. */
+/** Импортные binding доступны через входящие связи context в карты, SQLite и новый CLI-процесс. */
 import assert from "node:assert/strict";
 import path from "node:path";
 import { it } from "node:test";

@@ -8,7 +8,7 @@ import { graphFromMaps } from "../../src/mcp-graph/load.ts";
 import {
   mapsOf,
   sqlIndex,
-} from "../../src/mcp-graph/facts-query/card/callers/sql-fixture.ts";
+} from "../../src/mcp-graph/facts-query/card/context/sql-fixture.ts";
 import { openIndex, writeRepo } from "../../src/sqlite/store.ts";
 import { withFiles } from "../../src/mcp-graph/facts-query/card/fixture.ts";
 

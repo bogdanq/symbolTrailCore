@@ -23,11 +23,13 @@ function keyValue(site: SitePrint, key: HoistKey): string {
 function hoistGroups<T>(
   items: T[],
   keyOf: (item: T) => string,
+  identityOf: (item: T) => string,
 ): { header?: string; items: T[] }[] {
-  return groupByKey(items, keyOf).map(({ key, items: grouped }) => ({
-    ...(key && grouped.length >= 2 ? { header: key } : {}),
-    items: grouped,
-  }));
+  return groupByKey(items, identityOf).map(({ items: grouped }) => {
+    const header = grouped.length >= 2 ? keyOf(grouped[0]!) : undefined;
+
+    return { header, items: grouped };
+  });
 }
 
 function printGrouped(
@@ -60,7 +62,16 @@ function printGrouped(
     );
   }
 
-  const groups = hoistGroups(rows, (site) => keyValue(site, key));
+  const label = (site: SitePrint) => keyValue(site, key);
+
+  const groups = hoistGroups(
+    rows,
+    label,
+    (site) =>
+      key === "parent" && site.parent && site.parentKey
+        ? JSON.stringify([site.parentKey, site.parent])
+        : label(site),
+  );
 
   const rest = keys.slice(1);
   const out: string[] = [];
@@ -165,12 +176,14 @@ export function printSiteList(
 }
 
 export function siteLoc(site: SitePrint): string {
-  return formatLoc(
+  const location = formatLoc(
     site.file,
     site.line ?? "?",
     site.column,
     site.endLine,
   );
+
+  return site.offset == null ? location : `${location}@${site.offset}`;
 }
 
 /**

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { cardCache } from "../../cache/card-cache.ts";
 import { runCardRuntime } from "../../card-runtime.ts";
-import { callersCard } from "../../facts-query/card/callers/card.ts";
+import { contextCard } from "../../facts-query/card/context/index.ts";
 import { indexFromMaps } from "../../load.ts";
 import { graphFromSources } from "../../prepared-delivery/fixture.ts";
 import { PARENT, sourceClient, withSourceSession } from "./fixture.ts";
@@ -10,22 +10,22 @@ import { PARENT, sourceClient, withSourceSession } from "./fixture.ts";
 it("keeps MCP instances separate and deduplicates source with the all selector", () => {
   return withSourceSession({ "a.js": PARENT }, async ({ graph, request }) => {
     const two = sourceClient(graph);
-    const query = { file: "a.js", symbol: "a" };
+    const query = { file: "a.js", symbol: "parent" };
 
-    assert.match(await request("callers", query), /PARENT_BODY/);
-    assert.match(await two.request("callers", query), /PARENT_BODY/);
-    assert.doesNotMatch(await request("callers", query), /PARENT_BODY/);
+    assert.match(await request("context", query), /PARENT_BODY/);
+    assert.match(await two.request("context", query), /PARENT_BODY/);
+    assert.doesNotMatch(await request("context", query), /PARENT_BODY/);
 
     assert.doesNotMatch(
-      await request("callers", { ...query, more: "all" }),
+      await request("context", { ...query, more: "all" }),
       /PARENT_BODY/,
     );
 
-    assert.doesNotMatch(await request("callers", query), /PARENT_BODY/);
-    assert.doesNotMatch(await two.request("callers", query), /PARENT_BODY/);
+    assert.doesNotMatch(await request("context", query), /PARENT_BODY/);
+    assert.doesNotMatch(await two.request("context", query), /PARENT_BODY/);
 
     assert.match(
-      await sourceClient(graph).request("callers", query),
+      await sourceClient(graph).request("context", query),
       /PARENT_BODY/,
     );
   });
@@ -34,9 +34,16 @@ it("keeps MCP instances separate and deduplicates source with the all selector",
 it("serializes concurrent queries within an MCP instance without sharing source across instances", () => {
   return withSourceSession({ "a.js": PARENT }, async ({ graph, request }) => {
     const [first, second, independent] = await Promise.all([
-      request("callers", { file: "a.js", symbol: "a" }),
-      request("callers", { file: "a.js", symbol: "b" }),
-      sourceClient(graph).request("callers", { file: "a.js", symbol: "a" }),
+      request("context", { file: "a.js", symbol: "parent" }),
+      request("context", {
+        file: "a.js",
+        symbol: "parent",
+        direction: "outgoing",
+      }),
+      sourceClient(graph).request("context", {
+        file: "a.js",
+        symbol: "parent",
+      }),
     ]);
 
     assert.match(first, /PARENT_BODY/);
@@ -57,25 +64,25 @@ it("keeps identical file paths and source text in separate repository scopes", (
     });
 
     const { request } = sourceClient(index);
-    const query = { file: "a.js", symbol: "a" };
+    const query = { file: "a.js", symbol: "parent" };
 
     assert.match(
-      await request("callers", { ...query, repo: "one" }),
+      await request("context", { ...query, repo: "one" }),
       /PARENT_BODY/,
     );
 
     assert.match(
-      await request("callers", { ...query, repo: "two" }),
+      await request("context", { ...query, repo: "two" }),
       /PARENT_BODY/,
     );
 
     assert.doesNotMatch(
-      await request("callers", { ...query, repo: "one" }),
+      await request("context", { ...query, repo: "one" }),
       /PARENT_BODY/,
     );
 
     assert.doesNotMatch(
-      await request("callers", { ...query, repo: "two" }),
+      await request("context", { ...query, repo: "two" }),
       /PARENT_BODY/,
     );
   });
@@ -89,26 +96,32 @@ it("shares delivered lines inside a batch and rolls back coverage if the batch t
     { "a.js": source },
     async ({ graph, session, request }) => {
       const queries = [
-        { file: "a.js", symbol: "a" },
-        { file: "a.js", symbol: "b" },
+        { file: "a.js", symbol: "parent" },
+        { file: "a.js", symbol: "parent", direction: "outgoing" },
       ];
 
       await assert.rejects(
         runCardRuntime(
           graph,
-          "callers",
+          "context",
           queries,
           (src, _name, args) => {
-            if (args.symbol === "b") throw new Error("later query failed");
+            if (args.direction === "outgoing")
+              throw new Error("later query failed");
 
-            return callersCard(src, { file: "a.js", symbol: "a" });
+            return contextCard(src, {
+              file: "a.js",
+              symbol: "parent",
+              direction: "both",
+              more: undefined,
+            });
           },
           session,
         ),
         /later query failed/,
       );
 
-      const response = await request("callers", ...queries);
+      const response = await request("context", ...queries);
       const blocks = response.split(/^\[2\]\n/m);
 
       assert.equal(blocks.length, 2);
@@ -121,11 +134,11 @@ it("shares delivered lines inside a batch and rolls back coverage if the batch t
 
 it("retains delivered coverage when the computational cache is cleared", () => {
   return withSourceSession({ "a.js": PARENT }, async ({ request }) => {
-    const query = { file: "a.js", symbol: "a" };
-    assert.match(await request("callers", query), /PARENT_BODY/);
+    const query = { file: "a.js", symbol: "parent" };
+    assert.match(await request("context", query), /PARENT_BODY/);
     cardCache.clear();
 
-    const repeated = await request("callers", query);
+    const repeated = await request("context", query);
     assert.doesNotMatch(repeated, /PARENT_BODY/);
     assert.match(repeated, /context already delivered 3-7/);
   });
@@ -135,30 +148,27 @@ it("retains early files throughout the session after delivering more than 1024 f
   const sources = Object.fromEntries(
     Array.from({ length: 1025 }, (_, index) => [
       `file-${String(index).padStart(4, "0")}.js`,
-      "a();",
+      "function item() {}",
     ]),
   );
 
-  sources["api.js"] = "function a() {}";
+  return withSourceSession(sources, async ({ request }) => {
+    const queries = Object.keys(sources).map((file) => ({
+      file,
+      symbol: "item",
+    }));
 
-  return withSourceSession(sources, async ({ request, finish }) => {
-    const response = await request("callers", {
-      file: "api.js",
-      symbol: "a",
-      more: "all",
-    });
+    for (let index = 0; index < queries.length; index += 8) {
+      const shown = await request(
+        "context",
+        ...queries.slice(index, index + 8),
+      );
 
-    const delivered = await finish(response);
-    assert.match(delivered, /file-0000\.js/);
-    assert.match(delivered, /file-1024\.js/);
+      assert.match(shown, /^1 function item\(\) \{\}$/m);
+    }
 
-    const repeated = await request("callers", {
-      file: "api.js",
-      symbol: "a",
-      more: "file-0000.js",
-    });
-
-    assert.doesNotMatch(repeated, /a\(\);/);
-    assert.match(repeated, /context already delivered 1/);
+    const repeated = await request("context", queries[0]!);
+    assert.doesNotMatch(repeated, /^1 function item/m);
+    assert.match(repeated, /^ context already delivered 1$/m);
   });
 });

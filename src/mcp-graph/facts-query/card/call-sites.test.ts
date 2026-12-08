@@ -1,3 +1,4 @@
+import { contextCard } from "./context/index.ts";
 import { it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -54,21 +55,21 @@ it("keeps repeated call occurrences and their AST columns on one line", () =>
       root,
     );
 
-    const callers = await runCardTool(
-      src,
-      "callers",
-      { queries: [{ file: "a.js", symbol: "foo" }] },
-    );
+    const callers = contextCard(src, {
+      direction: "incoming",
+      file: "a.js",
+      symbol: "foo",
+    });
 
     const callees = await runCardTool(
       src,
-      "callees",
-      { queries: [{ file: "b.js", symbol: "bar" }] },
+      "context",
+      { queries: [{ file: "b.js", symbol: "bar", direction: "outgoing" }] },
     );
 
-    assert.match(callers, /callers=2/);
+    assert.match(callers, /incoming 2/);
     assert.match(callers, /1:1 1:8/);
-    assert.match(callees, /calls=2/);
+    assert.match(callees, /^outgoing 2$/m);
     assert.match(callees, /1:1 1:8/);
   }));
 
@@ -103,13 +104,13 @@ it("prints the name line for a multiline receiver and never guesses an invalid r
       root,
     );
 
-    const text = await runCardTool(
-      src,
-      "callers",
-      { queries: [{ file: "a.js", symbol: "foo" }] },
-    );
+    const text = contextCard(src, {
+      direction: "incoming",
+      file: "a.js",
+      symbol: "foo",
+    });
 
-    assert.match(text, /b\.js:2:4 call foo/);
+    assert.match(text, /b\.js:2:4 call obj\.foo/);
   }));
 
 it("shows current SQL-backed snippets without freshness markers or hash requirements", () =>
@@ -184,21 +185,14 @@ it("shows current SQL-backed snippets without freshness markers or hash requirem
 
         index.db = db;
 
-        const queries = [
-          ["callers", { file: "a.js", symbol: "foo" }],
-          ["callees", { file: "b.js", symbol: "bar" }],
-        ] as const;
+        const render = () =>
+          contextCard(index, {
+            direction: "incoming",
+            file: "a.js",
+            symbol: "foo",
+          });
 
-        for (const [tool, args] of queries) {
-          assert.match(
-            await runCardTool(
-              index,
-              tool,
-              { queries: [args] },
-            ),
-            /foo\(1\)/,
-          );
-        }
+        assert.match(render(), /foo\(1\)/);
 
         fs.writeFileSync(abs["b.js"]!, "foo(9); foo(8);\n");
 
@@ -208,37 +202,22 @@ it("shows current SQL-backed snippets without freshness markers or hash requirem
               "UPDATE file SET content_hash = NULL WHERE id = 'b.js'",
             ).run();
 
-          for (const [tool, args] of queries) {
-            const text = await runCardTool(
-              index,
-              tool,
-              { queries: [args] },
-            );
+          const text = render();
+          assert.match(text, /1:1 1:9/);
+          assert.match(text, /foo\(9\); foo\(8\);/);
 
-            assert.match(text, /1:1 1:9/);
-            assert.match(text, /foo\(9\); foo\(8\);/);
-
-            assert.doesNotMatch(
-              text,
-              /source-changed|source-unverified|indexed location/,
-            );
-          }
+          assert.doesNotMatch(
+            text,
+            /source-changed|source-unverified|indexed location/,
+          );
         }
 
         fs.unlinkSync(abs["b.js"]!);
 
-        for (const [tool, args] of queries) {
-          const text = await runCardTool(
-            index,
-            tool,
-            { queries: [args] },
-          );
-
-          assert.doesNotMatch(
-            text,
-            /foo\([1289]\)|source-unavailable|indexed location/,
-          );
-        }
+        assert.doesNotMatch(
+          render(),
+          /foo\([1289]\)|source-unavailable|indexed location/,
+        );
       }
 
       finally {
@@ -283,11 +262,11 @@ it("uses UTF-16 offsets across CRLF and ignores earlier textual names", () =>
       root,
     );
 
-    const text = await runCardTool(
-      src,
-      "callers",
-      { queries: [{ file: "a.js", symbol: "foo" }] },
-    );
+    const text = contextCard(src, {
+      direction: "incoming",
+      file: "a.js",
+      symbol: "foo",
+    });
 
     assert.match(text, /2:1 2:8/);
   }));
@@ -328,11 +307,11 @@ for (const invalid of ["partial", "reversed", "mismatch"] as const) {
         root,
       );
 
-      const text = await runCardTool(
-        src,
-        "callers",
-        { queries: [{ file: "a.js", symbol: "foo" }] },
-      );
+      const text = contextCard(src, {
+        direction: "incoming",
+        file: "a.js",
+        symbol: "foo",
+      });
 
       assert.doesNotMatch(
         text,

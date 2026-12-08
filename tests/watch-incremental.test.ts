@@ -201,9 +201,16 @@ it(
       connected = true;
 
       const result = await client.callTool({
-        name: "callees",
+        name: "context",
         arguments: {
-          queries: [{ repo: "repo0", file: "a.js", symbol: "foo" }],
+          queries: [
+            {
+              repo: "repo0",
+              file: "a.js",
+              symbol: "foo",
+              direction: "outgoing",
+            },
+          ],
         },
       });
 
@@ -318,9 +325,16 @@ it(
       );
 
       const renamed = await client.callTool({
-        name: "callers",
+        name: "context",
         arguments: {
-          queries: [{ repo: "repo0", file: "uiz/index.js", symbol: "target" }],
+          queries: [
+            {
+              repo: "repo0",
+              file: "uiz/index.js",
+              symbol: "target",
+              direction: "incoming",
+            },
+          ],
         },
       });
 

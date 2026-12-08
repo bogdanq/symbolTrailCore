@@ -8,7 +8,7 @@ import {
 import type { QuerySource } from "../../../types.ts";
 import { graphForRow, isTestFile, type ResolvedFile } from "../../shared.ts";
 import { importSites } from "../../sites/import-sites.ts";
-import { exportedDeclarations } from "../callers/file-exports.ts";
+import { exportedDeclarations } from "../context/file-exports.ts";
 import type { PreparedDeadModule, PreparedExport } from "./types.ts";
 
 export type { PreparedDeadModule } from "./types.ts";

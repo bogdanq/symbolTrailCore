@@ -1,9 +1,14 @@
 /** Координаты вызовов и объявлений в текущем исходнике. */
-import { sourceLineAt, sourcePosition, sourceText } from "../../../snippet.ts";
+import {
+  identColumn,
+  sourceLineAt,
+  sourcePosition,
+  sourceText,
+} from "../../../snippet.ts";
 import { absOf } from "../../../point.ts";
 import { asIndex } from "../../../load.ts";
 import { graphForRow } from "../../shared.ts";
-import type { FactSite, QuerySource } from "../../../types.ts";
+import type { DeclRow, FactSite, QuerySource } from "../../../types.ts";
 
 export type CallSiteRow = Pick<
   FactSite,
@@ -196,6 +201,37 @@ export function columnOf(
   const position = positionOf(src, row);
 
   return position.line === row.line ? position.column : undefined;
+}
+
+/** Индексный span различает одноимённые объявления на одной строке. */
+export function declarationColumn(
+  src: QuerySource,
+  row: DeclRow,
+): number | undefined {
+  const { fact, file, repo } = row;
+
+  if (fact.name_start != null || fact.span_start == null)
+    return columnOf(src, { ...fact, file, repo });
+
+  const graph = graphForRow(asIndex(src), row);
+
+  const column = identColumn(
+    absOf(graph.fileMap, file),
+    fact.span_start,
+    fact.name,
+    fact.line,
+  );
+
+  const line = sourceLine(
+    src,
+    file,
+    fact.line,
+    repo,
+  );
+
+  if (column != null && line?.startsWith(fact.name, column - 1)) return column;
+
+  return columnOf(src, { ...fact, file, repo });
 }
 
 export function formatLoc(

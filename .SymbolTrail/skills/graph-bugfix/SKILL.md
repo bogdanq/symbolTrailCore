@@ -8,11 +8,11 @@ description: >-
 
 # Diagnose and fix a bug
 
-Use [graph-orchestrator](../graph-orchestrator/SKILL.md) for indexed links and source reads. Steps 3–4 apply to a requested repair. Exercise the affected layer's public entry point in a reproduction or regression.
+Use [graph-orchestrator](../graph-orchestrator/SKILL.md) to choose between indexed lookups and direct source reads. Steps 3–4 apply to a requested repair.
 
-1. Establish expected versus observed behavior, inputs, and relevant event order. Reuse an existing reproduction; add an isolated reproduction when permitted and needed to establish the violation. If reproduction is unavailable or verification is excluded, record the alternative evidence and limitation.
-2. Trace the failing path to the decision that causes the result. If entry points share that decision, use it for the fix and inspect the differences that can affect behavior.
-3. Apply the [contract check](../graph-orchestrator/SKILL.md#establish-evidence) and make the edit. Use delivered source and investigate a new consumer only when its contract affects the change. Adjust expectations for intentional behavior changes.
-4. When verification is permitted, reuse a regression that distinguishes faulty and corrected behavior or add one through the affected entry point. Isolate the original failure and corrected result where practical. Run required project checks and report any verification limits.
+1. Establish the failing input, observed outcome and expected outcome. Reuse behavior already established by the task or an existing reproduction. Reproduce through the affected entry point when permitted and needed to resolve uncertainty.
+2. Read the operation that causes the result and the branches the fix must preserve. For a shared guard, use available evidence to check inputs that reach it with different state. Trace another entry point when its inputs, ordering or contract could change the patch.
+3. Make the edit as soon as the source explains the faulty operation and the behavior the patch must preserve. Before changing a public contract, shared signature, field or data shape, apply the [contract check](../graph-orchestrator/SKILL.md#establish-evidence).
+4. When verification is permitted, use a regression through the affected entry point that distinguishes faulty and corrected behavior. Reuse an existing test when it covers the change. Run required project checks and report verification limits.
 
    If the fix changes indexed relationships and verification depends on them, wait for the relevant watch update or rebuild the affected index, then rerun the targeted MCP query. Current source in a card can coexist with stale links. If the index cannot be refreshed, report which relationships remain unverified.

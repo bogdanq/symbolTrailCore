@@ -85,24 +85,24 @@ export function unknown(registry${extension === "ts" ? ": unknown" : ""}, key${e
       );
 
       const queries = [
-        { tool: "callers", query: { file: target, symbol: "save" } },
-        { tool: "callees", query: { file: entry, symbol: "run" } },
+        { file: target, symbol: "save", direction: "incoming" },
+        { file: entry, symbol: "run", direction: "outgoing" },
       ];
 
       const expected = [];
 
-      for (const { tool, query } of queries) {
+      for (const query of queries) {
         expected.push(
           await runCardTool(
             maps,
-            tool,
+            "context",
             { queries: [query] },
           ),
         );
       }
 
-      assert.match(expected[0]!, /callers=7/);
-      assert.match(expected[1]!, /calls=5/);
+      assert.match(expected[0]!, /^incoming 7 files=/m);
+      assert.match(expected[1]!, /^outgoing 5$/m);
       assert.match(expected[0]!, /9:6/);
 
       const dbPath = path.join(root, "index.sqlite");
@@ -144,15 +144,15 @@ export function unknown(registry${extension === "ts" ? ": unknown" : ""}, key${e
         const index = indexFromMaps([sql], { root });
         index.db = reopened;
 
-        for (const [position, { tool, query }] of queries.entries()) {
+        for (const [position, query] of queries.entries()) {
           assert.equal(
             await runCardTool(
               index,
-              tool,
+              "context",
               { queries: [query] },
             ),
             expected[position],
-            tool,
+            query.direction,
           );
         }
       }

@@ -1,7 +1,7 @@
 /** Форматирование секций map и переходов к объявлениям. */
 import type { QuerySource } from "../../../types.ts";
 import { repoSectionLines } from "../shared/repo.ts";
-import { nextCallers } from "../shared/continuation.ts";
+import { formatCardCall } from "../../../card-call.ts";
 import type { Door, MapArea } from "./model.ts";
 import type { MapArgs } from "./args.ts";
 import type { AlsoFolder } from "./query.ts";
@@ -12,15 +12,16 @@ import { areaPages } from "./page.ts";
 import { renderCardTemplate } from "../shared/template.ts";
 import { mapTemplate } from "./template.ts";
 
-function nextLine(door: Door): string {
-  return nextCallers(
-    door.file,
-    door.exactSelector ? door.symbol! : door.name,
-    door.line,
-    undefined,
-    door.repo,
-    door.lineSelector,
-  );
+function nextLine(door: Door, repo?: string): string {
+  const symbol = door.exactSelector ? door.symbol! : door.name;
+
+  return `open ${formatCardCall("context", {
+    file: door.file,
+    symbol,
+    line: symbol === "anonymous" || door.lineSelector ? door.line : undefined,
+    repo: door.repo ?? repo,
+    direction: "incoming",
+  })}`;
 }
 
 export function printArea(
@@ -66,7 +67,7 @@ export function printArea(
       .filter(({ rows }) => rows.length || more.section)
       .map(({ page }) => page.summary),
     body,
-    open: first && !more.section ? nextLine(first) : undefined,
+    open: first && !more.section ? nextLine(first, args.repo) : undefined,
     tails: sections.flatMap(({ page }) => (page.tail ? [page.tail] : [])),
   });
 }

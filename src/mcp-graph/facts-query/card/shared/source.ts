@@ -21,11 +21,15 @@ export function sourceSections(
   rows: readonly (DeclRow | undefined)[],
   options: SourceOptions = {},
 ): RepoSection[] {
-  return renderSourceSections(
-    collectSources(
-      src,
-      rows,
-      options,
-    ),
+  const blocks = collectSources(
+    src,
+    rows,
+    options,
   );
+
+  const rankFile = options.rankFile;
+
+  if (rankFile) blocks.sort((a, b) => rankFile(a) - rankFile(b));
+
+  return renderSourceSections(blocks);
 }

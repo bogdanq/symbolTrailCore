@@ -8,7 +8,7 @@ import {
 import { runCardTool } from "../../../dispatch.ts";
 import { graphFromMaps, indexFromMaps } from "../../../load.ts";
 import type { GraphData, QuerySource } from "../../../types.ts";
-import { mapsOf } from "../callers/sql-fixture.ts";
+import { mapsOf } from "../context/sql-fixture.ts";
 import { decl, fact, project } from "../fixture.ts";
 
 async function withSources(

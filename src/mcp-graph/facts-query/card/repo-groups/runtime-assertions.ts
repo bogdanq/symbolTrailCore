@@ -45,7 +45,10 @@ export async function assertRuntimeCard(
 
   const text = block.text;
 
-  assert.ok(text.length <= 16_000, `${tool}: превышен бюджет ответа`);
+  assert.ok(
+    text.length <= queries.length * 16_000,
+    `${tool}: превышен бюджет ответа`,
+  );
 
   for (const graph of [fixture.maps, fixture.sql]) {
     assert.equal(
@@ -96,36 +99,6 @@ export async function assertRuntimeCard(
       queries.length > 1 ? `[${index + 1}]\n${card}` : card,
     )
     .join("\n\n");
-}
-
-/** Полный пакет вынуждает доставку частями; CLI продолжает токен нового MCP. */
-export async function assertRuntimeDelivery(
-  fixture: RuntimeFixture,
-  query: Record<string, unknown>,
-  expected: string,
-): Promise<void> {
-  const response = await fixture.call("callers", {
-    queries: Array.from({ length: 8 }, () => query),
-  });
-
-  assert.notEqual(response.isError, true);
-  assert.ok(Array.isArray(response.content));
-
-  const block = response.content[0];
-
-  assert.ok(block?.type === "text");
-  assert.ok(block.text.length <= 16_000);
-
-  const blocks = block.text.split(/^\[\d+\]\n/gm).slice(1);
-
-  assert.equal(blocks.length, 8);
-
-  assert.match(blocks[0] ?? "", /^delivery · /);
-
-  for (const value of blocks.slice(1))
-    assert.match(value, /context already delivered/);
-
-  assert.equal(await readRuntimeDelivery(fixture, blocks[0] ?? ""), expected);
 }
 
 async function readRuntimeDelivery(
@@ -198,10 +171,9 @@ export function assertFixtureCounts(
   query: Record<string, unknown>,
   includesSource = true,
 ): void {
-  if (tool === "callers" || (tool === "find" && !query.raw)) {
-    assert.match(text, /^fanIn=9 fanOut=0 testCall=3 fragilityCallers=6$/m);
-
-    assert.match(text, /^callers=21 files=9$/m);
+  if (tool === "find" && !query.raw) {
+    assert.match(text, /^points=1 files=1$/m);
+    assert.match(text, /^repo alpha\n src\/target\.[jt]s:1\b.* decl target\b/m);
 
     assert.doesNotMatch(text, /^selection\b/m);
   }
@@ -220,33 +192,23 @@ export function assertFixtureCounts(
     assert.equal((text.match(/unused unused-export/g) ?? []).length, 3);
   }
 
-  if (tool === "callees") {
-    assert.match(text, /^calls=3$/m);
-    assert.match(text, /^definitions=2 new=2 prior=0 \(page targets\)$/m);
-    assert.match(text, /^  local function src\/local\.[jt]s:1$/m);
-    assert.match(text, /^  target function src\/target\.[jt]s:1$/m);
-    assert.doesNotMatch(text, /^gamma$/m);
+  if (tool === "context" && query.symbol === "host") {
+    assert.match(text, /^outgoing 3$/m);
 
-    const foreign = text.split("\nrepo alpha\n")[1];
+    assert.match(text, /call local.*→ local src\/local\.[jt]s:1/);
 
-    assert.ok(foreign, text);
-
-    const via = foreign
+    const occurrences = text
       .split("\n")
-      .find((line) => line.trimStart().startsWith("via target "));
-
-    assert.ok(via, foreign);
-
-    const addresses = via.trim().slice("via ".length).split(", ");
-
-    assert.deepEqual(
-      addresses.map((address) => address.match(/src\/host\.[jt]s:(\d+)/)?.[1]),
-      ["4", "5"],
-    );
+      .filter((line) => /call target.*repo alpha/.test(line))
+      .flatMap((line) =>
+        [...line.matchAll(/\b([45]):\d+/g)].map((match) => Number(match[1])),
+      )
+      .sort((left, right) => left - right);
 
     assert.deepEqual(
-      addresses.map((address) => address.match(/\brepo (\S+)/)?.[1]),
-      ["beta", "beta"],
+      occurrences,
+      [4, 5],
+      text,
     );
   }
 
@@ -280,10 +242,17 @@ export function assertFixtureCounts(
       const call = parseMcpCall(open.slice("open ".length));
 
       assert.ok(!("error" in call), open);
-      assert.equal(call.tool, "callers");
+      assert.equal(call.tool, "context");
 
       assert.deepEqual(call.args, {
-        queries: [{ file: query.prefix, symbol: "target", repo: "alpha" }],
+        queries: [
+          {
+            file: query.prefix,
+            symbol: "target",
+            repo: "alpha",
+            direction: "incoming",
+          },
+        ],
       });
     }
   }

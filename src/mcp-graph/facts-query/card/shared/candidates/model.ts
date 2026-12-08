@@ -5,7 +5,7 @@ import { candidateTargetKey } from "../../../graph/candidate-target.ts";
 import { candidateMore } from "../candidate-selection.ts";
 import { columnOf, formatLoc } from "../column.ts";
 import { indexedDeclaration } from "../source.ts";
-import type { CallersArgs } from "../../callers/args.ts";
+import type { ContextArgs } from "../../context/args.ts";
 
 export type CandidateSite = Omit<
   Pick<
@@ -25,7 +25,7 @@ export type CandidateSite = Omit<
 type Target = NonNullable<CandidateSite["targetCandidates"]>["targets"][number];
 
 export type CandidateItem = {
-  open: CallersArgs;
+  open: ContextArgs;
   target:
     | {
         kind: "indexed";
@@ -52,7 +52,7 @@ function candidateItem(
   target: Target,
   index: number,
 ): CandidateItem {
-  const open: CallersArgs = {
+  const open: ContextArgs = {
     file: site.file,
     symbol: site.symbol ?? site.name,
     line: site.line,

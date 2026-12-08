@@ -150,9 +150,9 @@ try {
   assert.match(
     run([
       "query",
-      'callers({ queries: [{ file: "src/b.ts", symbol: "packagedSymbol" }] })',
+      'context({ queries: [{ file: "src/b.ts", symbol: "packagedSymbol", direction: "incoming" }] })',
     ]),
-    /a\.ts:\d+:\d+ call packagedSymbol/,
+    /^incoming 2 files=1\n a\.ts\n  1:\d+ import packagedSymbol[^\n]*\n  2:\d+ call packagedSymbol\b/m,
   );
 
   const config = JSON.parse(

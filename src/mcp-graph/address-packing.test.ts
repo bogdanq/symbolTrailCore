@@ -50,16 +50,16 @@ function usageGraph() {
   });
 }
 
-it("callers packs repeated reads without dropping their addresses", async () => {
+it("context packs repeated reads without dropping their addresses", async () => {
   const text = await runCardTool(
     usageGraph(),
-    "callers",
+    "context",
     { queries: [{ file: "a.js", symbol: "foo" }] },
   );
 
-  assert.match(text, /\n\s+2 3 4 read/);
+  assert.match(text, /^   2 3 4 read foo$/m);
   assert.doesNotMatch(text, /^selection\b/m);
-  assert.equal((text.match(/\bread\b/g) ?? []).length, 2);
+  assert.equal((text.match(/\bread\b/g) ?? []).length, 1);
 });
 
 it("dead retains each candidate name and address in the selected file", async () => {
@@ -108,7 +108,7 @@ it("find packs points without changing the raw selection", async () => {
   assert.doesNotMatch(text, /^selection\b/m);
 });
 
-it("callees keeps arguments separate when packing locations", async () => {
+it("context keeps arguments separate when packing locations", async () => {
   const host = decl(
     "a.js",
     "host",
@@ -135,23 +135,23 @@ it("callees keeps arguments separate when packing locations", async () => {
 
   const text = await runCardTool(
     graph,
-    "callees",
+    "context",
     { queries: [{ file: "a.js", symbol: "host" }] },
   );
 
-  assert.match(text, /\n\s+2 3 \(value\)/);
-  assert.match(text, /\n\s+4 \(other\)/);
+  assert.match(text, /^   2 3 call foo · args value · unresolved$/m);
+  assert.match(text, /^   4 call foo · args other · unresolved$/m);
   assert.doesNotMatch(text, /^selection\b/m);
 });
 
-it("packed callers pages retain the exact remaining occurrences", async () => {
+it("packed context pages retain the exact remaining occurrences", async () => {
   const graph = usageGraph();
 
-  setCardLimits(graph, { CALLERS_LIST: 3 });
+  setCardLimits(graph, { CONTEXT_LIST: 3 });
 
   const first = await runCardTool(
     graph,
-    "callers",
+    "context",
     { queries: [{ file: "a.js", symbol: "foo" }] },
   );
 
@@ -167,9 +167,9 @@ it("packed callers pages retain the exact remaining occurrences", async () => {
     next.args,
   );
 
-  assert.match(first, /\n\s+2 3 read/);
+  assert.match(first, /^   2 3 read foo$/m);
   assert.doesNotMatch(rest, /^selection\b/m);
-  assert.match(rest, /b.js:4 read/);
+  assert.match(rest, /^ b\.js:4 read foo · host:1$/m);
   assert.doesNotMatch(rest, /^page /m);
 });
 
@@ -212,15 +212,15 @@ it("keeps two indexed ranges on one line when current source is unavailable", as
 
   const text = await runCardTool(
     graph,
-    "callers",
+    "context",
     { queries: [{ file: "a.js", symbol: "foo" }] },
   );
 
-  assert.match(text, /2@10-15 2@10-21/);
+  assert.match(text, /2@10 2@16/);
   assert.doesNotMatch(text, /^selection\b/m);
 });
 
-it("wraps packed callers locations without truncation", async () => {
+it("wraps packed context locations without truncation", async () => {
   const target = decl(
     "a.js",
     "foo",
@@ -245,26 +245,26 @@ it("wraps packed callers locations without truncation", async () => {
 
   const text = await runCardTool(
     graph,
-    "callers",
-    { queries: [{ file: "a.js", symbol: "foo" }] },
+    "context",
+    { queries: [{ file: "a.js", symbol: "foo", more: "all" }] },
   );
 
-  const rows = text
-    .split("\n")
-    .filter((line) => /^\s+\d+(?: \d+)*$/.test(line));
+  const rows = text.split("\n").filter((line) => line.endsWith(" read foo"));
 
-  const locations = rows.flatMap((line) => line.trim().split(" ").map(Number));
+  const locations = rows.flatMap((line) =>
+    line.trim().slice(0, -" read foo".length).split(" ").map(Number),
+  );
 
   assert.deepEqual(
     locations,
     Array.from({ length: 180 }, (_, index) => index + 2),
   );
 
-  assert.ok(rows.length < 10);
+  assert.ok(rows.length < 12);
   assert.ok(rows.every((line) => line.length <= 128));
 });
 
-it("callees separates hidden JSX marks", async () => {
+it("context distinguishes JSX attributes", async () => {
   const parent = decl(
     "a.js",
     "host",
@@ -293,16 +293,16 @@ it("callees separates hidden JSX marks", async () => {
 
   const text = await runCardTool(
     graph,
-    "callees",
+    "context",
     { queries: [selection] },
   );
 
-  assert.match(text, /\n\s+2\n/);
-  assert.match(text, /\n\s+3(?:\n|$)/);
-  assert.doesNotMatch(text, /\n\s+2 3/);
+  assert.match(text, /2 call foo · unresolved · JSX first$/m);
+  assert.match(text, /3 call foo · unresolved · JSX second$/m);
+  assert.doesNotMatch(text, /2 3 call foo/m);
 });
 
-it("callees retains short standalone rows when packing spans would grow them", async () => {
+it("context packs position offsets without redundant end offsets", async () => {
   const parent = decl(
     "a.js",
     "host",
@@ -330,16 +330,16 @@ it("callees retains short standalone rows when packing spans would grow them", a
 
   const text = await runCardTool(
     graph,
-    "callees",
+    "context",
     { queries: [{ file: "a.js", symbol: "host" }] },
   );
 
-  assert.match(text, /\n\s+2\n\s+3(?:\n|$)/);
+  assert.match(text, /2@20 3@30 call foo · unresolved$/m);
   assert.doesNotMatch(text, /@20-25|@30-35/);
   assert.doesNotMatch(text, /^selection\b/m);
 });
 
-it("retains shared full snippets for different calls on the same line", async () => {
+it("keeps both call addresses and shows their shared source line once", async () => {
   await withFiles({ "b.js": "one(a); two(b);\n" }, async (root, abs) => {
     const target = decl(
       "a.js",
@@ -371,17 +371,19 @@ it("retains shared full snippets for different calls on the same line", async ()
 
     const text = await runCardTool(
       graph,
-      "callers",
+      "context",
       { queries: [{ file: "a.js", symbol: "foo" }] },
     );
 
-    assert.match(text, /callers=2/);
-    assert.match(text, /one two/);
-    assert.equal(text.split("one(a); two(b);").length - 1, 1);
+    assert.match(text, /^incoming 2 files=\d+$/m);
+    assert.match(text, /^  1:1 call one · args a$/m);
+    assert.match(text, /^  1:9 call two · args b$/m);
+    assert.match(text, /^\[SOURCE\] b\.js\n1 one\(a\); two\(b\);$/m);
+    assert.equal((text.match(/one\(a\); two\(b\);/g) ?? []).length, 1);
   });
 });
 
-it("callees supplies identical inline code once across different called names", async () => {
+it("preserves outbound offsets without inventing unverifiable source", async () => {
   await withFiles({ "b.js": "one(a); two(b);\n" }, async (root, abs) => {
     const parent = decl(
       "b.js",
@@ -417,13 +419,15 @@ it("callees supplies identical inline code once across different called names", 
 
     const text = await runCardTool(
       graph,
-      "callees",
+      "context",
       { queries: [{ file: "b.js", symbol: "host" }] },
     );
 
     assert.doesNotMatch(text, /^selection\b/m);
     assert.match(text, /call one/);
     assert.match(text, /call two/);
-    assert.equal(text.split("one(a); two(b);").length - 1, 1);
+    assert.match(text, /1@100/);
+    assert.match(text, /1@110/);
+    assert.doesNotMatch(text, /one\(a\); two\(b\);/);
   });
 });

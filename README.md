@@ -98,10 +98,10 @@ symboltrail query --help
 symboltrail query 'find({ queries: [{ name: "foo" }] })'
 
 # Потребители символа
-symboltrail query 'callers({ queries: [{ file: "a.js", symbol: "foo" }] })'
+symboltrail query 'context({ queries: [{ file: "a.js", symbol: "foo", direction: "incoming" }] })'
 
 # Исходящие вызовы
-symboltrail query 'callees({ queries: [{ file: "a.js", symbol: "foo" }] })'
+symboltrail query 'context({ queries: [{ file: "a.js", symbol: "foo", direction: "outgoing" }] })'
 
 # Область проекта
 symboltrail query 'map({ queries: [{ prefix: "code-index" }] })'

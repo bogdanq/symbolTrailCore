@@ -4,63 +4,53 @@ import { it } from "node:test";
 import { setCardLimits } from "../../facts-query/card/shared/limits.ts";
 import { PARENT, withSourceSession } from "./fixture.ts";
 
-it("retains covered file headings while omitting empty ranges and repeated source", () => {
+it("returns only the uncovered portions of overlapping declarations", () => {
   const source = [
-    "import { a } from './dep.js';",
-    "function first() {",
-    "  a();",
-    "  return 'FIRST_BODY';",
-    "}",
-    "function second() {",
-    "  a();",
-    "  return 'SECOND_BODY';",
+    "function outer() {",
+    "  const start = 1;",
+    "  function nested() {",
+    "    return 'NESTED';",
+    "  }",
+    "  return start + nested();",
     "}",
   ].join("\n");
 
-  const sources = { "main.js": source, "dep.js": "export function a() {}" };
-
-  return withSourceSession(sources, async ({ request }) => {
-    const first = await request("callees", {
+  return withSourceSession({ "main.js": source }, async ({ request }) => {
+    const nested = await request("context", {
       file: "main.js",
-      symbol: "first",
+      symbol: "nested",
+      direction: "outgoing",
     });
 
-    assert.match(first, /\[SOURCE\] main\.js\n/);
-    assert.deepEqual(sourceRanges(first, "dep.js"), ["source dep.js:1-1"]);
+    assert.match(nested, /NESTED/);
+    assert.deepEqual(sourceRanges(nested, "main.js"), ["source main.js:3-5"]);
 
-    const second = await request("callees", {
+    const outer = await request("context", {
       file: "main.js",
-      symbol: "second",
+      symbol: "outer",
     });
 
-    assert.match(second, /\[SOURCE\] main\.js\n/);
-    assert.doesNotMatch(second, /^1 import/m);
-    assert.match(second, /^\[SOURCE\] dep\.js\n context already delivered 1$/m);
-    assert.match(second, /SECOND_BODY/);
-    assert.match(second, /a function dep\.js:1/);
+    assert.doesNotMatch(outer, /NESTED/);
+    assert.match(outer, /context already delivered 3-5/);
 
-    assert.match(
-      second,
-      /\[SOURCE\] main\.js\n[\s\S]*\n context already delivered 1$/,
-    );
+    assert.deepEqual(sourceRanges(outer, "main.js"), [
+      "source main.js:1-2",
+      "source main.js:6-7",
+    ]);
 
-    const repeated = await request("callees", {
+    const repeated = await request("context", {
       file: "main.js",
-      symbol: "second",
+      symbol: "outer",
     });
 
     assert.match(
       repeated,
-      /^\[SOURCE\] main\.js\n context already delivered 1,6-9$/m,
+      /^\[SOURCE\] main\.js\n context already delivered 1-7$/m,
     );
-
-    assert.doesNotMatch(repeated, /SECOND_BODY/);
-    assert.match(repeated, /a function dep\.js:1/);
-    assert.match(repeated, /context already delivered 1,6-9/);
   });
 });
 
-it("expands all selections while delivering only previously unseen source", () => {
+it("expands incoming selection without repeating the first caller body", () => {
   const source = [
     "function a() {}",
     "function first() {",
@@ -74,52 +64,66 @@ it("expands all selections while delivering only previously unseen source", () =
   ].join("\n");
 
   return withSourceSession({ "a.js": source }, async ({ graph, request }) => {
-    setCardLimits(graph, { CALLERS_LIST: 1 });
-    const query = { file: "a.js", symbol: "a" };
-    const first = await request("callers", query);
+    setCardLimits(graph, { CONTEXT_INCOMING_LIST: 1 });
+    const query = { file: "a.js", symbol: "a", direction: "incoming" };
+    const first = await request("context", query);
+
     assert.match(first, /FIRST_BODY/);
     assert.doesNotMatch(first, /SECOND_BODY/);
-    assert.match(first, /selection\b 0\+1\/2 partial/m);
+    assert.match(first, /\bfirst:2:/);
+    assert.doesNotMatch(first, /\bsecond:6:/);
+    assert.match(first, /^selection 0\+1\/2 partial/m);
 
-    const all = await request("callers", { ...query, more: "all" });
+    const all = await request("context", { ...query, more: "all" });
+    assert.match(all, /\bfirst:2:/);
+    assert.match(all, /\bsecond:6:/);
     assert.doesNotMatch(all, /^selection\b/m);
-    assert.doesNotMatch(all, /FIRST_BODY/);
+    assert.doesNotMatch(all, /^1 function a|FIRST_BODY/m);
     assert.match(all, /SECOND_BODY/);
     assert.match(all, /context already delivered 2-5/);
-
-    const repeated = await request("callers", { ...query, more: "all" });
-    assert.doesNotMatch(repeated, /FIRST_BODY|SECOND_BODY/);
-
-    assert.doesNotMatch(repeated, /^selection\b/m);
-
-    assert.match(repeated, /context already delivered 2-9/);
   });
 });
 
-it("omits the shared parent of different callers queries while preserving both relationships", () => {
-  return withSourceSession({ "a.js": PARENT }, async ({ request }) => {
-    const first = await request("callers", { file: "a.js", symbol: "a" });
-    const second = await request("callers", { file: "a.js", symbol: "b" });
+it("keeps the relationship addresses when a direction reuses the body", () =>
+  withSourceSession({ "a.js": PARENT }, async ({ request }) => {
+    const query = { file: "a.js", symbol: "parent" };
+    const first = await request("context", query);
+
+    const second = await request("context", {
+      ...query,
+      direction: "outgoing",
+    });
 
     assert.match(first, /return 'PARENT_BODY'/);
     assert.doesNotMatch(second, /return 'PARENT_BODY'/);
     assert.match(second, /context already delivered 3-7/);
-    assert.match(second, /callers=1/);
-    assert.match(second, /parent/);
-  });
-});
+    assert.match(second, /^outgoing 2$/m);
+    assert.match(second, /4:3 call a · → a a\.js:1:\d+/);
+    assert.match(second, /5:3 call b · → b a\.js:2:\d+/);
+  }));
 
-it("keeps context bindings in the same coverage as function bodies", () => {
+it("shares coverage for a used binding with a direct selection", () => {
   const source =
     "const config = { value: 'BINDING_BODY' };\nfunction selected() {\n  return config.value;\n}";
 
   return withSourceSession({ "a.js": source }, async ({ request }) => {
-    const query = { file: "a.js", symbol: "selected" };
-    assert.match(await request("callees", query), /BINDING_BODY/);
+    const first = await request("context", {
+      file: "a.js",
+      symbol: "selected",
+    });
 
-    const repeated = await request("callees", query);
+    assert.match(first, /^1 .*BINDING_BODY/m);
+    assert.match(first, /^outgoing 0$/m);
 
+    const binding = { file: "a.js", symbol: "config" };
+
+    assert.match(
+      await request("context", binding),
+      /context already delivered 1/,
+    );
+
+    const repeated = await request("context", binding);
     assert.doesNotMatch(repeated, /BINDING_BODY/);
-    assert.match(repeated, /context already delivered 1-4/);
+    assert.match(repeated, /context already delivered 1/);
   });
 });

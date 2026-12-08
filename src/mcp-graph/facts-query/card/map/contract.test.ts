@@ -114,7 +114,7 @@ it("keeps all four map sections independent and delivers every row once", async 
 
     assert.doesNotMatch(rest, new RegExp(`^selection "${name}"`, "m"));
 
-    assert.doesNotMatch(rest, /open callers|selection ·/);
+    assert.doesNotMatch(rest, /open context|selection ·/);
 
     for (const other of ["doors", "neighbors", "inside", "hotspot"].filter(
       (value) => value !== name,
@@ -253,7 +253,7 @@ it("pins the q-selected map area after cache expiry and omits initial search ban
     tail.args,
   );
 
-  assert.doesNotMatch(rest, /\bfrom |^also |open callers/m);
+  assert.doesNotMatch(rest, /\bfrom |^also |open context/m);
 
   ageCardCache(base, 0);
   base.chunkMap = { chunks: [] };

@@ -8,6 +8,7 @@ import { decl, fact, project } from "./facts-query/card/fixture.ts";
 import { setCardLimits } from "./facts-query/card/shared/limits.ts";
 import { readContinuation } from "./facts-query/card/shared/continuation.ts";
 import { indexFromMaps } from "./load.ts";
+import { cardBuildCount } from "./facts-query/model-cache.ts";
 import { mapGraph } from "./facts-query/card/repo-groups/fixture.ts";
 
 function pages(text: string) {
@@ -52,7 +53,7 @@ function consumers(count = 5) {
   });
 
   graph.meta.version = "one";
-  setCardLimits(graph, { CALLERS_LIST: 2 });
+  setCardLimits(graph, { CONTEXT_LIST: 2 });
 
   return graph;
 }
@@ -102,11 +103,15 @@ it("publishes compact continuations for all paged cards without an external view
   });
 
   const cases = [
-    { tool: "callers", graph: usage, query: { file: "a.js", symbol: "foo" } },
     {
-      tool: "callees",
+      tool: "context",
+      graph: usage,
+      query: { file: "a.js", symbol: "foo", direction: "incoming" },
+    },
+    {
+      tool: "context",
       graph: outgoing,
-      query: { file: "host.js", symbol: "host" },
+      query: { file: "host.js", symbol: "host", direction: "outgoing" },
     },
     { tool: "find", graph: points, query: { name: "foo", raw: true } },
     { tool: "dead", graph: points, query: { src: "." } },
@@ -117,8 +122,8 @@ it("publishes compact continuations for all paged cards without an external view
     graph.meta.version = "one";
 
     setCardLimits(graph, {
-      CALLERS_LIST: 2,
-      CALLEES_LIST: 2,
+      CONTEXT_INCOMING_LIST: 2,
+      CONTEXT_OUTGOING_LIST: 2,
       FIND_NAME: 2,
       DEAD_LIST: 2,
       MAP_DOORS: 2,
@@ -167,7 +172,9 @@ it("publishes compact continuations for all paged cards without an external view
       );
 
       assert.doesNotMatch(rest, /^(?:invalid-input|view-changed):/);
+
       assert.doesNotMatch(rest, /^selection\b/m);
+
       assert.equal(readContinuation(token)?.offset, 2);
       graph.meta.version = "two";
 
@@ -185,10 +192,9 @@ it("publishes compact continuations for all paged cards without an external view
   }
 });
 
-it("rejects the external view field for all seven tools before index access", async () => {
+it("rejects the external view field for all tools before index access", async () => {
   const queries: Record<ToolName, Record<string, unknown>> = {
-    callers: { file: "a.js" },
-    callees: { file: "a.js", symbol: "foo" },
+    context: { file: "a.js", symbol: "foo" },
     find: { name: "foo" },
     cycles: {},
     dead: { src: "." },
@@ -216,12 +222,350 @@ it("rejects the external view field for all seven tools before index access", as
   }
 });
 
+it("pages both context directions once through a shared selection", async () => {
+  const file = "a.js";
+
+  const target = decl(
+    file,
+    "target",
+    1,
+  );
+
+  const graph = project({
+    [file]: [
+      target,
+      ...["alpha", "beta", "gamma"].map((name, index) =>
+        fact(
+          file,
+          "call",
+          name,
+          index + 2,
+          { parent: target.symbol },
+        ),
+      ),
+    ],
+    "b.js": [2, 3, 4].map((line) =>
+      fact(
+        "b.js",
+        "call",
+        "target",
+        line,
+        { origin: { file, symbol: target.symbol } },
+      ),
+    ),
+  });
+
+  setCardLimits(graph, {
+    CONTEXT_LIST: 1,
+    CONTEXT_INCOMING_LIST: 1,
+    CONTEXT_OUTGOING_LIST: 1,
+  });
+
+  const query = { file, symbol: "target" };
+
+  const before = cardBuildCount(graph);
+
+  let card = await runCardTool(
+    graph,
+    "context",
+    { queries: [query] },
+  );
+
+  const expected = [
+    "b.js:2 call target",
+    "a.js:2 call alpha · unresolved · target:1",
+    "b.js:3 call target",
+    "a.js:3 call beta · unresolved · target:1",
+    "b.js:4 call target",
+    "a.js:4 call gamma · unresolved · target:1",
+  ];
+
+  for (const [index, relation] of expected.entries()) {
+    assert.match(card, /^incoming 3 files=\d+$/m);
+    assert.match(card, /^outgoing 3$/m);
+
+    assert.deepEqual(
+      card.split("\n").filter((line) => /^ [ab]\.js:\d+ call /.test(line)),
+      [` ${relation}`],
+    );
+
+    const tails = pages(card);
+
+    if (index === expected.length - 1) {
+      assert.equal(tails.length, 0);
+      continue;
+    }
+
+    assert.equal(tails.length, 1);
+    const selection = tails[0]!;
+
+    const [args] = selection.args.queries as [
+      { direction: string; more: string },
+    ];
+
+    assert.equal(selection.tool, "context");
+    assert.equal(args.direction, "both");
+    assert.equal(readContinuation(args.more)?.offset, index + 1);
+
+    if (index === 0)
+      assert.match(
+        await runCardTool(
+          graph,
+          "context",
+          { queries: [{ ...args, direction: "incoming" }] },
+        ),
+        /^view-changed:/,
+      );
+
+    card = await runCardTool(
+      graph,
+      selection.tool,
+      selection.args,
+    );
+  }
+
+  assert.equal(cardBuildCount(graph) - before, 1);
+
+  for (const [direction, counter] of [
+    ["incoming", /^incoming 3 files=1$/m],
+    ["outgoing", /^outgoing 3$/m],
+  ] as const) {
+    const filtered = await runCardTool(
+      graph,
+      "context",
+      { queries: [{ ...query, direction }] },
+    );
+
+    assert.match(filtered, counter);
+    assert.equal(pages(filtered).length, 1);
+  }
+});
+
+it("counts a recursive call in both directions and delivers its place once", async () => {
+  const file = "a.js";
+
+  const target = decl(
+    file,
+    "target",
+    1,
+  );
+
+  const graph = project({
+    [file]: [
+      target,
+      fact(
+        file,
+        "call",
+        "target",
+        2,
+        {
+          parent: target.symbol,
+          origin: { file, symbol: target.symbol },
+        },
+      ),
+    ],
+  });
+
+  setCardLimits(graph, { CONTEXT_LIST: 1 });
+
+  const text = await runCardTool(
+    graph,
+    "context",
+    { queries: [{ file, symbol: "target" }] },
+  );
+
+  assert.match(text, /^incoming 1 files=\d+$/m);
+  assert.match(text, /^outgoing 1$/m);
+  assert.match(text, /a\.js:2 call target .*also outgoing/m);
+  assert.equal((text.match(/^ a\.js:2 call target/gm) ?? []).length, 1);
+  assert.equal(pages(text).length, 0);
+});
+
+it("keeps project calls visible ahead of test and unresolved rows in the context card", async () => {
+  const file = "target.js";
+
+  const target = decl(
+    file,
+    "target",
+    1,
+    { signature: "target()" },
+  );
+
+  const helper = decl(
+    "helper.js",
+    "helper",
+    1,
+  );
+
+  const origin = { file, symbol: target.symbol };
+
+  const graph = project({
+    "a.test.js": {
+      tag: "test",
+      facts: Array.from({ length: 9 }, (_, index) =>
+        fact(
+          "a.test.js",
+          "call",
+          "target",
+          index + 1,
+          { origin },
+        ),
+      ),
+    },
+    [file]: [
+      target,
+      ...Array.from({ length: 9 }, (_, index) =>
+        fact(
+          file,
+          "call",
+          "unknown",
+          index + 2,
+          { parent: target.symbol },
+        ),
+      ),
+      fact(
+        file,
+        "call",
+        "helper",
+        20,
+        {
+          origin: { file: "helper.js", symbol: helper.symbol },
+          parent: target.symbol,
+        },
+      ),
+    ],
+    "helper.js": [helper],
+    "z.js": [
+      fact(
+        "z.js",
+        "call",
+        "target",
+        1,
+        { origin },
+      ),
+    ],
+  });
+
+  setCardLimits(graph, { CONTEXT_LIST: 2 });
+
+  const card = await runCardTool(
+    graph,
+    "context",
+    { queries: [{ file, symbol: "target" }] },
+  );
+
+  assert.match(card, /^target\(\)$/m);
+  assert.match(card, /^incoming 10 files=\d+$/m);
+  assert.match(card, /z\.js:1 call target/);
+  assert.match(card, /^outgoing 10$/m);
+
+  assert.match(card, /target\.js:20 call helper · → helper helper\.js:1/);
+
+  assert.doesNotMatch(card, /^\[SOURCE\]/m);
+
+  assert.match(card, /^selection 0\+2\/20 partial/m);
+  assert.equal(pages(card).length, 1);
+});
+
+it("pages every usage in production call files before other production files and tests", async () => {
+  const file = "target.js";
+
+  const target = decl(
+    file,
+    "target",
+    1,
+  );
+
+  const origin = { file, symbol: target.symbol };
+  const entry = "z-entry.js";
+  const types = "a-types.ts";
+  const spec = "00-target.test.js";
+
+  const graph = project({
+    [file]: [target],
+    [spec]: {
+      tag: "test",
+      facts: [
+        fact(
+          spec,
+          "call",
+          "target",
+          1,
+          { origin },
+        ),
+      ],
+    },
+    [types]: [
+      fact(
+        types,
+        "type",
+        "target",
+        1,
+        { origin },
+      ),
+    ],
+    [entry]: [
+      fact(
+        entry,
+        "call",
+        "target",
+        1,
+        { origin },
+      ),
+      fact(
+        entry,
+        "ref",
+        "target",
+        2,
+        { origin },
+      ),
+    ],
+  });
+
+  setCardLimits(graph, { CONTEXT_LIST: 2, CONTEXT_INCOMING_LIST: 2 });
+
+  for (const direction of ["incoming", "both"] as const) {
+    const first = await runCardTool(
+      graph,
+      "context",
+      {
+        queries: [{ file, symbol: "target", direction }],
+      },
+    );
+
+    assert.match(first, /selection 0\+2\/4 partial/);
+
+    assert.match(first, /^ z-entry\.js\n  1 call target\n  2 read target$/m);
+
+    assert.doesNotMatch(first, /a-types\.ts|00-target\.test\.js/);
+
+    const [next] = pages(first);
+    assert.ok(next, first);
+
+    const continuation = await runCardTool(
+      graph,
+      next.tool,
+      next.args,
+    );
+
+    assert.ok(continuation.includes(types), continuation);
+    assert.doesNotMatch(continuation, /z-entry\.js/);
+
+    assert.ok(
+      continuation.indexOf(spec) > continuation.indexOf(types),
+      continuation,
+    );
+
+    assert.equal(pages(continuation).length, 0);
+  }
+});
+
 it("validates compact fields canonically and rejects the previous cursor format", async () => {
   const graph = consumers();
 
   const first = await runCardTool(
     graph,
-    "callers",
+    "context",
     { queries: [{ file: "a.js", symbol: "foo" }] },
   );
 
@@ -233,7 +577,7 @@ it("validates compact fields canonically and rejects the previous cursor format"
   assert.match(
     await runCardTool(
       consumers(6),
-      "callers",
+      "context",
       tail.args,
     ),
     /^view-changed:/,
@@ -248,7 +592,7 @@ it("validates compact fields canonically and rejects the previous cursor format"
   assert.match(
     await runCardTool(
       graph,
-      "callers",
+      "context",
       { queries: [{ ...selection, more: old }] },
     ),
     /^invalid-input:.*Unsupported continuation format/,
@@ -282,7 +626,7 @@ it("validates compact fields canonically and rejects the previous cursor format"
     assert.match(
       await runCardTool(
         graph,
-        "callers",
+        "context",
         { queries: [{ ...selection, more }] },
       ),
       /^invalid-input:/,

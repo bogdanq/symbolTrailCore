@@ -1,4 +1,4 @@
-/** Полные входящие связи и тело цели для callers и его метрик. */
+/** Полные входящие связи и тело цели для context и его метрик. */
 import type { LibCard } from "../../../code-index/fact-graph";
 import { factsByLibrary } from "../../store";
 import { factToSite, type FactsQuery, type QuerySource } from "../../types";
@@ -9,6 +9,32 @@ import { capSites } from "../shared";
 import type { CallerPoint } from "./caller-address";
 
 export function callerSites(
+  src: QuerySource,
+  query: FactsQuery,
+  located: CallerPoint,
+  library: LibCard | undefined,
+) {
+  const { sites, note } = incomingSites(
+    src,
+    query,
+    located,
+    library,
+  );
+
+  const symbol = library ? undefined : located.fact?.symbol;
+
+  const body = symbol
+    ? parentSites(
+        src,
+        symbol,
+        located.repo ?? query.repo,
+      )
+    : [];
+
+  return { sites, body, note };
+}
+
+export function incomingSites(
   src: QuerySource,
   query: FactsQuery,
   located: CallerPoint,
@@ -38,15 +64,6 @@ export function callerSites(
       );
 
   const sites = capSites([...direct, ...reexports.sites], Infinity).sites;
-  const symbol = library ? undefined : located.fact?.symbol;
 
-  const body = symbol
-    ? parentSites(
-        src,
-        symbol,
-        located.repo ?? query.repo,
-      )
-    : [];
-
-  return { sites, body, note: reexports.note };
+  return { sites, note: reexports.note };
 }

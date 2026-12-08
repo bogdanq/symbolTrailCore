@@ -34,8 +34,8 @@ it("preserves empty optional strings and empty semantic queries for every tool",
 
   const cases: [ToolName, Record<string, unknown>, Record<string, unknown>][] =
     [
-      ["callers", { file: "a.js" }, { symbol: " ", more: " " }],
-      ["callees", { file: "a.js", symbol: "foo" }, { more: " " }],
+      ["context", { file: "a.js" }, { symbol: " ", more: " " }],
+      ["context", { file: "a.js", symbol: "foo" }, { more: " " }],
       [
         "find",
         { name: "foo", raw: false },
@@ -111,7 +111,7 @@ it("rejects a command outside the catalog before loading an index", async () => 
 });
 
 it("rejects removed Graph commands through the shared loaded entry", async () => {
-  for (const name of ["context", "source", "explore", "memory", "task"]) {
+  for (const name of ["source", "explore", "memory", "task"]) {
     const result = await runCardToolLoaded(name, { queries: [{}] });
 
     assert.ok(typeof result === "string");

@@ -4,7 +4,7 @@ import { it } from "node:test";
 import type { Fact } from "../../code-index/fact-graph";
 import { openIndex, writeRepo } from "../../sqlite/store";
 import { graphFromMaps } from "../load";
-import { mapsOf, sqlIndex } from "../facts-query/card/callers/sql-fixture";
+import { mapsOf, sqlIndex } from "../facts-query/card/context/sql-fixture";
 import { factsByLibrary } from "./index";
 
 it("reads a library result larger than the JavaScript argument limit", (t) => {

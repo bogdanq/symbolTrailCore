@@ -32,17 +32,23 @@ function annotateGraph(graph: GraphData): void {
   };
 }
 
-it("shares source coverage across cards and subtracts a previously delivered body", () => {
+it("shares source coverage across context directions and subtracts a previously delivered body", () => {
   return withSourceSession({ "a.js": PARENT }, async ({ request }) => {
     const query = { file: "a.js", symbol: "parent" };
-    const first = await request("callees", query);
-    const caller = await request("callers", { file: "a.js", symbol: "a" });
-    const repeated = await request("callees", query);
+    const first = await request("context", query);
+
+    const incoming = await request("context", {
+      file: "a.js",
+      symbol: "a",
+      direction: "incoming",
+    });
+
+    const repeated = await request("context", query);
 
     assert.match(first, /return 'PARENT_BODY'/);
-    assert.doesNotMatch(caller, /PARENT_BODY/);
-    assert.doesNotMatch(caller, /^\s*4\s+a\(\);/m);
-    assert.match(caller, /context already delivered 3-7/);
+    assert.doesNotMatch(incoming, /PARENT_BODY/);
+    assert.doesNotMatch(incoming, /^\s*4\s+a\(\);/m);
+    assert.match(incoming, /context already delivered 3-7/);
     assert.doesNotMatch(repeated, /a\(\);/);
     assert.match(repeated, /context already delivered/);
   });
@@ -81,7 +87,7 @@ for (const extension of ["js", "ts"]) {
           );
         }
 
-        const body = await request("callees", { file, symbol: "orphan" });
+        const body = await request("context", { file, symbol: "orphan" });
 
         assert.match(body, /ORPHAN_BODY/);
         assert.doesNotMatch(body, /context already delivered/);
@@ -91,7 +97,7 @@ for (const extension of ["js", "ts"]) {
   });
 }
 
-it("accounts for annotated find snippets and automatically opened callers", () => {
+it("accounts for annotated find snippets and leaves declarations to context", () => {
   const source = PARENT.replace("  a();", "  a(); // TODO inspect");
 
   return withSourceSession({ "a.js": source }, async ({ graph, request }) => {
@@ -101,13 +107,13 @@ it("accounts for annotated find snippets and automatically opened callers", () =
     assert.match(await request("find", query), /function a/);
     assert.doesNotMatch(await request("find", query), /function a/);
 
-    assert.match(
-      await request("find", { file: "a.js", line: 2 }),
-      /PARENT_BODY/,
-    );
+    const found = await request("find", { file: "a.js", line: 2 });
 
-    assert.doesNotMatch(
-      await request("callers", { file: "a.js", symbol: "a" }),
+    assert.match(found, /^points=1 files=1$/m);
+    assert.doesNotMatch(found, /PARENT_BODY/);
+
+    assert.match(
+      await request("context", { file: "a.js", symbol: "parent" }),
       /PARENT_BODY/,
     );
   });
@@ -119,7 +125,7 @@ it("leaves structural cards and declaration catalogs outside source coverage", (
       { name: "map", query: { prefix: "a.js" } },
       { name: "cycles", query: { file: "a.js" } },
       { name: "cycles", query: { scope: "repo" } },
-      { name: "callers", query: { file: "a.js" } },
+      { name: "context", query: { file: "a.js" } },
       { name: "find", query: { name: "parent", raw: true } },
     ];
 
@@ -132,7 +138,7 @@ it("leaves structural cards and declaration catalogs outside source coverage", (
     }
 
     assert.match(
-      await request("callees", { file: "a.js", symbol: "parent" }),
+      await request("context", { file: "a.js", symbol: "parent" }),
       /PARENT_BODY/,
     );
   });

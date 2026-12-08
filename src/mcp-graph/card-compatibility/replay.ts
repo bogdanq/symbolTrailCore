@@ -1,12 +1,13 @@
 /** Режимы кэша общие для точных frozen-ответов и явно обновлённых транскриптов. */
 import assert from "node:assert/strict";
 import { cardCache } from "../cache/card-cache.ts";
+import { formatCardCall } from "../card-call.ts";
 import { runCardTool } from "../dispatch.ts";
 import type { LoadedIndex } from "../types.ts";
 import { requestSchema } from "./baseline.ts";
 import { assertAddressCursors, assertFrozenBranches } from "./cursors.ts";
 import { formatOverrides } from "./format-v2.ts";
-import { SCENARIOS, type Scenario } from "./scenarios.ts";
+import { retiredRelationTool, SCENARIOS, type Scenario } from "./scenarios.ts";
 import { collect, type Runner, type Transcript } from "./transcript.ts";
 
 const CACHE_MODE = {
@@ -20,6 +21,21 @@ type ReplayCase = {
   transcript: Transcript;
   updated: Transcript | undefined;
 };
+
+function currentMapLinks(transcript: Transcript): Transcript {
+  const target = { file: "area/api.js", symbol: "target", repo: "alpha" };
+  const oldLink = `open ${formatCardCall("callers", target)}`;
+  const link = `open ${formatCardCall("context", { ...target, direction: "incoming" })}`;
+
+  return {
+    ...transcript,
+    exchanges: transcript.exchanges.map((step) =>
+      step.tool === "map"
+        ? { ...step, response: step.response.replace(oldLink, link) }
+        : step,
+    ),
+  };
+}
 
 function prepareTranscripts(
   transcripts: Transcript[],
@@ -40,6 +56,11 @@ function prepareTranscripts(
     if (scenario.tool === "dead" && scenario.name !== "dead-validation")
       return [];
 
+    if (retiredRelationTool(scenario.tool)) return [];
+
+    // Единственное объявление теперь входит в список точек; снимок автоперехода исторический.
+    if (scenario.name === "find-callers") return [];
+
     const updated = overrides.get(scenario.name);
 
     if (updated) {
@@ -54,7 +75,13 @@ function prepareTranscripts(
       assertFrozenBranches(transcript);
     }
 
-    return [{ scenario, transcript, updated }];
+    return [
+      {
+        scenario,
+        transcript: currentMapLinks(transcript),
+        updated: updated && currentMapLinks(updated),
+      },
+    ];
   });
 }
 

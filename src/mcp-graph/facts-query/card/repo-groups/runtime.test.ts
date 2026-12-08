@@ -5,13 +5,11 @@ import { cases, emptyCases, scopedCases } from "./integration-cases.ts";
 import {
   assertFixtureCounts,
   assertRuntimeCard,
-  assertRuntimeDelivery,
 } from "./runtime-assertions.ts";
 import { withRuntimeFixture } from "./runtime-fixture.ts";
 
 const fields: Record<ToolName, string[]> = {
-  callers: ["file", "symbol", "line", "repo", "more"],
-  callees: ["file", "symbol", "line", "repo", "more"],
+  context: ["file", "symbol", "line", "repo", "more", "direction"],
   find: [
     "name",
     "q",
@@ -130,14 +128,6 @@ for (const extension of ["js", "ts"] as const) {
               block,
               card.query,
               index === 0,
-            );
-          }
-
-          if (tool === "callers") {
-            await assertRuntimeDelivery(
-              fixture,
-              card.query,
-              text,
             );
           }
         }

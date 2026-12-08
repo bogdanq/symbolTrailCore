@@ -400,8 +400,12 @@ it("a running MCP server sees refreshed origins after successive publications", 
     );
 
     const initial = await client.callTool({
-      name: "callers",
-      arguments: { queries: [{ repo: "app", file: "b.js", symbol: "foo" }] },
+      name: "context",
+      arguments: {
+        queries: [
+          { repo: "app", file: "b.js", symbol: "foo", direction: "incoming" },
+        ],
+      },
     });
 
     assert.match(JSON.stringify(initial.content), /fanIn=1\b/);
@@ -420,9 +424,16 @@ it("a running MCP server sees refreshed origins after successive publications", 
     );
 
     const renamed = await client.callTool({
-      name: "callers",
+      name: "context",
       arguments: {
-        queries: [{ repo: "app", file: "b.js", symbol: "renamed" }],
+        queries: [
+          {
+            repo: "app",
+            file: "b.js",
+            symbol: "renamed",
+            direction: "incoming",
+          },
+        ],
       },
     });
 
@@ -438,8 +449,12 @@ it("a running MCP server sees refreshed origins after successive publications", 
     );
 
     const removed = await client.callTool({
-      name: "callees",
-      arguments: { queries: [{ repo: "app", file: "a.js", symbol: "run" }] },
+      name: "context",
+      arguments: {
+        queries: [
+          { repo: "app", file: "a.js", symbol: "run", direction: "outgoing" },
+        ],
+      },
     });
 
     assert.equal(Boolean(removed.isError), false);

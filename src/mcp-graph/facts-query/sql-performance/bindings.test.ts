@@ -51,7 +51,7 @@ it("keeps shared binding aliases reachable from each declaration in the batch", 
 
       const expected = await runCardTool(
         graph,
-        "callers",
+        "context",
         args,
       );
 
@@ -61,7 +61,7 @@ it("keeps shared binding aliases reachable from each declaration in the batch", 
       assert.equal(
         await runCardTool(
           index,
-          "callers",
+          "context",
           args,
         ),
         expected,
@@ -115,16 +115,18 @@ it("загружает родителей лексических binding пак�
     graph.meta.root = root;
 
     await withSqlGraph(graph, async ({ index, reads }) => {
-      const args = { queries: [{ file: "a.js", symbol: "target" }] };
+      const args = {
+        queries: [{ file: "a.js", symbol: "target", more: "all" }],
+      };
 
       const actual = await runCardTool(
         index,
-        "callers",
+        "context",
         args,
       );
 
-      assert.match(actual, /fanIn=45/);
-      assert.match(actual, /callers=90 files=1/);
+      assert.match(actual, /^incoming 90 files=\d+$/m);
+      assert.match(actual, /call alias44.*via \S+ b\.js:/);
 
       const pointReads = reads.filter(
         (sql) => sql.includes("f.symbol_id =") && sql.includes("LIMIT 1"),

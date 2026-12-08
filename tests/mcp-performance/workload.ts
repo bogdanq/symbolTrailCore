@@ -73,7 +73,7 @@ export function createWorkload(spec: ProfileCase): ProfileWorkload {
       if (spec.layer === "public") {
         const result = await runCardTool(
           source,
-          "callees",
+          "context",
           { queries },
         );
 
@@ -92,7 +92,7 @@ export function createWorkload(spec: ProfileCase): ProfileWorkload {
 
         return deliverCard(
           source,
-          "callees",
+          "context",
           selection,
           text,
           budget,

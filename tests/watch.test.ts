@@ -181,10 +181,10 @@ it(
       );
     }
 
-    async function callers(file: string, symbol: string, repo = "fixture") {
+    async function incoming(file: string, symbol: string, repo = "fixture") {
       const result = await client.callTool({
-        name: "callers",
-        arguments: { queries: [{ file, symbol, repo }] },
+        name: "context",
+        arguments: { queries: [{ file, symbol, repo, direction: "incoming" }] },
       });
 
       assert.equal(Boolean(result.isError), false);
@@ -210,10 +210,10 @@ it(
       transport.stderr?.on("data", () => {});
       await client.connect(transport);
       connected = true;
-      assert.match(await callers("a.js", "foo"), /b\.js/);
+      assert.match(await incoming("a.js", "foo"), /b\.js/);
 
       assert.match(
-        await callers(
+        await incoming(
           "index.js",
           "other",
           "lib",
@@ -228,7 +228,7 @@ it(
         ),
       );
 
-      assert.match(await callers("a.js", "foo"), /c\.js/);
+      assert.match(await incoming("a.js", "foo"), /c\.js/);
       const builds = count("[watch] build");
 
       await update(() => {
@@ -240,7 +240,7 @@ it(
         }
       });
 
-      assert.match(await callers("a.js", "foo"), /foo\(10\)/);
+      assert.match(await incoming("a.js", "foo"), /foo\(10\)/);
       await delay(700);
 
       assert.equal(
@@ -272,16 +272,16 @@ it(
         "queued save during build",
       );
 
-      assert.match(await callers("a.js", "foo"), /foo\(12\)/);
+      assert.match(await incoming("a.js", "foo"), /foo\(12\)/);
 
       await update(() =>
         fs.renameSync(path.join(app, "c.js"), path.join(app, "d.js")),
       );
 
-      assert.match(await callers("a.js", "foo"), /d\.js/);
-      assert.doesNotMatch(await callers("a.js", "foo"), /c\.js/);
+      assert.match(await incoming("a.js", "foo"), /d\.js/);
+      assert.doesNotMatch(await incoming("a.js", "foo"), /c\.js/);
       await update(() => fs.unlinkSync(path.join(app, "d.js")));
-      assert.doesNotMatch(await callers("a.js", "foo"), /d\.js/);
+      assert.doesNotMatch(await incoming("a.js", "foo"), /d\.js/);
 
       await update(() =>
         write(
@@ -290,17 +290,17 @@ it(
         ),
       );
 
-      assert.match(await callers("a.js", "foo"), /folder\/c\.js/);
+      assert.match(await incoming("a.js", "foo"), /folder\/c\.js/);
 
       await update(() =>
         fs.renameSync(path.join(app, "folder"), path.join(app, "renamed")),
       );
 
-      assert.match(await callers("a.js", "foo"), /renamed\/c\.js/);
-      assert.doesNotMatch(await callers("a.js", "foo"), /folder\/c\.js/);
+      assert.match(await incoming("a.js", "foo"), /renamed\/c\.js/);
+      assert.doesNotMatch(await incoming("a.js", "foo"), /folder\/c\.js/);
       await update(() => alias("x.js"));
-      assert.doesNotMatch(await callers("a.js", "foo"), /b\.js/);
-      assert.match(await callers("x.js", "foo"), /b\.js/);
+      assert.doesNotMatch(await incoming("a.js", "foo"), /b\.js/);
+      assert.match(await incoming("x.js", "foo"), /b\.js/);
 
       await update(() => {
         write(
@@ -311,7 +311,7 @@ it(
         alias("ui/index.js");
       });
 
-      assert.match(await callers("ui/index.js", "foo"), /b\.js/);
+      assert.match(await incoming("ui/index.js", "foo"), /b\.js/);
 
       await update(() =>
         write(
@@ -320,18 +320,18 @@ it(
         ),
       );
 
-      assert.match(await callers("ui/index.js", "foo"), /ui\/use\.js/);
+      assert.match(await incoming("ui/index.js", "foo"), /ui\/use\.js/);
 
       await update(() => {
         fs.renameSync(path.join(app, "ui"), path.join(app, "uiz"));
         alias("uiz/index.js");
       });
 
-      assert.match(await callers("uiz/index.js", "foo"), /b\.js/);
-      assert.match(await callers("uiz/index.js", "foo"), /uiz\/use\.js/);
+      assert.match(await incoming("uiz/index.js", "foo"), /b\.js/);
+      assert.match(await incoming("uiz/index.js", "foo"), /uiz\/use\.js/);
 
       assert.doesNotMatch(
-        await callers("ui/index.js", "foo"),
+        await incoming("ui/index.js", "foo"),
         /b\.js|ui\/use\.js/,
       );
 
@@ -340,16 +340,16 @@ it(
         alias("ui/index.js");
       });
 
-      assert.match(await callers("ui/index.js", "foo"), /b\.js/);
-      assert.match(await callers("ui/index.js", "foo"), /ui\/use\.js/);
+      assert.match(await incoming("ui/index.js", "foo"), /b\.js/);
+      assert.match(await incoming("ui/index.js", "foo"), /ui\/use\.js/);
 
       assert.doesNotMatch(
-        await callers("uiz/index.js", "foo"),
+        await incoming("uiz/index.js", "foo"),
         /b\.js|uiz\/use\.js/,
       );
 
       await update(() => alias("x.js"));
-      assert.match(await callers("x.js", "foo"), /b\.js/);
+      assert.match(await incoming("x.js", "foo"), /b\.js/);
 
       await update(() => {
         write(
@@ -364,7 +364,7 @@ it(
       });
 
       assert.match(
-        await callers(
+        await incoming(
           "alternate.js",
           "other",
           "lib",
@@ -373,7 +373,7 @@ it(
       );
 
       assert.doesNotMatch(
-        await callers(
+        await incoming(
           "index.js",
           "other",
           "lib",
@@ -440,7 +440,7 @@ it(
       );
 
       assert.match(
-        await callers(
+        await incoming(
           "index.js",
           "other",
           "lib",
@@ -456,7 +456,7 @@ it(
       );
 
       assert.doesNotMatch(
-        await callers(
+        await incoming(
           "index.js",
           "changed",
           "lib",
@@ -480,7 +480,7 @@ it(
         "failed build is not ready",
       );
 
-      assert.match(await callers("x.js", "foo"), /b\.js/);
+      assert.match(await incoming("x.js", "foo"), /b\.js/);
       fs.renameSync(moved, app);
 
       await waitFor(
@@ -489,7 +489,7 @@ it(
       );
 
       await update(() => alias("a.js"));
-      assert.match(await callers("a.js", "foo"), /b\.js/);
+      assert.match(await incoming("a.js", "foo"), /b\.js/);
 
       const invalidCatalogErrors = count("[watch] error:");
       const savedCatalog = fs.readFileSync(catalog, "utf8");
@@ -501,7 +501,7 @@ it(
       );
 
       await update(() => write(catalog, savedCatalog));
-      assert.match(await callers("a.js", "foo"), /b\.js/);
+      assert.match(await incoming("a.js", "foo"), /b\.js/);
 
       console.log(
         `watch integration: ${count("[watch] build")} builds, ${count("[watch] ready")} ready, recovery verified`,
@@ -607,16 +607,21 @@ it(
           );
 
           const result = await smokeClient.callTool({
-            name: "callers",
-            arguments: { queries: [{ file: "a.js", symbol: "changed" }] },
+            name: "context",
+            arguments: {
+              queries: [
+                { file: "a.js", symbol: "changed", direction: "incoming" },
+              ],
+            },
           });
 
           assert.equal(Boolean(result.isError), false);
+          assert.ok(Array.isArray(result.content));
 
-          assert.match(
-            JSON.stringify(result.content),
-            /changed a\.js:\d+:\d+ variable/,
-          );
+          const [card] = result.content;
+          assert.ok(card?.type === "text" && typeof card.text === "string");
+
+          assert.match(card.text, /^context changed a\.js:\d+:\d+\nvariable$/m);
 
           assert.doesNotMatch(smokeOutput, /\[watch\] error/);
         }

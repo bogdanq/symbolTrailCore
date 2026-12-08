@@ -6,7 +6,7 @@ import { createJavascriptPack } from "../../../../code-index/lang/index.ts";
 import { openIndex, writeRepo } from "../../../../sqlite/store.ts";
 import { runCardTool } from "../../../dispatch.ts";
 import { graphFromMaps } from "../../../load.ts";
-import { mapsOf, sqlIndex } from "../callers/sql-fixture.ts";
+import { mapsOf, sqlIndex } from "../context/sql-fixture.ts";
 import { withFiles } from "../fixture.ts";
 
 for (const extension of ["js", "ts"]) {

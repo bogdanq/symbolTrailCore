@@ -6,7 +6,7 @@ import { withIndexedSource } from "./property-reference-fixture";
 import type { Fact } from "../../../code-index/fact-graph";
 import type { FactSite, QuerySource } from "../../types";
 import { graphQuery } from "../graph";
-import { callersCard } from "./callers";
+import { contextCard } from "./context/index.ts";
 
 function referenceRange(
   site: Pick<FactSite, "name_start" | "name_end" | "referenceKind">,
@@ -24,14 +24,15 @@ async function assertCallerColumns(
     [1, "key"],
     [2, "read"],
   ] as const) {
-    const text = await callersCard(source, {
+    const text = await contextCard(source, {
+      direction: "incoming",
       file,
       symbol: "handler",
       line,
     });
 
-    assert.match(text, /callers=2 files=1/);
-    assert.match(text, new RegExp(`^${label} 2$`, "m"));
+    assert.match(text, /incoming 2 files=1/);
+    assert.match(text, new RegExp(`^\\s*4:\\d+ 4:\\d+ ${label} handler`, "m"));
 
     for (const fact of keys) {
       const start = fact.name_start;
@@ -138,25 +139,31 @@ render(style);
 
         for (const source of [maps, sql]) {
           for (const symbol of [key.name, key.symbol]) {
-            const text = await callersCard(source, {
+            const text = await contextCard(source, {
+              direction: "incoming",
               file,
               symbol,
               line: key.line,
             });
 
-            assert.match(text, /^raised entry\.ts:1(?::\d+)? variable$/m);
+            assert.match(
+              text,
+              /^context raised entry\.ts:1(?::\d+)?\nvariable$/m,
+            );
+
             assert.match(text, /^selected entry\.ts:2 key raised$/m);
-            assert.match(text, /^entry\.ts 2 call$/m);
-            assert.match(text, available ? /5:9 5:25/ : /5@\d+-\d+ 5@\d+-\d+/);
+            assert.match(text, /^\s*entry\.ts$/m);
+            assert.match(text, available ? /5:9 5:25/ : /5@\d+ 5@\d+/);
           }
 
-          const direct = await callersCard(source, {
+          const direct = await contextCard(source, {
+            direction: "incoming",
             file,
             symbol: arrow.symbol,
             line: arrow.line,
           });
 
-          assert.match(direct, /^callers=1 files=1$/m);
+          assert.match(direct, /^incoming 1 files=1$/m);
           assert.doesNotMatch(direct, /^selected /m);
         }
       }

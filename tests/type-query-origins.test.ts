@@ -16,7 +16,7 @@ import { deadCard } from "../src/mcp-graph/facts-query/card/index.ts";
 import {
   mapsOf,
   sqlIndex,
-} from "../src/mcp-graph/facts-query/card/callers/sql-fixture.ts";
+} from "../src/mcp-graph/facts-query/card/context/sql-fixture.ts";
 import { withFixture } from "../src/test/pipeline.ts";
 
 for (const extension of ["js", "ts"]) {

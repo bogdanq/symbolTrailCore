@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import type { Fact, LibCard } from "../../../code-index/fact-graph";
 import type { GraphData, LoadedIndex } from "../../types";
-import { withLibrarySources } from "./callers/library-targets-fixture";
+import { withLibrarySources } from "./context/library-targets-fixture";
 
 const CANDIDATE_LIBS: LibCard[] = [
   {

@@ -1,8 +1,13 @@
 /** Публичные запросы сохраняют варианты, ошибки и обе разновидности продолжений. */
+import { TOOL_NAMES } from "../dispatch.ts";
 import { SHA } from "./fixture.ts";
 
 export type Request = { tool: string; args: Record<string, unknown> };
 export type Scenario = Request & { name: string };
+
+export function retiredRelationTool(tool: string): boolean {
+  return !TOOL_NAMES.some((name) => name === tool);
+}
 
 const selected = { file: "area/api.js", symbol: "target", repo: "alpha" };
 

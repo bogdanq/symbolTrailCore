@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { embed } from "../../code-index/chunk/index.ts";
+import { collectDelivery } from "../context-delivery-fixture.ts";
 import { runCardTool } from "../dispatch.ts";
 import { resolvePointsQuery } from "./search/resolve.ts";
 import {
@@ -214,32 +215,45 @@ it("find groups span-suffixed parents by the nearest preceding declaration witho
   });
 });
 
-it("batches definition targets of a complete callees page", async () => {
+it("returns all outgoing target addresses and batches their definitions", async () => {
   const graph = batchGraph({ calls: true });
 
   await withSqlGraph(graph, async ({ index, reads }) => {
     const args = {
-      queries: [{ file: "caller.js", symbol: "entry", more: "all" }],
+      queries: [
+        {
+          file: "caller.js",
+          symbol: "entry",
+          direction: "outgoing",
+          more: "all",
+        },
+      ],
     };
 
-    const expected = await runCardTool(
+    const expected = await collectDelivery(
       graph,
-      "callees",
+      "context",
       args,
     );
 
+    assert.match(expected, new RegExp(`^outgoing ${POINT_COUNT}$`, "m"));
+
+    const addresses = new Set(
+      [...expected.matchAll(/→ run [^:\n]+:(\d+)/g)].map((match) => match[1]),
+    );
+
+    assert.equal(addresses.size, POINT_COUNT);
     reads.length = 0;
 
     assert.equal(
-      await runCardTool(
+      await collectDelivery(
         index,
-        "callees",
+        "context",
         args,
       ),
       expected,
     );
 
-    // Заголовок читает одну исходную декларацию, остальные адреса — цели страницы.
     assert.equal(
       declarationReads(reads).filter((sql) => sql.includes("LIMIT 1")).length,
       1,

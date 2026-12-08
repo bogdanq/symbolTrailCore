@@ -5,9 +5,9 @@ import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import type { Fixture } from "./property-key-fixture.ts";
-import { FIND_ARGS, CALLER_ARGS } from "./property-key-query-fixture.ts";
+import { FIND_ARGS, CONTEXT_ARGS } from "./property-key-query-fixture.ts";
 
-type QueryOutput = { find: string; callers: string };
+type QueryOutput = { find: string; context: string };
 
 function externalEnvironment(): Record<string, string> {
   const env: Record<string, string> = {};
@@ -91,10 +91,10 @@ export function assertCliOutputs(input: Fixture, expected: QueryOutput): void {
   assert.equal(
     runCli(
       input,
-      "callers",
-      CALLER_ARGS,
+      "context",
+      CONTEXT_ARGS,
     ),
-    expected.callers,
+    expected.context,
   );
 }
 
@@ -142,7 +142,7 @@ export async function assertStdioOutputs(
 
     for (const [tool, query] of [
       ["find", FIND_ARGS],
-      ["callers", CALLER_ARGS],
+      ["context", CONTEXT_ARGS],
     ] as const) {
       const result = await client.callTool({
         name: tool,

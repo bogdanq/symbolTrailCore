@@ -17,13 +17,13 @@ import {
 } from "../src/sqlite/store.ts";
 import { graphFromMaps } from "../src/mcp-graph/load.ts";
 import {
-  callersCard,
+  contextCard,
   deadCard,
 } from "../src/mcp-graph/facts-query/card/index.ts";
 import {
   mapsOf,
   sqlIndex,
-} from "../src/mcp-graph/facts-query/card/callers/sql-fixture.ts";
+} from "../src/mcp-graph/facts-query/card/context/sql-fixture.ts";
 import { withFixture } from "../src/test/pipeline.ts";
 
 function declaration(facts: readonly Fact[], signature: string): Fact {
@@ -46,7 +46,7 @@ function assertTarget(reference: Fact, target: Fact, file: string): void {
 }
 
 for (const extension of ["js", "ts"]) {
-  it(`сохраняет чтения геттеров в SQLite, callers и dead (${extension})`, () => {
+  it(`сохраняет чтения геттеров в SQLite, context и dead (${extension})`, () => {
     const provider = `pool.${extension}`;
     const consumer = `worker.${extension}`;
 
@@ -154,12 +154,13 @@ export const count = direct.dependencyReadCount;`,
             assert.ok(stored.every((site) => site.file === consumer));
 
             for (const source of [graph, sql]) {
-              const card = callersCard(source, {
+              const card = contextCard(source, {
+                direction: "incoming",
                 file: provider,
                 symbol: target.symbol,
               });
 
-              assert.match(card, new RegExp(`callers=${uses}\\b`));
+              assert.match(card, new RegExp(`incoming ${uses}\\b`));
               assert.ok(card.includes(consumer));
             }
           }

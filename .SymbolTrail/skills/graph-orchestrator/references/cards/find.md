@@ -2,9 +2,9 @@
 
 Select by `name`, semantic `q`, `issue`, `sha`, or `file` + `line` (optional `column`). Explicit file/repo override q selectors. Name/q overviews and annotated issue/sha/todo results have different limits; file+line bypasses those caps. Ranking precedes paging; name searches prioritize declarations. Manual `more` file subsets stay within the search and persist in pages.
 
-A single non-annotated declaration without raw/column/more may auto-open [callers](callers.md). Load that card for the returned format; continuations can still call `find`. Explicit column or raw keeps a points list. Selected usages can show target candidates.
+A successful search returns a points list, including a single declaration or occurrence. Use [context](context.md) with the selected address to inspect its relationships. An ambiguous usage can list candidates with `open context(...)` commands. Copy the complete command to inspect a candidate, including its opaque selection. Text continuations can still call `find`. Follow a transition when it addresses a missing fact.
 
-`points` counts selected locations and repo/file pairs, not complete consumers of a symbol. Declaration and parent ranges give addresses only. An auto-opened callers card can include the source enclosing a consumer.
+`points` counts selected locations and repo/file pairs. Declaration and parent ranges give addresses for source reads.
 
 ```text
 points=2 files=1

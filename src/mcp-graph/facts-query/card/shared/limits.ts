@@ -1,14 +1,16 @@
 /** Лимиты карточек. Порог решает указатель или полный список и на карточку не печатается. */
 
 const DEFAULTS = {
-  /** similar на callers. */
-  CALLERS_SIMILAR: 6,
-  /** callers: обычного капа нет; явная подмена оставлена для проверок страниц. */
-  CALLERS_LIST: Infinity,
+  /** Похожие объявления в метаданных context. */
+  CONTEXT_SIMILAR: 6,
+  /** У входящих связей обычного лимита нет; явная подмена оставлена для проверок страниц. */
+  CONTEXT_INCOMING_LIST: Infinity,
   /** dead: первый обзор до 80 кандидатов или использований; page продолжает остаток. */
   DEAD_LIST: 80,
-  /** callees: первый обзор до 100 вызовов; page продолжает точный остаток. */
-  CALLEES_LIST: 100,
+  /** Общая страница отношений context. */
+  CONTEXT_LIST: 24,
+  /** Страница исходящих вызовов. */
+  CONTEXT_OUTGOING_LIST: 100,
   /** find по имени и обычный q. Выше — один next. */
   FIND_NAME: 40,
   /** find: issue, sha и q с todo / deprecated / issue. */

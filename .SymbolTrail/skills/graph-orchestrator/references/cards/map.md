@@ -13,4 +13,4 @@ Sections have independent first-page caps and continuations. `selection "doors"`
 
 Explicit repo limits the target area; calls from other loaded repos still contribute to doors. Without repo, matching paths across loaded repos form one area, so calls between them count as inside. Declaration groups identify the target repo.
 
-Only the initial overview includes optional search hints and an `open callers` transition to the first door, with repo/disambiguation retained. Section pages omit it and other sections' banners; a first-door transition does not enumerate all doors.
+The initial overview can include search hints and a transition to the first door with its repo and declaration selector. Use [context](context.md) at the address of the door whose relationships you need. Section pages continue their own sections.

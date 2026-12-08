@@ -112,7 +112,7 @@ function scalar(value: unknown): unknown {
     : (value ?? null);
 }
 
-function identity(value: unknown): string {
+export function placeIdentity(value: unknown): string {
   if (!value || typeof value !== "object") return JSON.stringify(value);
 
   const row = value as Record<string, unknown>;
@@ -166,12 +166,13 @@ function identity(value: unknown): string {
         ]
       : null,
     ...(row.targetCandidates ? [row.targetCandidates] : []),
+    ...(row.contextDirection ? [row.contextDirection] : []),
   ]);
 }
 
 export function orderedPlaces<T>(rows: readonly T[]): T[] {
   return rows
-    .map((row) => ({ row, key: identity(row) }))
+    .map((row) => ({ row, key: placeIdentity(row) }))
     .sort((left, right) =>
       left.key < right.key ? -1 : left.key > right.key ? 1 : 0,
     )
@@ -247,7 +248,7 @@ export function selectionCoverage(
 function placesHash(rows: readonly unknown[]): string {
   const digest = createHash("sha256");
 
-  for (const row of rows) digest.update(identity(row) + "\n");
+  for (const row of rows) digest.update(placeIdentity(row) + "\n");
 
   return digest.digest("hex");
 }
@@ -388,29 +389,4 @@ export function cardMore(more?: string): CardMore {
   if (text === "all") return { all: true };
 
   return { all: false, key: text };
-}
-
-/** Скобка next. Строка сохраняет выбранное объявление anonymous или тёзки. */
-
-function field(name: string, value: string): string {
-  return `${name}: ${JSON.stringify(value)}`;
-}
-
-export function nextCallers(
-  file: string,
-  symbol: string,
-  line: number,
-  more?: string,
-  repo?: string,
-  withLine = false,
-): string {
-  const parts = [field("file", file), field("symbol", symbol)];
-
-  if (symbol === "anonymous" || withLine) parts.push(`line: ${line}`);
-
-  if (more) parts.push(field("more", more));
-
-  if (repo) parts.push(field("repo", repo));
-
-  return `next callers({ ${parts.join(", ")} })`;
 }

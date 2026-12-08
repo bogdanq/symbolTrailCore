@@ -273,7 +273,7 @@ it("bounds independent dead batch replies and delivers every catalog item throug
     args,
   );
 
-  assert.ok(first.length <= 16_000);
+  assert.ok(first.length <= 8 * 11_000);
   assert.match(first, /^\[1\]\ndelivery .*partial/m);
 
   const complete = await runCardTool(
