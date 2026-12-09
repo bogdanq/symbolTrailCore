@@ -43,7 +43,7 @@ server.registerTool(
   "context",
   {
     description:
-      "Indexed links of a declaration with available source. Use incoming for consumers, outgoing for calls, or both when both directions are needed. Omit symbol for the file's declarations. Continue only when the task needs the remaining results.",
+      "Use file alone to list declarations. Provide symbol to inspect a declaration's indexed links and source. With symbol, use incoming for consumers, outgoing for calls, or both for both directions. Continue only when the task needs the remaining results.",
     inputSchema: toolInputSchemas.context,
   },
   async (args) => cardResult("context", args),

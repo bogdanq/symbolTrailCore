@@ -88,14 +88,16 @@ const querySchemas = {
       .regex(/\S/)
       .describe("Snapshot-root-relative file ID or absolute path"),
     symbol: symbolArg.describe(
-      "Declaration name or exact indexed symbol. Omit for file declarations",
+      "Declaration name or exact indexed symbol. Required for incoming or outgoing. Omit to list file declarations.",
     ),
     line: lineArg,
     repo: repoArg,
     direction: z
       .enum(["incoming", "outgoing", "both"])
       .default("both")
-      .describe("Choose relations to the declaration, from its body, or both"),
+      .describe(
+        "With symbol, choose incoming for consumers, outgoing for calls, or both (default). Omit direction when listing file declarations.",
+      ),
     more: moreArg.transform((value) => value?.trim()),
   }),
   find: z.strictObject({
