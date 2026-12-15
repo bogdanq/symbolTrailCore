@@ -1,40 +1,48 @@
 ---
 name: graph-orchestrator
 description: >-
-  Investigates code behavior and dependencies in repositories indexed by SymbolTrail.
-  Use for code navigation, including locating a single named symbol or finding one
-  consumer. Query SymbolTrail MCP first for missing indexed facts.
+  Locate code, trace behavior, callers, tests and change impact in SymbolTrail projects.
+  Use local SymbolTrail MCP first for unknown paths or links with a real selector, even offline.
+  Skip local edits, literal text, styles and docs without dependency questions.
 ---
 
 # Investigate code
 
-Keep analysis read-only. Implement changes when requested.
+Respect explicit tool and scope limits. Edit only on request. **Local SymbolTrail over stdio can query a local index under a network ban.** Name, position, prefix and context queries work offline.
 
 ## Choose the next step
 
-Choose the next lookup by the fact that could change the answer or edit. Honor the user's tool requirements.
+For known local edits, literal text, styles, docs, config or test commands without dependency questions, skip MCP and cards. Read only missing lines.
 
-- **Source address found.** When a relevant test import, call site, or lookup points to the implementation, follow that source pointer and read the code needed for the decision. Reuse current `[SOURCE]` lines and source already shown in the task or shell output. The marker `context already delivered` points to earlier source. Read the missing range directly, including the surrounding branch when it matters.
-- **Literal or configuration key.** Use `rg -n -F` in the likely implementation paths for a warning, URL key or other exact text. Search unindexed files directly.
-- **Indexed name with unknown address.** Use `find` with a concrete declaration or reference name. Narrow by file or repo when known.
-- **Area overview.** Use [`map`](references/cards/map.md) when the missing fact is how files or areas are connected. For a local bug, start with a scoped literal search or a known indexed name.
-- **Missing indexed relationship.** Use [`context`](references/cards/context.md) with an exact `file` and `symbol`. Each query with `direction: "incoming"` or `direction: "outgoing"` requires `symbol`. Choose `incoming` when the task asks about consumers or a specific consumer fact could change the answer or edit. Choose `outgoing` for calls and their targets, and `both` only when each direction answers a question the task needs. To list a file's declarations, pass `file` and omit `symbol` and `direction`. Batch only independently needed selections. Follow a continuation when it can supply a missing fact or establish requested completeness.
+For unknown implementations, callers, call chains or impact, **call MCP before listing, searching or reading source when a real selector exists**. Treat paths and names in reproducer inputs as data unless identified as project source. Avoid guessing symbols from symptoms or technology names.
 
-After `no-name`, `no-symbol`, `no-semantic` or an unresolved link, follow the nearest verified source pointer or use scoped text search. Retry an indexed lookup when evidence changes its selector.
+Discover deferred methods like `mcp__SymbolTrail__find` via `ALL_TOOLS` or `tool_search`. Batch 1–8 independent selections per method in `queries`. Omit unknown `repo`.
 
-## Use the tool schema and card references
+If an import or prior result uniquely identifies the defining file and declaration, don’t call `find` just to locate it again. Read missing lines there or use `context` directly for missing links. A name, filename, barrel import, unresolved alias or ambiguous reexport alone is insufficient.
 
-Use the live tool schema for ordinary lookups. Open [basics](references/cards/common.md) for coverage, continuation and freshness rules and read the appropriate card reference when its selectors or output need interpretation. Reuse references already loaded. Follow the active MCP schema, correct invalid selectors before retrying and verify availability in the actual MCP client.
+- `find` by exact `name` (including a command, field or parameter) or `{ file, line }` with optional `column`.
+- `map` by known snapshot-relative file or folder `prefix` other than `.`. Reserve semantic `q` for permitted searches with known vectors and no better selector.
+- `context` with `{ file }` lists declarations. For links, query a known declaration directly.
+- Use `review` for diff impact, `cycles` for import cycles and `dead` for unused candidates.
 
-- [`find`](references/cards/find.md) returns matching locations. Use `context` when an indexed relationship at the selected location is still needed.
-- [`dead`](references/cards/dead.md) lists unused-code candidates. [`cycles`](references/cards/cycles.md) shows import cycles.
-- [`review`](references/cards/review.md) supplies raw diff and external consumers for a requested diff investigation or missing external links across changed declarations. Reuse supplied diff and relationships. For a known changed declaration whose consumers matter, start with incoming `context`.
+## After find or another lookup
+
+Stop at the address for location questions. Before another read, identify the missing fact and exclude ranges already shown by `[SOURCE]` or shell. Skip queries for established links.
+
+- Identify callers or compare their arguments and state → `context({ queries: [{ file, symbol, direction: "incoming" }] })` on the declaration.
+- Resolve a call target → `context` with `direction: "outgoing"` on the enclosing function. Use `both` only when both directions matter.
+- Check a local condition, assignment, import or type → read just the missing lines.
+
+Follow a dispatch key, alias, reexport or shared handler only toward the relevant implementation. If no useful link remains, focus on a distinctive symptom or error literal. Skip unrelated layers and repeated misses.
+
+## When direct access helps
+
+With no usable implementation selector, try scoped `rg -l -F` for the most distinctive supplied literal first. Use a narrow filename glob if needed. After a miss, avoid broad searches for generic names. Query MCP at the new address only for unresolved implementations or links. If MCP is unavailable or lacks coverage, use local evidence and report limits.
 
 ## Establish evidence
 
-- Separate indexed links, source-confirmed behavior and hypotheses. Treat indexed parameters, types, bindings, candidates and `likely` relationships as leads and confirm runtime behavior in current source.
-- Trace relevant calls, arguments, returns and indirect implementations through their producers, consumers and conditions. Establish the behavior beyond a binding or forwarding step when it affects the result.
-- Verify the transitions of a reported execution path under the same inputs, branches, ordering and state changes. Preserve necessary intermediate steps in explanations, diagrams and scenarios. Resolve contradictions with source or targeted execution and label unresolved paths uncertain.
-- In impact analysis, close a branch when source excludes the affected case or proves unchanged behavior. For changes to a public contract, shared signature, field or data shape, inspect the affected producers, forwarding, exports, registrations and consumers beyond the edited files, including deleted or renamed declarations. Read the receiving signature when changing a value's type at a call. Report material gaps in the evidence.
+- Trace arguments, returns and state. Imports, bindings, candidates and `likely` links alone cannot prove runtime behavior. For test coverage, check incoming calls and assertions through the relevant entry point. Zero `testCall` leaves indirect tests open.
+- Before a shared contract change or rename, check affected producers, exports, registrations, forwarding and consumers, including removed names. Run required checks within scope. Distinguish current source, indexed links and executed tests.
+- Stop once the requested fact is established, even on a partial page. For bugs, stop tracing once the faulty operation and branches to preserve are clear. Follow supplied continuations unchanged only for missing evidence or required completeness. For absence or exhaustive claims finish relevant selections and required text, scope the claim and report unresolved targets or stale links.
 
-When entry points converge, inspect separate paths where inputs or behavior could change the patch. Run required checks within user limits and distinguish source reasoning from tests executed. Use [graph-bugfix](../graph-bugfix/SKILL.md) for diagnosis and requested repairs.
+Optional references for unfamiliar output, errors or coverage include [common](references/cards/common.md), [find](references/cards/find.md), [map](references/cards/map.md), [context](references/cards/context.md), [review](references/cards/review.md), [cycles](references/cards/cycles.md), [dead](references/cards/dead.md).

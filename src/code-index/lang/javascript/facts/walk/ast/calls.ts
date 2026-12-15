@@ -1,6 +1,14 @@
 import { memberName, plainStringFragment } from "./names.ts";
 import { unwrap, type AstNode } from "./nodes.ts";
 
+function subscriptKey(index: AstNode | null) {
+  const key = unwrap(index);
+
+  if (key?.type === "number" && /^(?:0|[1-9]\d*)$/.test(key.text)) return key;
+
+  return plainStringFragment(key);
+}
+
 export function calleeOf(fn: AstNode): {
   name: string;
   object?: string;
@@ -29,7 +37,7 @@ export function calleeOf(fn: AstNode): {
     const subscript = cur.type === "subscript_expression";
 
     const prop = subscript
-      ? plainStringFragment(unwrap(cur.childForFieldName("index")))
+      ? subscriptKey(cur.childForFieldName("index"))
       : cur.childForFieldName("property");
 
     const receiver = cur.childForFieldName("object");

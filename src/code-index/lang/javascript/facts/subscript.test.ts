@@ -2,36 +2,38 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import { extractFacts } from "./extract.ts";
 
+const literalCalls = [
+  { expression: "obj['save'](value)", object: "obj", name: "save" },
+  { expression: "obj[0]()", object: "obj", name: "0" },
+  { expression: "factory()[12]()", object: "factory", name: "12" },
+  { expression: 'obj["save"]()', object: "obj", name: "save" },
+  { expression: "obj[`save`]()", object: "obj", name: "save" },
+  { expression: "obj?.['save']?.(value)", object: "obj", name: "save" },
+  { expression: "obj[\n  'save'\n]()", object: "obj", name: "save" },
+  {
+    expression: "obj['api']['save']()",
+    object: "obj['api']",
+    name: "save",
+  },
+  { expression: "obj['api'].save()", object: "obj['api']", name: "save" },
+  { expression: "obj[key]['save']()", object: "obj[key]", name: "save" },
+  {
+    expression: "(flag ? first : second)['save']()",
+    object: "flag ? first : second",
+    name: "save",
+  },
+  { expression: "factory()['save']()", object: "factory", name: "save" },
+  { expression: "obj['save-key']()", object: "obj", name: "save-key" },
+  {
+    expression: "new registry['Store']()",
+    object: "registry",
+    name: "Store",
+  },
+];
+
 for (const extension of ["js", "ts"]) {
   it(`extracts literal subscript calls with exact ranges (${extension})`, () => {
-    const cases = [
-      { expression: "obj['save'](value)", object: "obj", name: "save" },
-      { expression: 'obj["save"]()', object: "obj", name: "save" },
-      { expression: "obj[`save`]()", object: "obj", name: "save" },
-      { expression: "obj?.['save']?.(value)", object: "obj", name: "save" },
-      { expression: "obj[\n  'save'\n]()", object: "obj", name: "save" },
-      {
-        expression: "obj['api']['save']()",
-        object: "obj['api']",
-        name: "save",
-      },
-      { expression: "obj['api'].save()", object: "obj['api']", name: "save" },
-      { expression: "obj[key]['save']()", object: "obj[key]", name: "save" },
-      {
-        expression: "(flag ? first : second)['save']()",
-        object: "flag ? first : second",
-        name: "save",
-      },
-      { expression: "factory()['save']()", object: "factory", name: "save" },
-      { expression: "obj['save-key']()", object: "obj", name: "save-key" },
-      {
-        expression: "new registry['Store']()",
-        object: "registry",
-        name: "Store",
-      },
-    ];
-
-    for (const { expression, object, name } of cases) {
+    for (const { expression, object, name } of literalCalls) {
       const source = `const text = "😀";\n${expression};`;
       const facts = extractFacts(source, `entry.${extension}`).facts;
 
@@ -45,7 +47,9 @@ for (const extension of ["js", "ts"]) {
         expression,
       );
 
-      const call = calls[0]!;
+      const [call] = calls;
+      assert.ok(call, expression);
+
       const start = source.indexOf(expression);
       const nameStart = source.lastIndexOf(name);
 
@@ -55,27 +59,15 @@ for (const extension of ["js", "ts"]) {
         expression,
       );
 
-      assert.equal(
-        call.name_start,
-        nameStart,
+      assert.deepEqual(
+        [call.name_start, call.name_end],
+        [nameStart, nameStart + name.length],
         expression,
       );
 
-      assert.equal(
-        call.name_end,
-        nameStart + name.length,
-        expression,
-      );
-
-      assert.equal(
-        call.call_start,
-        start,
-        expression,
-      );
-
-      assert.equal(
-        call.call_end,
-        start + expression.length,
+      assert.deepEqual(
+        [call.call_start, call.call_end],
+        [start, start + expression.length],
         expression,
       );
 

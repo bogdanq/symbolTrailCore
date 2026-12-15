@@ -1,6 +1,10 @@
 # Card basics
 
+These optional references explain selectors, output and coverage. For routing see [decision rules](../../SKILL.md#choose-the-next-step).
+
 ## Requests
+
+With local stdio and a local index, `find` by name or position, `map` by prefix and `context` work offline. Respect explicit tool limits. Remote servers and semantic queries may require network access.
 
 MCP cards and the local CLI accept `{ queries: [{ ... }] }` with 1–8 selections of one method. Each element owns its selectors, `repo`, filters and continuations. Order and duplicates are preserved. File paths are absolute or snapshot-root-relative (the root may already be `src`). Use the snapshot's `IndexRoot.name` for `repo` and omit it when unknown.
 
@@ -36,7 +40,7 @@ Keep three notions separate: selected indexed sites (`selection`), delivered tex
 
 ## Source and freshness
 
-Reuse delivered source for the MCP session: `context already delivered` means it is not repeated; file edits invalidate that file's coverage. Bodies and bindings can span content tails. Verified current declarations can supply signatures, ranges and bodies while links remain indexed. Watch/filegraph refreshes links; repeating queries or restarting pages does not reindex.
+`context already delivered` refers to source already sent in this MCP session. Shell reads are invisible to MCP. Reuse both and group independent missing ranges in one read. Skip `context` and text searches that would only repeat established facts. Edits invalidate that file's coverage. Bodies and bindings can span content tails. Verified current declarations can supply signatures, ranges and bodies while links remain indexed. Watch/filegraph refreshes links. Repeating queries or restarting pages does not reindex.
 
 Bindings may include imports, reexports, aliases, external variables and registries, but discovery is bounded and can stop at ambiguity or unresolved modules. Complete delivery covers selected context, not undiscovered bindings or full value flow. Keep repo/publication boundaries and conflicting current-source/index evidence separate.
 
@@ -44,6 +48,6 @@ Markers:
 
 - `truncated` shortens metadata, not source.
 - `context omitted … reasons unavailable` means needed source could not be verified/read and cannot be recovered by content paging.
-- `response-too-large` means incomplete delivery.
+- `response-too-large` means incomplete delivery. Split the batch or narrow the selection. State any remaining gap before drawing conclusions.
 
 Long verified code normally continues rather than being discarded.

@@ -1,6 +1,6 @@
 # Map card
 
-Select an area by snapshot-relative file/folder `prefix` or semantic `q`; nonempty prefix wins, explicit repo overrides q's repo. File/lang in q constrain area selection, not its resulting overview. No suitable semantic data yields `no-semantic`.
+Select a known area by a nonempty snapshot-relative file/folder `prefix`. `.` cannot select the root. Use semantic `q` only if vectors are already known to exist and no better selector exists. A prefix takes precedence over q. Explicit repo overrides q's repo. File/lang in q constrain area selection, not its resulting overview. On `no-semantic`, switch to a known name, path or [scoped text search](../../SKILL.md#when-direct-access-helps).
 
 - `doors`: declarations targeted by production calls from outside the area; `fanIn` counts those calls.
 - `inside`: declarations targeted by production calls from within the area; `fanIn` counts those calls.

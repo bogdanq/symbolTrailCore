@@ -1,2 +1,2 @@
 /** Смена версии пересчитывает синтаксис и сохранённые результаты разрешения. */
-export const PARSE_CACHE_VERSION = 40;
+export const PARSE_CACHE_VERSION = 41;

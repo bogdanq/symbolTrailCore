@@ -103,6 +103,14 @@ export class Checker {
     return this.project.type(this.raw.getNonNullableType(type.raw));
   }
 
+  isTypeAssignableTo(source: Type, target: Type): boolean {
+    return this.raw.isTypeAssignableTo(source.raw, target.raw);
+  }
+
+  isArrayLikeType(type: Type): boolean {
+    return this.raw.isArrayLikeType(type.raw);
+  }
+
   getPropertyOfType(type: Type, name: string): Symbol | undefined {
     return this.project.symbol(this.raw.getPropertyOfType(type.raw, name));
   }

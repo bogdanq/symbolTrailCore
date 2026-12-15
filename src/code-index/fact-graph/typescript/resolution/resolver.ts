@@ -14,6 +14,7 @@ import { shorthandReferenceSymbol } from "../bindings/shorthand.ts";
 import { interpretSymbol, type SymbolOrigin } from "../symbols/resolve.ts";
 import { isValueImport } from "../bindings/value-import.ts";
 import { stampAccessConsensus } from "../properties/consensus.ts";
+import { stampReturnedCall } from "../properties/returned-calls.ts";
 import { PropertyOriginResolver } from "../properties/origins.ts";
 import { readsBeforePropertyAssignment } from "./assignment-order.ts";
 import { stampImportDeclaration } from "./import-declaration.ts";
@@ -70,6 +71,19 @@ export class TscOriginResolver {
     if (imported?.pending) {
       if (isValueImport(this.session, queried))
         Object.assign(fact, imported.pending);
+
+      return;
+    }
+
+    if (
+      stampReturnedCall(
+        this.targets,
+        file,
+        query,
+        queried,
+      )
+    ) {
+      if (!fact.object && queried) this.stampBindings(fact, queried);
 
       return;
     }

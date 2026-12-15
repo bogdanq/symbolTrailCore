@@ -1,8 +1,8 @@
 # Context card
 
-Use `context({ queries: [{ file: "src/jobs/run.js", symbol: "run", direction: "incoming" }] })` for consumers of a known declaration. Use `outgoing` for calls made by the selected body, and `both` only when the task needs both directions. The default is `both`. Use `repo` to disambiguate paths, `line` to disambiguate positions and the exact indexed `symbol` when necessary.
+Use `context({ queries: [{ file: "src/jobs/run.js", symbol: "run", direction: "incoming" }] })` for consumers of a known declaration. Skip this call when existing evidence covers the requested links. Use `outgoing` for calls made by the selected body, and `both` only when the task needs both directions. The default is `both`. Use `repo` to disambiguate paths, `line` to disambiguate positions and the exact indexed `symbol` when necessary.
 
-`no-symbol` means the file was resolved but the requested symbol was absent. A valid declaration with zero links still has its indexed address. A known source range can be read directly.
+`no-symbol` means the file was resolved but the requested symbol was absent. A valid declaration with zero links still has its indexed address. If the selector remains unclear, check the file inventory. For unavailable source follow the [direct access rules](../../SKILL.md#when-direct-access-helps).
 
 ## File inventory
 
@@ -12,7 +12,7 @@ Omit `symbol` and `direction` to list declarations in a known file. The result g
 
 Incoming uses follow indexed target identity. For a call or reference, `line` selects the occurrence before resolving its stored target. The card retains that occurrence as `selected`. Disambiguate same-name occurrences with different targets. An explicit binding declaration selects that binding.
 
-`incoming N files=M` counts production and test sites across roles. Files are distinct repo/path pairs. The header's `fanIn` and `testCall` count calls as described in [basics](common.md#call-metrics). A project declaration with `fanIn=0` can still have same-file calls, reads, type uses and imports. For project declarations, a file filter narrows the rows while the header still describes the full incoming set. For library targets, the counts follow the selected consumer scope. Treat `possible incoming` separately from confirmed sites.
+`incoming N files=M` counts production and test sites across roles. Files are distinct repo/path pairs. The header's `fanIn` and `testCall` count calls as described in [basics](common.md#call-metrics). A project declaration with `fanIn=0` can still have same-file calls, reads, type uses and imports. For project declarations, a file filter narrows the rows while the header still describes the full incoming set. For library targets, the counts follow the selected consumer scope. Treat `possible incoming` separately from confirmed sites. A zero `testCall` does not exclude tests through a public entry point.
 
 ```text
 incoming 4 files=1
@@ -32,7 +32,7 @@ Pass a consumer file in `more` with `direction: "incoming"` to restrict the rows
 
 ## Outgoing
 
-`direction: "outgoing"` follows calls from the selected declaration. The first address page shows up to 100 calls by default. Use `more: "all"` for the whole call selection or an exact callee label as `more` to select calls of that form. Use the label as printed, for example `foo`, `obj.foo` or `new C`, without arguments.
+`direction: "outgoing"` follows calls from the selected declaration. The first address page shows up to 100 calls by default. Use `more: "all"` for the whole call selection or the exact printed callee label without arguments, e.g. `foo`, `obj.foo` or `new C`. The filter narrows calls. The response can still include the full caller body, even if shell already showed it.
 
 `outgoing N` counts calls in the selected scope. The header gives the declaration and its call metrics. Each call includes its location, form and recorded identifier arguments. An arrow gives the indexed target. `binding` identifies a variable or parameter, and `candidates` gives possible targets for one call. Cross-repository addresses name the destination repository alongside the target or binding.
 
@@ -52,7 +52,7 @@ outgoing 1
   src/jobs/run.js:5:10 call save · args body · → save src/store.js:3 repo storage
 ```
 
-A call shared by both directions appears once with `also outgoing`. `[SOURCE]` follows the relationships. It can include the verified selected declaration and source for incoming places. Outgoing targets are represented by addresses. Within each repository the selected production body precedes consumer files. Production calls come before other production uses and test files. Lines within each source file stay in source order.
+A call shared by both directions appears once with `also outgoing`. `[SOURCE]` follows the relationships. It can include the verified selected declaration and source for incoming places. Outgoing targets are represented by addresses. [Choose the next step](../../SKILL.md#choose-the-next-step) according to whether you need local code or further relationships. Within each repository the selected production body precedes consumer files. Production calls come before other production uses and test files. Lines within each source file stay in source order.
 
 Both directions share one address page of up to 24 sites by default and one cursor. `selection 0+2/4 partial` means the page selected two of four sites before grouping. Test rows can appear on later pages. Use a single direction for a manual file or callee filter.
 

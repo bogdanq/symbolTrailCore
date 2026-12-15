@@ -1,6 +1,7 @@
 /** Выбранная компилятором сигнатура ссылается только на индексируемую декларацию. */
 import {
   isCallExpression,
+  isElementAccessExpression,
   isNewExpression,
   type Node as TsNode,
 } from "../../../ts-runtime/ast.ts";
@@ -19,7 +20,7 @@ import { originFileOfAbs, type TscSession } from "../../semantic/session.ts";
 import type { OriginHit } from "../../resolution/origin.ts";
 import { createSessionMemo } from "../../semantic/memo.ts";
 import { isAmbiguousPropertySymbol } from "../declarations/resolve.ts";
-import { followSymbol, type AliasHit } from "../symbols/aliases.ts";
+import { followSymbol, unwrap, type AliasHit } from "../symbols/aliases.ts";
 import { unwrittenSymbol } from "../symbols/writes.ts";
 
 const signatureHits = createSessionMemo(
@@ -82,48 +83,75 @@ function hasAmbiguousTarget(
   );
 }
 
+function canUseSignature(
+  session: TscSession,
+  factsMap: FactsMap,
+  call: TsNode,
+  name: string,
+): boolean {
+  if (!isCallExpression(call) && !isNewExpression(call)) return true;
+
+  const access = unwrap(call.expression);
+  const checker = session.project.checker;
+
+  // Общая сигнатура T[] не доказывает, что выбран именно этот элемент.
+  if (
+    isElementAccessExpression(access) &&
+    /^\d+$/.test(name) &&
+    checker.isArrayLikeType(checker.getTypeAtLocation(access.expression))
+  )
+    return false;
+
+  const symbol = checker.getSymbolAtLocation(call.expression);
+
+  if (!symbol) return true;
+
+  if (
+    hasAmbiguousTarget(
+      session,
+      factsMap,
+      symbol,
+    )
+  )
+    return false;
+
+  const followed = followSymbol(
+    session,
+    symbol,
+    signatureAliases(session),
+  );
+
+  if (
+    followed.flags & SymbolFlags.Variable &&
+    !unwrittenSymbol(session, followed)
+  )
+    return false;
+
+  return (
+    followed === symbol ||
+    !hasAmbiguousTarget(
+      session,
+      factsMap,
+      followed,
+    )
+  );
+}
+
 export function signatureHit(
   session: TscSession,
   factsMap: FactsMap,
   call: TsNode,
   name: string,
 ): OriginHit | undefined {
-  if (isCallExpression(call) || isNewExpression(call)) {
-    const symbol = session.project.checker.getSymbolAtLocation(call.expression);
-
-    if (
-      symbol &&
-      hasAmbiguousTarget(
-        session,
-        factsMap,
-        symbol,
-      )
+  if (
+    !canUseSignature(
+      session,
+      factsMap,
+      call,
+      name,
     )
-      return undefined;
-
-    if (symbol) {
-      const followed = followSymbol(
-        session,
-        symbol,
-        signatureAliases(session),
-      );
-
-      if (
-        followed.flags & SymbolFlags.Variable &&
-        !unwrittenSymbol(session, followed)
-      )
-        return undefined;
-
-      if (
-        hasAmbiguousTarget(
-          session,
-          factsMap,
-          followed,
-        )
-      )
-        return undefined;
-    }
-  }
+  )
+    return undefined;
 
   const handle = resolvedSignatureOf(session, call)?.declaration;
 

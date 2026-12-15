@@ -7,6 +7,9 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { openIndex, writeRepo } from "../../../sqlite/store.ts";
 import { withFiles } from "../../facts-query/card/fixture.ts";
 import { graphFromSources } from "../../prepared-delivery/fixture.ts";
+import type { GraphData } from "../../types.ts";
+
+type FixtureGraph = Pick<GraphData, "fileMap" | "factsMap">;
 
 const FIXTURE_REPO = "fixture";
 
@@ -30,12 +33,13 @@ function prepareWorkspace(root: string): void {
   writeFileSync(path.join(root, "package.json"), '{"type":"module"}');
 }
 
-function publishIndex(root: string, sources: Record<string, string>): void {
-  const graph = graphFromSources(root, sources);
-
-  const db = openIndex(
-    path.join(root, `.SymbolTrail/db/${FIXTURE_REPO}/index.sqlite`),
+function publishIndex(root: string, graph: FixtureGraph): string {
+  const database = path.join(
+    root,
+    `.SymbolTrail/db/${FIXTURE_REPO}/index.sqlite`,
   );
+
+  const db = openIndex(database);
 
   try {
     writeRepo(
@@ -55,9 +59,11 @@ function publishIndex(root: string, sources: Record<string, string>): void {
   finally {
     db.close();
   }
+
+  return database;
 }
 
-function createMcpFixture(root: string) {
+function createMcpFixture(root: string, database: string) {
   const loader = path.resolve("node_modules/tsx/dist/loader.mjs");
 
   const env = {
@@ -72,6 +78,8 @@ function createMcpFixture(root: string) {
   const clients: Client[] = [];
 
   return {
+    database,
+    repo: FIXTURE_REPO,
     async connect(): Promise<Client> {
       const client = new Client({ name: "source-delivery", version: "1" });
       clients.push(client);
@@ -110,11 +118,17 @@ function createMcpFixture(root: string) {
 export function withMcpFixture<T>(
   sources: Record<string, string>,
   run: (fixture: ReturnType<typeof createMcpFixture>) => Promise<T>,
+  buildGraph: (
+    root: string,
+    sources: Record<string, string>,
+  ) => FixtureGraph = graphFromSources,
 ): Promise<T> {
   return withFiles(sources, async (root) => {
+    // Индексируем только входные файлы до копирования исходников MCP-сервера.
+    const graph = buildGraph(root, sources);
     prepareWorkspace(root);
-    publishIndex(root, sources);
-    const fixture = createMcpFixture(root);
+    const database = publishIndex(root, graph);
+    const fixture = createMcpFixture(root, database);
 
     try {
       return await run(fixture);
