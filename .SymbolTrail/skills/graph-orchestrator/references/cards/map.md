@@ -1,6 +1,6 @@
 # Map card
 
-Select a known area by a nonempty snapshot-relative file/folder `prefix`. `.` cannot select the root. Use semantic `q` only if vectors are already known to exist and no better selector exists. A prefix takes precedence over q. Explicit repo overrides q's repo. File/lang in q constrain area selection, not its resulting overview. On `no-semantic`, switch to a known name, path or [scoped text search](../../SKILL.md#when-direct-access-helps).
+Select a known area by a nonempty snapshot-relative file/folder `prefix`. `.` cannot select the root. A prefix takes precedence over semantic `q`. Explicit `repo` overrides the repo in `q`. File/lang in `q` constrain only area selection. On `no-semantic`, switch to a known name, path or scoped text search.
 
 - `doors`: declarations targeted by production calls from outside the area; `fanIn` counts those calls.
 - `inside`: declarations targeted by production calls from within the area; `fanIn` counts those calls.
@@ -13,4 +13,4 @@ Sections have independent first-page caps and continuations. `selection "doors"`
 
 Explicit repo limits the target area; calls from other loaded repos still contribute to doors. Without repo, matching paths across loaded repos form one area, so calls between them count as inside. Declaration groups identify the target repo.
 
-The initial overview can include search hints and a transition to the first door with its repo and declaration selector. Use [context](context.md) at the address of the door whose relationships you need. Section pages continue their own sections.
+The initial overview can include search hints and a transition to the first door with its repo and declaration selector. Use [context](context.md) at the door whose relationships you need.

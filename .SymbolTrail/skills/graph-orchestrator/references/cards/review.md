@@ -1,6 +1,6 @@
 # Review card
 
-Each query element's `files` share one review scope; elements are independent. Files may span repos. Raw diff is `git diff HEAD`; untracked content is absent and must be read separately when needed. Review supplies evidence, not an agent verdict. `more` accepts supplied opaque content continuations only, not manual subsets or `all`.
+Group related `files` in one query element, even across repos. Each element has an independent review scope. Reuse the supplied `git diff HEAD` to assess impact. Read untracked files separately when needed. Only supplied opaque content continuations are valid in `more`.
 
 Ambiguous relative paths return file candidates; choose repo or an unambiguous absolute path. Git diff header paths are Git-root-relative, while pointers use snapshot-relative ids; subdirectory snapshots can make these differ.
 
@@ -13,7 +13,7 @@ foo a.js:10:10-12
 
 The first declaration is affected; children are consumers outside this element's reviewed files, grouped by file/parent. Coordinates can share a row but retain separate indexed call ranges/parents. The outer repo scopes consumers; repo on a declaration row identifies its target. Source blocks can supply external parents and used bindings. Reviewed files get raw diff without additional body/binding blocks.
 
-`not-indexed` means the file is absent from the snapshot. For a tracked file, get the missing diff with `git diff HEAD -- <path>` in its Git repository. `no-diff` means Git found no diff for an indexed file (mode-only and other non-text diffs still appear). `review-error` reports a Git failure. Common delivery/error rules apply.
+`not-indexed` means the file is absent from the snapshot. For a tracked file, get the missing diff with `git diff HEAD -- <path>` in its Git repository. `no-diff` means Git found no diff for an indexed file (mode-only and other non-text diffs still appear). `review-error` reports a Git failure.
 
 `context omitted … reasons unavailable` counts distinct requested ranges/repo+file pairs. External pointers remain when source is unavailable.
 
