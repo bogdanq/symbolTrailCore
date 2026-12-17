@@ -90,7 +90,11 @@ export type Fact = {
   guard?: string;
   /** не ставит extractFacts — `buildFactsMap` / `buildFactsMaps`. `repo` только если origin.file в другом снимке; никогда `"repo": null` */
   origin?: { file: string; symbol?: string; repo?: string };
-  /** call/ref/type: локальный импортный binding; у call также переменная/параметр вызываемого значения. */
+  /** Только decl: символ функции, вызов которой инициализирует эту переменную. */
+  initializedBy?: string;
+  /** Только при инициализации вызовом функции из другого снимка. */
+  initializedByRepo?: string;
+  /** Локальный импорт для call/ref/type, переменная или параметр вызова, привязка прочитанной функции после деструктуризации. */
   binding?: CallBinding;
   /** Синтаксическое объявление локального имени ESM-импорта. */
   importBinding?: {

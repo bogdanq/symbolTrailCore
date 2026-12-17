@@ -15,6 +15,8 @@ type PackedRow = [
   parentId: number | null,
   start: number | null,
   end: number | null,
+  initializedById: number | null,
+  bindingId: number | null,
 ];
 
 export function readSymbolGraphRows(db: IndexDb, repo: string): ChainRow[] {
@@ -34,13 +36,15 @@ export function readSymbolGraphRows(db: IndexDb, repo: string): ChainRow[] {
       f.symbol_id, f.origin_file_id, f.origin_symbol_id, f.origin_repo,
       f.decl_kind, f.parent_id,
       CASE WHEN f.role = 'decl' THEN d.span_start
-        ELSE COALESCE(f.call_start, f.name_start) END, d.span_end
+        ELSE COALESCE(f.call_start, f.name_start) END, d.span_end,
+      CASE WHEN COALESCE(f.initialized_by_repo, f.repo) = ff.repo THEN f.initialized_by_id END,
+      CASE WHEN COALESCE(f.binding_repo, f.repo) = ff.repo THEN f.binding_symbol_id END
     FROM fact_file ff CROSS JOIN fact_data f
     LEFT JOIN decl d ON d.fact_id = f.id
     WHERE ff.repo = ? AND f.repo = ff.repo AND f.file_id = ff.id
       AND (f.role = 'decl' OR (
         ${graphUsage("f")}
-        AND f.origin_symbol_id IS NOT NULL
+        AND (f.origin_symbol_id IS NOT NULL OR f.binding_symbol_id IS NOT NULL)
       ))
     ORDER BY ff.file, f.line, f.id
   `,
@@ -49,6 +53,7 @@ export function readSymbolGraphRows(db: IndexDb, repo: string): ChainRow[] {
     .all(repo);
 
   const needed = new Set<number>();
+  const results = new Set<number>();
 
   for (const [
     ,
@@ -61,9 +66,14 @@ export function readSymbolGraphRows(db: IndexDb, repo: string): ChainRow[] {
     ,
     ,
     parentId,
+    ,
+    ,
+    initializedById,
   ] of packed) {
     if (role === "decl") {
       needed.add(symbolId);
+
+      if (initializedById !== null) results.add(symbolId);
 
       if (parentId !== null) needed.add(parentId);
     }
@@ -100,13 +110,23 @@ export function readSymbolGraphRows(db: IndexDb, repo: string): ChainRow[] {
     parentId,
     start,
     end,
+    initializedById,
+    bindingId,
   ] of packed) {
     const symbol = role === "decl" ? (strings.get(symbolId) ?? "") : "";
 
     const originSymbol =
       originSymbolId === null ? null : (strings.get(originSymbolId) ?? null);
 
-    if (role !== "decl" && !originSymbol) continue;
+    const initializedBy =
+      initializedById === null ? undefined : strings.get(initializedById);
+
+    const resultBinding =
+      bindingId !== null && results.has(bindingId)
+        ? strings.get(bindingId)
+        : undefined;
+
+    if (role !== "decl" && !originSymbol && !resultBinding) continue;
 
     const span = role === "decl" ? spans.get(symbol) : undefined;
     const parent = parentId === null ? undefined : strings.get(parentId);
@@ -127,6 +147,8 @@ export function readSymbolGraphRows(db: IndexDb, repo: string): ChainRow[] {
       ...(role === "ref" ? { access: "read" as const } : {}),
       ...(isDeclKind(declKind) ? { declKind } : {}),
       ...(parent === undefined ? {} : { parent }),
+      ...(initializedBy === undefined ? {} : { initializedBy }),
+      ...(resultBinding === undefined ? {} : { resultBinding }),
       ...(start === null
         ? {}
         : role === "decl"

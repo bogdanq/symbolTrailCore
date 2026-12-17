@@ -7,14 +7,14 @@ import type { TscSession } from "../../semantic/session.ts";
 import type { LocalFactIndexes } from "../../resolution/fact-index.ts";
 import { stampHit } from "../../resolution/origin.ts";
 import type { AliasHit } from "../symbols/aliases.ts";
-import { stampCallBinding } from "../bindings/call.ts";
+import { stampValueBinding } from "../bindings/call.ts";
 import { stampImportBinding } from "../bindings/import.ts";
 import type { OriginQuery } from "./queries.ts";
 import { shorthandReferenceSymbol } from "../bindings/shorthand.ts";
 import { interpretSymbol, type SymbolOrigin } from "../symbols/resolve.ts";
 import { isValueImport } from "../bindings/value-import.ts";
 import { stampAccessConsensus } from "../properties/consensus.ts";
-import { stampReturnedCall } from "../properties/returned-calls.ts";
+import { stampReturnedValue } from "../properties/returned-calls.ts";
 import { PropertyOriginResolver } from "../properties/origins.ts";
 import { readsBeforePropertyAssignment } from "./assignment-order.ts";
 import { stampImportDeclaration } from "./import-declaration.ts";
@@ -42,7 +42,7 @@ export class TscOriginResolver {
   }
 
   stamp(file: Node, query: OriginQuery, queried: Symbol | undefined): void {
-    const { fact, position } = query;
+    const { fact, position, imported } = query;
 
     if (fact.referenceKind === "property-key") {
       this.propertyOrigins.stamp(
@@ -50,6 +50,13 @@ export class TscOriginResolver {
         fact,
         position,
       );
+
+      return;
+    }
+
+    if (imported?.pending) {
+      if (isValueImport(this.session, queried))
+        Object.assign(fact, imported.pending);
 
       return;
     }
@@ -66,39 +73,38 @@ export class TscOriginResolver {
     query: OriginQuery,
     queried: Symbol | undefined,
   ): void {
-    const { fact, imported, symbolPosition } = query;
+    const { fact, symbolPosition } = query;
 
-    if (imported?.pending) {
-      if (isValueImport(this.session, queried))
-        Object.assign(fact, imported.pending);
-
-      return;
-    }
-
-    if (
-      stampReturnedCall(
-        this.targets,
-        file,
-        query,
+    const raw =
+      queried &&
+      shorthandReferenceSymbol(
+        this.session,
+        file.absPath,
+        symbolPosition,
+        fact,
         queried,
-      )
-    ) {
-      if (!fact.object && queried) this.stampBindings(fact, queried);
+      );
 
-      return;
-    }
-
-    if (!queried) return;
-
-    const raw = shorthandReferenceSymbol(
-      this.session,
-      file.absPath,
-      symbolPosition,
-      fact,
-      queried,
+    const returned = stampReturnedValue(
+      this.targets,
+      file,
+      query,
+      raw,
     );
 
-    if (!raw) return;
+    // При неудачном уточнении сохраняем локальное объявление.
+    if (!raw || query.localRead) return;
+
+    if (returned) {
+      if (!fact.object)
+        this.stampBindings(
+          fact,
+          raw,
+          returned,
+        );
+
+      return;
+    }
 
     if (
       readsBeforePropertyAssignment(
@@ -178,7 +184,7 @@ export class TscOriginResolver {
     );
   }
 
-  private stampBindings(fact: Fact, raw: Symbol): void {
+  private stampBindings(fact: Fact, raw: Symbol, returned = false): void {
     stampImportBinding(
       this.session,
       this.factsMap,
@@ -187,7 +193,9 @@ export class TscOriginResolver {
       this.importBindings,
     );
 
-    stampCallBinding(
+    if (fact.role !== "call" && !returned) return;
+
+    stampValueBinding(
       this.session,
       this.factsMap,
       fact,

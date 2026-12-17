@@ -44,26 +44,52 @@ export function declSpanStart(node: AstNode): number {
   return node.startIndex;
 }
 
+const TARGET_FIELDS = new Map([
+  ["member_expression", "property"],
+  ["pair_pattern", "value"],
+  ["assignment_pattern", "left"],
+  ["object_assignment_pattern", "left"],
+]);
+
+const TARGET_WRAPPERS = new Set([
+  "array_pattern",
+  "object_pattern",
+  "rest_pattern",
+  "parenthesized_expression",
+  "non_null_expression",
+  "as_expression",
+  "type_assertion",
+  "satisfies_expression",
+]);
+
 export function refAccess(
   node: AstNode,
   parent = node.parent,
 ): "read" | "write" {
-  if (!parent) return "read";
+  // Ключ, получатель и значение по умолчанию остаются чтениями внутри левой части.
+  while (parent) {
+    const field = TARGET_FIELDS.get(parent.type);
 
-  const property =
-    parent.type === "member_expression"
-      ? parent.childForFieldName("property")
-      : null;
+    if (field) {
+      const target = parent.childForFieldName(field);
 
-  if (property && sameSpan(property, node)) {
-    return refAccess(parent);
+      if (!target || !sameSpan(target, node)) return "read";
+    }
+
+    else if (!TARGET_WRAPPERS.has(parent.type)) break;
+
+    node = parent;
+    parent = node.parent;
   }
+
+  if (!parent) return "read";
 
   if (parent.type === "update_expression") return "write";
 
   if (
     parent.type === "assignment_expression" ||
-    parent.type === "augmented_assignment_expression"
+    parent.type === "augmented_assignment_expression" ||
+    parent.type === "for_in_statement"
   ) {
     const left = parent.childForFieldName("left");
 

@@ -2,6 +2,7 @@
 import type { FactPoint, FactSite, QuerySource } from "../../../types.ts";
 import { placeIdentity } from "../shared/continuation.ts";
 import { asIndex } from "../../../load.ts";
+import { isDirectCall } from "../../graph/metric.ts";
 import { graphForRow, isTestFile } from "../../shared.ts";
 import { repoFileKey } from "../shared/repo.ts";
 import type { ContextModel } from "./model.ts";
@@ -44,7 +45,7 @@ export function contextFileUsage(
         files.set(key, file);
       }
 
-      if (countCalls && site.role === "call" && file.rank !== fileRank.test) {
+      if (countCalls && isDirectCall(site) && file.rank !== fileRank.test) {
         file.rank = fileRank.productionCall;
         file.calls += 1;
       }

@@ -4,9 +4,7 @@ import type { Fact } from "../../../../fact-graph/model/types.ts";
 import {
   assignedName,
   assignedThisMember,
-  isFunctionOrClass,
   signatureOf,
-  unwrap,
   type AstNode,
 } from "./ast.ts";
 import {
@@ -17,17 +15,15 @@ import {
   type WalkContext,
 } from "./context.ts";
 import { emitDecl } from "./fact-emission.ts";
-import { takeIdent } from "./taken.ts";
-import { walkType } from "./type-position.ts";
 import {
   isStaticMember,
   memberOwner,
   valueContainer,
 } from "./member-ownership.ts";
-import { visitOwnedValue } from "./value-members.ts";
 import { emitPropertyKey } from "./property-keys.ts";
 import { isConstructorName, methodName } from "./ast/names.ts";
 
+export { visitDeclarator } from "./value-declarator.ts";
 export { visitEnum } from "./value-enums.ts";
 
 export function visitFunction(
@@ -133,45 +129,6 @@ function visitFunctionBody(
       );
     },
   );
-}
-
-export function visitDeclarator(ctx: WalkContext, node: AstNode) {
-  const name = node.childForFieldName("name");
-  const value = node.childForFieldName("value");
-  const type = node.childForFieldName("type");
-  const skipVar = isFunctionOrClass(value) && name?.type === "identifier";
-  let declaration: Fact | undefined;
-
-  if (skipVar) takeIdent(ctx, name);
-
-  else if (name?.type === "identifier") {
-    declaration = emitDecl(
-      ctx,
-      node,
-      name,
-      { name: name.text, declKind: "variable" },
-    );
-  }
-
-  else {
-    emitBindings(
-      ctx,
-      name,
-      "variable",
-    );
-
-    if (name) ctx.visit(name, node);
-  }
-
-  if (type) walkType(ctx, type);
-
-  if (value)
-    visitOwnedValue(
-      ctx,
-      value,
-      node,
-      unwrap(value)?.type === "object" ? declaration : undefined,
-    );
 }
 
 export function visitLoop(ctx: WalkContext, node: AstNode) {

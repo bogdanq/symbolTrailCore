@@ -32,6 +32,8 @@ export type FactSqlRow = {
   binding_file: string | null;
   binding_symbol: string | null;
   binding_repo: string | null;
+  initialized_by: string | null;
+  initialized_by_repo: string | null;
   candidates_reason: NonNullable<Fact["targetCandidates"]>["reason"] | null;
   candidates_complete: 0 | 1 | null;
   likely: Fact["likely"] | null;
@@ -61,6 +63,7 @@ export const FACT_COLUMNS = `
          f.decl_kind, f.in_function, f.in_class, f.parent,
          f.origin_file, f.origin_symbol, f.origin_repo, f.origin_source, f.origin_target,
          f.binding_file, f.binding_symbol, f.binding_repo,
+         f.initialized_by, f.initialized_by_repo,
          f.candidates_reason, f.candidates_complete,
          f.likely, f.object, f.is_new, f.guard, f.access, f.jsx_attr, f.overrides, f.args_json,
          d.signature, d.span_start, d.span_end,
@@ -99,6 +102,13 @@ export function factFromSqlRow(row: FactSqlRow, includeLibrary = true): Fact {
     fact.binding = { file: row.binding_file, symbol: row.binding_symbol };
 
     if (row.binding_repo != null) fact.binding.repo = row.binding_repo;
+  }
+
+  if (row.initialized_by != null) {
+    fact.initializedBy = row.initialized_by;
+
+    if (row.initialized_by_repo != null)
+      fact.initializedByRepo = row.initialized_by_repo;
   }
 
   const args = factArgumentsFromRow(row);

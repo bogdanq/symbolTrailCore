@@ -15,7 +15,7 @@ export { anyReceiverFacts, stampLikelyAny } from "./receivers/any.ts";
 
 export { stampOverridesTsc } from "./overrides/stamp.ts";
 
-type QueriedSymbols = ReadonlyMap<OriginQuery, Symbol | undefined>;
+type QueriedSymbols = Map<number, Symbol | undefined>;
 
 const indexesForSession = createSessionMemo(() => new LocalFactIndexes());
 
@@ -27,39 +27,48 @@ function symbolsForQueries(
   session: TscSession,
   file: Node,
   queries: OriginQuery[],
-): QueriedSymbols | undefined {
-  const symbolQueries = queries.filter(
-    (query) => query.fact.referenceKind !== "property-key",
-  );
+): QueriedSymbols {
+  const positions = queries
+    .filter((query) => query.fact.referenceKind !== "property-key")
+    .map((query) => query.symbolPosition);
 
-  if (symbolQueries.length === 0) return new Map();
+  if (positions.length === 0) return new Map();
 
   const symbols = symbolsAt(
     session.project.checker,
     file.absPath,
-    symbolQueries.map((query) => query.symbolPosition),
+    positions,
     session.project.program,
   );
 
-  if (!symbols) return undefined;
+  if (!symbols) return new Map();
 
-  return new Map(symbolQueries.map((query, index) => [query, symbols[index]]));
+  return new Map(
+    positions.map((position, index) => [position, symbols[index]]),
+  );
 }
 
 function symbolForQuery(
   session: TscSession,
   file: Node,
   query: OriginQuery,
-  symbols: QueriedSymbols | undefined,
+  symbols: QueriedSymbols,
 ): Symbol | undefined {
   if (query.fact.referenceKind === "property-key") return undefined;
 
-  if (symbols) return symbols.get(query);
+  const position = query.symbolPosition;
 
-  return session.project.checker.getSymbolAtPosition(
-    file.absPath,
-    query.symbolPosition,
-  );
+  // При отказе пакетного API повторные чтения тоже делят один ответ.
+  if (!symbols.has(position)) {
+    const symbol = session.project.checker.getSymbolAtPosition(
+      file.absPath,
+      position,
+    );
+
+    symbols.set(position, symbol);
+  }
+
+  return symbols.get(position);
 }
 
 function stampQueries(

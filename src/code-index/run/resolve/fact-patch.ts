@@ -3,24 +3,14 @@ import type { Fact } from "../../fact-graph/model/types.ts";
 import { copyFact } from "../../fact-graph/builder/cache.ts";
 import { factLibraryReferences } from "../../fact-graph/libraries/references.ts";
 import { remapFactLibraries } from "./library-remap.ts";
-import type {
-  SemanticFactChange,
-  SemanticFactField,
-  SemanticFactState,
-  SemanticFactsPatch,
-  SemanticJob,
+import {
+  SEMANTIC_FIELDS,
+  type SemanticFactChange,
+  type SemanticFactField,
+  type SemanticFactState,
+  type SemanticFactsPatch,
+  type SemanticJob,
 } from "./protocol.ts";
-
-// stampOneSnapshot меняет только эти поля, включая вложенные origin и originResolution.
-const SEMANTIC_FIELDS: readonly SemanticFactField[] = [
-  "origin",
-  "binding",
-  "originResolution",
-  "lib",
-  "likely",
-  "overrides",
-  "targetCandidates",
-];
 
 const has = (value: object, field: PropertyKey): boolean =>
   Object.prototype.hasOwnProperty.call(value, field);

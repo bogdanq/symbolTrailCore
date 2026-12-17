@@ -8,7 +8,7 @@ import { SymbolFlags, type Symbol } from "../../../ts-runtime/sync.ts";
 import type { Fact } from "../../model/types.ts";
 import type { TscSession } from "../../semantic/session.ts";
 
-/** Тот же токен shorthand объявляет ключ и читает внешнее значение. */
+/** Ссылку на локальное имя отличаем от обращения к свойству объекта. */
 export function shorthandReferenceSymbol(
   session: TscSession,
   absolutePath: string,
@@ -16,8 +16,24 @@ export function shorthandReferenceSymbol(
   fact: Fact,
   raw: Symbol,
 ): Symbol | undefined {
-  if (fact.role !== "ref" || fact.object || !(raw.flags & SymbolFlags.Property))
-    return raw;
+  if (fact.role !== "ref" || fact.object) return raw;
+
+  return shorthandValueSymbol(
+    session,
+    absolutePath,
+    position,
+    raw,
+  );
+}
+
+/** В { x } и ({ x } = value) одно имя обозначает ключ и локальную переменную. */
+export function shorthandValueSymbol(
+  session: TscSession,
+  absolutePath: string,
+  position: number,
+  raw: Symbol,
+): Symbol | undefined {
+  if (!(raw.flags & SymbolFlags.Property)) return raw;
 
   const handle = raw.valueDeclaration ?? raw.declarations[0];
 

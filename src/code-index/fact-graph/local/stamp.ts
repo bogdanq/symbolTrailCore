@@ -130,10 +130,7 @@ export function stampOrigin(
   indexes = new LocalFactIndexes(),
   fileMaps?: ReadonlyMap<string, Record<string, Node>>,
 ) {
-  // Области ambient-деклараций и их контрактные цели подтверждает TypeScript.
-  if (/\.d\.[cm]?ts$/.test(fileId)) return;
-
-  const context: LocalOriginContext = {
+  stampLocalOrigins(facts, {
     fileId,
     index: indexes.of(facts),
     imported,
@@ -143,7 +140,12 @@ export function stampOrigin(
     fileMap,
     indexes,
     fileMaps,
-  };
+  });
+}
+
+export function stampLocalOrigins(facts: Fact[], context: LocalOriginContext) {
+  // Области ambient-деклараций и их контрактные цели подтверждает TypeScript.
+  if (/\.d\.[cm]?ts$/.test(context.fileId)) return;
 
   const collisions = importCollisions(context.index);
 

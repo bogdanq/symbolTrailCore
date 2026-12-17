@@ -57,7 +57,7 @@ make().run();
         const stored = readFactsMap(db, "app")[file]!.facts;
 
         assert.deepEqual(stored, facts);
-        assert.equal(readSchemaVersion(db), 26);
+        assert.equal(readSchemaVersion(db), 27);
 
         const declarations = stored.filter((fact) => fact.role === "decl");
 

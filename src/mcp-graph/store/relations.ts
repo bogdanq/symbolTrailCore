@@ -1,6 +1,7 @@
 /** Обратные связи фактов по родителю, цели, привязке и переопределению. */
 import {
   sqlFactsByBinding,
+  sqlFactsByInitializedBy,
   sqlFactsByOrigin,
   sqlFactsByOverrides,
   sqlFactsByParent,
@@ -66,10 +67,51 @@ export function factsByParent(
   return out;
 }
 
+const targetReaders = {
+  origin: sqlFactsByOrigin,
+  binding: sqlFactsByBinding,
+  initializedBy: sqlFactsByInitializedBy,
+};
+
+type TargetKind = keyof typeof targetReaders;
+
+/** У получателя результата ссылка лежит на самом объявлении. */
+function matchesTarget(
+  row: DeclRow,
+  of: RelationTarget,
+  target: TargetKind,
+): boolean {
+  const { fact, repo } = row;
+  let targetRepo: string | undefined;
+
+  if (target === "initializedBy") {
+    if (fact.role !== "decl" || fact.initializedBy !== of.symbol) return false;
+
+    targetRepo = fact.initializedByRepo;
+  }
+
+  else {
+    if (fact.role === "decl" && (target !== "origin" || !fact.importBinding))
+      return false;
+
+    const link = fact[target];
+
+    if (!link || link.symbol !== of.symbol) return false;
+
+    targetRepo = link.repo;
+  }
+
+  return originRepoJoin(
+    targetRepo,
+    repo,
+    of.repo,
+  );
+}
+
 function factsByTarget(
   src: QuerySource,
   of: RelationTarget,
-  target: "origin" | "binding",
+  target: TargetKind,
 ): DeclRow[] {
   if (!of.symbol) return [];
 
@@ -89,7 +131,7 @@ function factsByTarget(
   if (index.db) {
     const home = of.repo ?? repoHome(index, homeGraph);
     const multi = multiRepo(index);
-    const read = target === "binding" ? sqlFactsByBinding : sqlFactsByOrigin;
+    const read = targetReaders[target];
 
     return read(
       index.db,
@@ -104,23 +146,13 @@ function factsByTarget(
   for (const graph of index.graphs) {
     for (const row of mapFacts(graph)) {
       if (
-        row.fact.role === "decl" &&
-        (target !== "origin" || !row.fact.importBinding)
-      )
-        continue;
-
-      if (row.fact[target]?.symbol !== of.symbol) continue;
-
-      if (
-        !originRepoJoin(
-          row.fact[target]?.repo,
-          graph.repo,
-          of.repo,
+        matchesTarget(
+          row,
+          of,
+          target,
         )
       )
-        continue;
-
-      out.push(row);
+        out.push(row);
     }
   }
 
@@ -143,6 +175,17 @@ export function factsByBinding(
     src,
     of,
     "binding",
+  );
+}
+
+export function factsByInitializedBy(
+  src: QuerySource,
+  of: RelationTarget,
+): DeclRow[] {
+  return factsByTarget(
+    src,
+    of,
+    "initializedBy",
   );
 }
 

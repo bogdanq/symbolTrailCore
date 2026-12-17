@@ -11,7 +11,7 @@ import { HISTORY_SCHEMA_SQL } from "./history.ts";
 import { CHUNK_SCHEMA_SQL } from "./chunks.ts";
 import { CACHE_SCHEMA_SQL } from "./cache.ts";
 
-export const SCHEMA_VERSION = 26;
+export const SCHEMA_VERSION = 27;
 
 export const SCHEMA_SQL = `
 CREATE TABLE schema_meta (

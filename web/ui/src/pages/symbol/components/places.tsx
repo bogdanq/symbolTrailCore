@@ -1,34 +1,33 @@
 import { useMemo } from "react";
 import { fetchPlaces } from "@/api/symbols/client";
-import {
-  SYMBOL_PLACE_ROLES,
-  type SymbolPlace,
-  type SymbolPlacesPage,
-} from "@/api/symbols/types";
+import type { SymbolPlace, SymbolPlacesPage } from "@/api/symbols/types";
 import { CodeBlock } from "@/shared/components/code-block";
 import { Pager } from "@/shared/components/pager";
 import { QueryError } from "@/shared/components/query-error";
 import { ScreenSkeleton } from "@/shared/components/screen-state";
 import { surface } from "@/shared/constants/surface";
 import { useSlicePage } from "@/shared/hooks/use-slice-page";
+import { cn } from "@/shared/utils/cn";
 import { formatNumber } from "@/shared/utils/format";
 import { openedOnLine } from "@/shared/utils/opened";
 import { windowLines } from "@/shared/utils/window";
 import type { SymbolListBody } from "../types/page";
-import { groupPlaces } from "../utils/view";
+import {
+  groupPlaces,
+  placeCounts,
+  placeGroupLabel,
+  placeDetails,
+} from "../utils/places";
 
-const PLACE_ROLE_LABELS = {
-  decl: { name: "объявление", count: "объявлений" },
-  type: { name: "ссылка на тип", count: "ссылок на тип" },
-  ref: { name: "ссылка на значение", count: "ссылок на значение" },
-  call: { name: "вызов", count: "вызовов" },
-} satisfies Record<SymbolPlace["role"], { name: string; count: string }>;
-
-export function usePlaces(body: SymbolListBody, enabled: boolean) {
+export function usePlaces(
+  body: SymbolListBody,
+  enabled: boolean,
+  kind: "exact" | "possible" = "exact",
+) {
   const { world, repo, decl } = body;
 
   return useSlicePage<SymbolPlace, SymbolPlacesPage>(
-    ["slices", "symbol-places", world, repo, decl.file, decl.symbol],
+    ["slices", "symbol-places", world, repo, decl.file, decl.symbol, kind],
     (page, size) =>
       fetchPlaces(
         world,
@@ -37,33 +36,49 @@ export function usePlaces(body: SymbolListBody, enabled: boolean) {
         decl.symbol,
         page,
         size,
+        kind === "possible",
       ),
     enabled,
   );
 }
 
 export function PlacesSummary({
-  counts,
+  data,
   id,
 }: {
-  counts: SymbolPlacesPage["roleCounts"];
+  data: SymbolPlacesPage;
   id: string;
 }) {
-  const roles = SYMBOL_PLACE_ROLES.filter((role) => counts[role] > 0);
+  const counts = placeCounts(data);
+  const { possibleTotal } = data;
 
   return (
     <span id={id} className="flex flex-wrap gap-1">
-      {roles.length === 0 ? (
+      {counts.length === 0 && possibleTotal === 0 && (
         <span className={surface.badge}>мест нет</span>
-      ) : (
-        roles.map((role) => (
-          <span key={role} className={surface.badge}>
-            {PLACE_ROLE_LABELS[role].count}{" "}
-            <span className="font-semibold tabular-nums text-gray-900">
-              {formatNumber(counts[role])}
-            </span>
+      )}
+
+      {counts.map(({ key, label, count }) => (
+        <span key={key} className={surface.badge}>
+          {label}{" "}
+          <span className="font-semibold tabular-nums text-gray-900">
+            {formatNumber(count)}
           </span>
-        ))
+        </span>
+      ))}
+
+      {possibleTotal > 0 && (
+        <span
+          className={cn(
+            surface.badge,
+            "border-amber-200 bg-amber-50 text-amber-900",
+          )}
+        >
+          возможных{" "}
+          <span className="font-semibold tabular-nums">
+            {formatNumber(possibleTotal)}
+          </span>
+        </span>
       )}
     </span>
   );
@@ -77,18 +92,17 @@ export function Places({ model }: { model: ReturnType<typeof usePlaces> }) {
   if (model.status === "error")
     return <QueryError error={model.error} onRetry={model.onRetry} />;
 
+  if (groups.length === 0) return null;
+
   return (
     <div className="flex flex-col gap-3">
       {groups.map((group) => (
-        <section
-          key={`${group.role}:${group.form}`}
-          className="flex flex-col gap-2"
-        >
+        <section key={group.key} className="flex flex-col gap-2">
           <h3 className="text-[13px] font-medium text-gray-900">
             {group.form}
             <span className="font-normal text-gray-500">
               {" · "}
-              {PLACE_ROLE_LABELS[group.role].name}
+              {placeGroupLabel(group)}
             </span>
           </h3>
           {group.places.map((place) => (
@@ -96,12 +110,41 @@ export function Places({ model }: { model: ReturnType<typeof usePlaces> }) {
           ))}
         </section>
       ))}
-      <Pager {...model} total={model.total ?? 0} />
+
+      {model.total !== undefined && model.total > model.pageSize && (
+        <Pager {...model} total={model.total} />
+      )}
     </div>
   );
 }
 
 function PlaceWindow({ place }: { place: SymbolPlace }) {
+  const details = placeDetails(place);
+
+  return (
+    <div className="overflow-auto rounded-md border border-gray-200">
+      {place.viaType && (
+        <p className="px-2 pt-1 text-[13px] text-gray-500">Через поле типа</p>
+      )}
+
+      {details && (
+        <p className="px-2 pt-1 text-[13px] text-gray-500">{details}</p>
+      )}
+
+      {place.candidates && (
+        <p className="break-words bg-amber-50 px-2 py-1 text-[13px] text-amber-900">
+          Возможные цели ·{" "}
+          <span className="font-mono">{place.candidates.names.join(", ")}</span>
+          {!place.candidates.complete && " · список неполный"}
+        </p>
+      )}
+
+      <PlaceSource place={place} />
+    </div>
+  );
+}
+
+function PlaceSource({ place }: { place: SymbolPlace }) {
   if (!place.source)
     return <p className="text-[13px] text-gray-900">{place.sourceError}</p>;
 
@@ -116,18 +159,13 @@ function PlaceWindow({ place }: { place: SymbolPlace }) {
   );
 
   return (
-    <div className="overflow-auto rounded-md border border-gray-200">
-      {place.viaType && (
-        <p className="px-2 pt-1 text-[13px] text-gray-500">Через поле типа</p>
-      )}
-
-      <CodeBlock
-        lines={lines}
-        path={place.file}
-        activeLine={place.line}
-        column={opened?.column}
-        span={opened?.span}
-      />
-    </div>
+    <CodeBlock
+      lines={lines}
+      path={place.file}
+      activeLine={place.line}
+      scrollToActive={false}
+      column={opened?.column}
+      span={opened?.span}
+    />
   );
 }

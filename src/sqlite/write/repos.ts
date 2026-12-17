@@ -35,6 +35,7 @@ export function removeUnselectedRepos(
       statements.deleteIncoming.run(repo.name);
       statements.clearOrigins.run(repo.name);
       statements.clearBindings.run(repo.name);
+      statements.clearInitializers.run(repo.name);
       statements.markIncompleteCandidates.run(repo.name);
       statements.deleteCandidates.run(repo.name);
       statements.deleteRepo.run(repo.name);

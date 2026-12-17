@@ -84,6 +84,7 @@ export {
 export {
   sqlFactsByOrigin,
   sqlFactsByBinding,
+  sqlFactsByInitializedBy,
   sqlFactsByOverrides,
   sqlFactsByName,
   sqlFactsByParent,

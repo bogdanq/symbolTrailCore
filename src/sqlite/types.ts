@@ -107,12 +107,13 @@ export type StoredDecl = { file: string; fact: Fact; repo?: string };
 /** Адрес объявления внутри физического снимка, независимо от формата MCP. */
 export type FactTarget = { repo: string; symbol: string };
 
-export type FactRelation = "origin" | "binding" | "overrides";
+export type FactRelation = "origin" | "binding" | "initializedBy" | "overrides";
 
 export type RelatedFacts = {
   target: FactTarget;
   origin: StoredDecl[];
   binding: StoredDecl[];
+  initializedBy: StoredDecl[];
   overrides: StoredDecl[];
 };
 

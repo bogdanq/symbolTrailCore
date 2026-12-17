@@ -111,6 +111,12 @@ export function isChainRow(value: unknown): value is ChainRow {
     return false;
   }
 
+  if (
+    !optionalString(value, "initializedBy") ||
+    !optionalString(value, "resultBinding")
+  )
+    return false;
+
   if (!optionalString(value, "snippet")) {
     return false;
   }

@@ -41,6 +41,7 @@ type CodeBlockProps = {
   lines?: readonly { line: number; text: string }[];
   path: string;
   activeLine?: number;
+  scrollToActive?: boolean;
   column?: number;
   span?: number;
   onLine?: (line: number) => void;
@@ -54,6 +55,7 @@ export function CodeBlock({
   lines,
   path,
   activeLine = 0,
+  scrollToActive = true,
   column = 0,
   span = 0,
   onLine,
@@ -83,7 +85,7 @@ export function CodeBlock({
   }, []);
 
   useEffect(() => {
-    if (activeLine <= 0) {
+    if (!scrollToActive || activeLine <= 0) {
       return;
     }
 
@@ -92,7 +94,7 @@ export function CodeBlock({
     );
 
     line?.scrollIntoView({ block: "center" });
-  }, [activeLine, code, lines, path]);
+  }, [activeLine, code, lines, path, scrollToActive]);
 
   const rows = useMemo(() => lines ?? sourceRows(code), [lines, code]);
 

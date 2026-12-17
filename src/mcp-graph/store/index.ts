@@ -20,6 +20,7 @@ export {
   factsByParent,
   factsByOrigin,
   factsByBinding,
+  factsByInitializedBy,
   factsByOverrides,
   prefetchRelations,
 } from "./relations";

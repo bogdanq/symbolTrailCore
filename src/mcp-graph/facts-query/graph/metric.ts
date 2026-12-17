@@ -11,6 +11,11 @@ import { graphForRow, isTestFile } from "../shared";
 import { impactSites, parentSites } from "../sites";
 import { withLocated } from "./located";
 
+/** Вызов полученного значения не увеличивает счётчик вызовов его фабрики. */
+export function isDirectCall(site: FactSite): boolean {
+  return site.role === "call" && !site.resultUsage;
+}
+
 export function metricOfSites(
   src: QuerySource,
   of: FactPoint,
@@ -26,7 +31,7 @@ export function metricOfSites(
 
   for (const site of sites) {
     if (
-      site.role !== "call" ||
+      !isDirectCall(site) ||
       (home && site.file === home.file && site.repo === home.repo)
     )
       continue;
@@ -46,7 +51,7 @@ export function metricOfSites(
 
 /**
  * Числа located decl. Callers — impact `role: "call"` вне файла объявления
- * (repo + file), включая `tag: "test"`, без капа.
+ * (repo + file), включая `tag: "test"`, без вызовов результата и без капа.
  * fan-out — `role: "call"` в теле (`parentSites`), локальные и исходящие.
  * `sites` пустые, сниппетов нет, суммы чисел в конверте нет.
  */

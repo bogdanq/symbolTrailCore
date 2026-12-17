@@ -1,6 +1,9 @@
 /** Неразрешённые цели отделены от уточнения значений локальных this-полей. */
 import type { Fact, FactsMap } from "../model/types.ts";
 
+/** Позиция объявления для запроса символа TSC по чтениям и вызовам. */
+export const destructuredPositions = new WeakMap<Fact, number>();
+
 export function needsOrigin(fact: Fact): boolean {
   if (fact.role !== "call" && fact.role !== "ref" && fact.role !== "type")
     return false;
@@ -13,6 +16,7 @@ export function needsTscOrigin(fact: Fact): boolean {
   return (
     (fact.role === "decl" && !!fact.importBinding && !fact.lib) ||
     needsOrigin(fact) ||
+    destructuredPositions.has(fact) ||
     (fact.role === "ref" &&
       fact.access !== "write" &&
       (fact.object === "this" || fact.object?.startsWith("this.") === true) &&

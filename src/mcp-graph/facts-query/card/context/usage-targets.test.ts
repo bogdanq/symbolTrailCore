@@ -1,53 +1,8 @@
 /** Context выбирает точную цель использования, сохраняя самостоятельные binding. */
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import {
-  buildFactsMap,
-  type FactsMap,
-} from "../../../../code-index/fact-graph/index.ts";
-import { buildFileGraph } from "../../../../code-index/file-graph/index.ts";
-import { createJavascriptPack } from "../../../../code-index/lang/index.ts";
-import { openIndex, writeRepo } from "../../../../sqlite/store.ts";
-import { graphFromMaps } from "../../../load.ts";
-import type { QuerySource } from "../../../types.ts";
-import { withFiles } from "../fixture.ts";
 import { contextCard } from "./index.ts";
-import { mapsOf, sqlIndex } from "./sql-fixture.ts";
-
-function withSources(
-  files: Record<string, string>,
-  check: (sources: readonly QuerySource[], facts: FactsMap) => void,
-): Promise<void> {
-  return withFiles(files, async (root) => {
-    const { fileMap } = buildFileGraph(root, createJavascriptPack(root));
-    const factsMap = buildFactsMap(fileMap);
-
-    const maps = graphFromMaps(
-      fileMap,
-      factsMap,
-      { root },
-    );
-
-    const db = openIndex(":memory:");
-
-    try {
-      writeRepo(
-        db,
-        "app",
-        mapsOf(maps),
-        { root, at: "usage-targets" },
-      );
-
-      const sql = sqlIndex(db, root);
-      maps.meta.version = sql.meta.version;
-      check([maps, sql], factsMap);
-    }
-
-    finally {
-      db.close();
-    }
-  });
-}
+import { withSources } from "./usage-sources.ts";
 
 it("opens the exact contract declaration from a call and reports all its callers", () =>
   withSources(
@@ -218,6 +173,68 @@ export function use(value: unknown) { value.missing(); }`,
         assert.match(text, /unresolved target/);
         assert.doesNotMatch(text, /^context missing entry\.ts:1:/m);
         assert.doesNotMatch(text, / call value\.missing /);
+      }
+    },
+  ));
+
+it("follows destructured JSX reads through their bindings without counting calls", () =>
+  withSources(
+    {
+      "viewer.ts": `export function useViewer() {
+  function focusTable() {}
+  return { focusTable };
+}
+function save() {}
+function remove() {}
+export function choose(flag: boolean) {
+  return flag ? [save] : [remove];
+}`,
+      "page.tsx": `import { useViewer, choose } from "./viewer";
+export function Page(flag: boolean) {
+  const { focusTable } = useViewer();
+  const [pick] = choose(flag);
+  return <Table onFocus={focusTable} onPick={pick} />;
+}`,
+    },
+    (sources) => {
+      for (const source of sources) {
+        const incoming = (file: string, symbol: string, line?: number) =>
+          contextCard(source, { file, symbol, line, direction: "incoming" });
+
+        const focus = incoming(
+          "viewer.ts",
+          "focusTable",
+          2,
+        );
+
+        assert.match(focus, /^fanIn=0 /m);
+        assert.match(focus, /^incoming 2 files=2$/m);
+
+        assert.match(
+          focus,
+          /read focusTable · binding focusTable page\.tsx:3:.* · JSX onFocus/,
+        );
+
+        const local = incoming(
+          "page.tsx",
+          "focusTable",
+          3,
+        );
+
+        assert.match(local, /^context focusTable page\.tsx:3:/m);
+        assert.match(local, /^incoming 1 files=1$/m);
+        assert.match(local, /read focusTable · via focusTable viewer\.ts:2:/);
+
+        for (const name of ["save", "remove"]) {
+          const card = incoming("viewer.ts", name);
+          assert.match(card, /^fanIn=0 /m);
+          assert.match(card, /^incoming 1 files=1$/m);
+
+          assert.match(
+            card,
+            /possible incoming 1\n.*read pick · binding pick page\.tsx:4:.* · union · JSX onPick/,
+          );
+        }
       }
     },
   ));

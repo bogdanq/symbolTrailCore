@@ -28,6 +28,10 @@ export type SymbolPlace = {
   nth: number;
   column?: number;
   viaType?: boolean;
+  resultUsage?: boolean;
+  via?: string;
+  jsxAttr?: string;
+  candidates?: { names: string[]; complete: boolean };
   source: SourceSlice | null;
   sourceError: string | null;
   repo: string;
@@ -47,4 +51,6 @@ export const SYMBOL_PLACE_ROLES = [
 
 export type SymbolPlacesPage = Page<SymbolPlace> & {
   roleCounts: Record<SymbolPlace["role"], number>;
+  resultCounts?: Record<SymbolPlace["role"], number>;
+  possibleTotal: number;
 };

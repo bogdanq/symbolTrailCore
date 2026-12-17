@@ -5,7 +5,7 @@
  * grep: emitBindings
  */
 import type { DeclKind } from "../../../../fact-graph/model/types.ts";
-import { TYPE_NODES, type AstNode } from "./ast.ts";
+import { TYPE_NODES, unwrap, type AstNode } from "./ast.ts";
 import type { WalkContext } from "./context.ts";
 import { emit } from "./fact-emission.ts";
 import { takeSpan } from "./taken.ts";
@@ -19,6 +19,22 @@ const BINDING_NAMES = new Set([
 
 function isBindingName(node: AstNode): boolean {
   return BINDING_NAMES.has(node.type);
+}
+
+function destructuredValue(node: AstNode): boolean {
+  const parent = node.parent;
+  const pattern = parent?.type === "pair_pattern" ? parent.parent : parent;
+  const declaration = pattern?.parent;
+
+  if (
+    declaration?.type !== "variable_declarator" ||
+    declaration.childForFieldName("type")
+  )
+    return false;
+
+  const value = unwrap(declaration.childForFieldName("value"));
+
+  return value?.type === "call_expression" || value?.type === "identifier";
 }
 
 function emitName(
@@ -45,7 +61,13 @@ function emitName(
 
   const scope = bindingScope(node, declKind);
 
-  if (scope) ctx.bindingScopes.set(fact, [{ ...scope, space: "value" }]);
+  if (scope) {
+    const destructured = declKind === "variable" && destructuredValue(node);
+
+    ctx.bindingScopes.set(fact, [
+      { ...scope, space: "value", ...(destructured ? { destructured } : {}) },
+    ]);
+  }
 
   takeSpan(
     ctx,

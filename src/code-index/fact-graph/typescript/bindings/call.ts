@@ -1,4 +1,4 @@
-/** Точная привязка вызываемой переменной или свойства до перехода по его значению. */
+/** Привязка вызова или чтения функции до перехода по значению переменной. */
 import { SymbolFlags, type Symbol } from "../../../ts-runtime/sync.ts";
 import type { Fact, FactsMap } from "../../model/types.ts";
 import type { TscSession } from "../../semantic/session.ts";
@@ -24,14 +24,14 @@ function bindingOf(
   };
 }
 
-export function stampCallBinding(
+export function stampValueBinding(
   session: TscSession,
   factsMap: FactsMap,
   fact: Fact,
   raw: Symbol,
   cache: Map<number, Fact["binding"]>,
 ): void {
-  if (fact.role !== "call" || fact.binding) return;
+  if (fact.binding) return;
 
   if (!cache.has(raw.id)) {
     // CommonJS Alias сохраняет локальное VariableDeclaration: оно и есть binding.

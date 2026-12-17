@@ -123,7 +123,7 @@ function stableReceiver(project: Project, symbol: Symbol): boolean {
 }
 
 /** Статическая цепочка допустима, пока не перезаписаны её цель и получатели. */
-function unwrittenValue(
+export function unwrittenValue(
   session: TscSession,
   initializer: TsNode,
 ): Symbol | undefined {

@@ -249,6 +249,120 @@ it("serves numbered source ranges and places with snippets without eager vectors
   assert.deepEqual(similar.items, []);
 });
 
+it("pages possible uses by fact without changing exact counts", async () => {
+  const save = {
+    kind: "indexed",
+    file: "a.js",
+    symbol: "save-id",
+    target: "declaration",
+  } as const;
+
+  seedFacts(
+    db,
+    "app",
+    {
+      "a.js": {
+        facts: [
+          { role: "decl", name: "save", symbol: "save-id", line: 18 },
+          { role: "decl", name: "remove", symbol: "remove-id", line: 19 },
+          {
+            role: "decl",
+            name: "save",
+            symbol: "store-save",
+            inClass: "Store",
+            line: 20,
+          },
+          {
+            role: "ref",
+            name: "save",
+            symbol: "read",
+            line: 22,
+            origin: { file: save.file, symbol: save.symbol },
+          },
+          {
+            role: "call",
+            name: "run",
+            symbol: "run-call",
+            line: 26,
+            targetCandidates: {
+              reason: "union",
+              complete: true,
+              targets: [save, { ...save, symbol: "remove-id" }, save],
+            },
+          },
+          {
+            role: "ref",
+            name: "run",
+            symbol: "run-ref",
+            line: 27,
+            targetCandidates: {
+              reason: "scip",
+              complete: false,
+              targets: [save, { ...save, symbol: "store-save" }],
+            },
+          },
+          {
+            role: "call",
+            name: "save",
+            symbol: "other-call",
+            line: 28,
+            targetCandidates: {
+              reason: "union",
+              complete: true,
+              targets: [
+                { ...save, repo: "other" },
+                { ...save, file: "other.js" },
+                { ...save, symbol: "other-id" },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  );
+
+  const params = { symbol: save.symbol, pageSize: "1" };
+  const exact = await read<SymbolPlacesPage>("symbol-places", params);
+  assert.equal(exact.total, 1);
+  assert.equal(exact.items[0]?.line, 22);
+  assert.deepEqual(exact.roleCounts, { decl: 0, type: 0, ref: 1, call: 0 });
+  assert.equal(exact.possibleTotal, 2);
+
+  const first = await read<SymbolPlacesPage>("symbol-places", {
+    ...params,
+    possible: "1",
+  });
+
+  assert.equal(first.total, 2);
+  assert.equal(first.items.length, 1);
+  assert.equal(first.items[0]?.line, 26);
+
+  assert.deepEqual(first.items[0]?.candidates, {
+    names: ["save", "remove"],
+    complete: true,
+  });
+
+  const second = await read<SymbolPlacesPage>("symbol-places", {
+    ...params,
+    possible: "1",
+    page: "1",
+  });
+
+  assert.equal(second.items[0]?.line, 27);
+
+  assert.deepEqual(second.items[0]?.candidates, {
+    names: ["save", "Store.save"],
+    complete: false,
+  });
+
+  const onlyPossible = await read<SymbolPlacesPage>("symbol-places", {
+    symbol: "remove-id",
+  });
+
+  assert.equal(onlyPossible.total, 0);
+  assert.equal(onlyPossible.possibleTotal, 1);
+});
+
 it("filters declarations by name and file tag before counting and paging", async () => {
   const initial = await read<Page<ChainRow>>("decls", { test: "0" });
 

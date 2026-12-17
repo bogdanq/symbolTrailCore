@@ -3,6 +3,7 @@ import type { Symbol } from "../../../ts-runtime/sync.ts";
 import type { TscSession } from "../../semantic/session.ts";
 import { createSessionMemo } from "../../semantic/memo.ts";
 import { normPath } from "../../resolution/paths.ts";
+import { shorthandValueSymbol } from "../bindings/shorthand.ts";
 import { symbolsAt } from "./queries.ts";
 
 const resolvedWrites = createSessionMemo(
@@ -80,7 +81,14 @@ function symbolsForWriteFile(
 
       known.set(
         position,
-        symbol && !checker.isUnknownSymbol(symbol) ? symbol : undefined,
+        symbol && !checker.isUnknownSymbol(symbol)
+          ? shorthandValueSymbol(
+              session,
+              file,
+              position,
+              symbol,
+            )
+          : undefined,
       );
     }
 

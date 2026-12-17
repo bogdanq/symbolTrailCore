@@ -5,15 +5,14 @@ import { queryUrl } from "@/api/common/url";
 import {
   isSymbolCommit,
   isSymbolSimilar,
-  isSymbolPlace,
-  isSymbolPlaceRoleCounts,
+  readSymbolPlacesPage,
 } from "@/api/symbols/handlers";
 import type {
   SymbolCommit,
   SimilarPage,
   SymbolPlacesPage,
 } from "@/api/symbols/types";
-import { isObject, readKey, requiredBoolean } from "@/api/common/handlers";
+import { isObject, requiredBoolean } from "@/api/common/handlers";
 
 export async function fetchSimilar(
   world: string,
@@ -102,6 +101,7 @@ export async function fetchPlaces(
   symbol: string,
   page: number,
   pageSize: number,
+  possible = false,
 ): Promise<SymbolPlacesPage> {
   const params = new URLSearchParams({
     repo,
@@ -111,6 +111,8 @@ export async function fetchPlaces(
     pageSize: String(pageSize),
   });
 
+  if (possible) params.set("possible", "1");
+
   const body = await getJson(
     queryUrl(
       world,
@@ -119,12 +121,5 @@ export async function fetchPlaces(
     ),
   );
 
-  const parsed = readPage(body, isSymbolPlace);
-
-  const roleCounts = readItem(
-    readKey(parsed, "roleCounts"),
-    isSymbolPlaceRoleCounts,
-  );
-
-  return { ...parsed, roleCounts };
+  return readSymbolPlacesPage(body);
 }

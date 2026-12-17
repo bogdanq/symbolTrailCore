@@ -12,6 +12,109 @@ import {
 import { parsePageQuery } from "./page.ts";
 import { readPlaces } from "./symbol-places.ts";
 
+it("keeps result uses scoped to both repositories and counts a shared origin and binding once", () => {
+  const db = openIndex(":memory:");
+  const file = "a.ts";
+  const binding = { file, symbol: "res" };
+
+  try {
+    for (const repo of ["lib", "app", "other"]) {
+      const facts: Fact[] = [
+        { role: "decl", name: "foo", symbol: "foo", line: 1 },
+        {
+          role: "decl",
+          name: "res",
+          symbol: binding.symbol,
+          line: 2,
+          initializedBy: "foo",
+          initializedByRepo: repo === "app" ? "lib" : undefined,
+        },
+        {
+          role: "call",
+          name: "res",
+          symbol: "use",
+          line: 3,
+          origin: binding,
+          binding,
+        },
+        {
+          role: "ref",
+          name: "res",
+          symbol: "read",
+          line: 4,
+          origin: binding,
+          access: "read",
+        },
+        {
+          role: "ref",
+          name: "res",
+          symbol: "write",
+          line: 5,
+          origin: binding,
+          access: "write",
+        },
+      ];
+
+      writeRepo(
+        db,
+        repo,
+        placeMaps(
+          file,
+          "/missing/a.ts",
+          facts,
+        ),
+        { root: "/missing", at: "test" },
+      );
+    }
+
+    const query = parsePageQuery(new URLSearchParams());
+
+    const places = readPlaces(
+      db,
+      "lib",
+      file,
+      "foo",
+      query,
+    );
+
+    assert.deepEqual(
+      places.items.map((row) => [row.repo, row.line, row.resultUsage]),
+      [
+        ["app", 3, true],
+        ["lib", 3, true],
+        ["app", 4, true],
+        ["lib", 4, true],
+      ],
+    );
+
+    assert.equal(
+      readPlaces(
+        db,
+        "app",
+        file,
+        "foo",
+        query,
+      ).total,
+      0,
+    );
+
+    assert.equal(
+      readPlaces(
+        db,
+        "lib",
+        "other.ts",
+        "foo",
+        query,
+      ).total,
+      0,
+    );
+  }
+
+  finally {
+    db.close();
+  }
+});
+
 it("keeps ids and call positions across a page boundary and reads each source once per batch", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "place-page-"));
   const file = path.join(dir, "calls.js");

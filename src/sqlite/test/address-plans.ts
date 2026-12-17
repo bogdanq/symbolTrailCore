@@ -9,6 +9,7 @@ import {
   sqlDeclBySymbol,
   sqlDeclarations,
   sqlFactsByBinding,
+  sqlFactsByInitializedBy,
   sqlFactsByOrigin,
   sqlFactsByOverrides,
   sqlFactsByParent,
@@ -16,6 +17,38 @@ import {
   type IndexDb,
   type RepoMaps,
 } from "../store.ts";
+
+function relatedFacts(symbol: string) {
+  const result = decl(
+    "a.ts",
+    "result",
+    2,
+    { declKind: "variable", initializedBy: symbol },
+  );
+
+  const call = fact(
+    "a.ts",
+    "call",
+    "target",
+    2,
+    {
+      parent: symbol,
+      inFunction: symbol,
+      inClass: "a.ts///Host/class",
+      origin: { file: "a.ts", symbol },
+      binding: { file: "a.ts", symbol },
+    },
+  );
+
+  const derived = decl(
+    "a.ts",
+    "derived",
+    3,
+    { overrides: symbol },
+  );
+
+  return [result, call, derived];
+}
 
 export function planFixture(): {
   maps: RepoMaps;
@@ -26,27 +59,6 @@ export function planFixture(): {
     "a.ts",
     "target",
     1,
-  );
-
-  const call = fact(
-    "a.ts",
-    "call",
-    "target",
-    2,
-    {
-      parent: target.symbol,
-      inFunction: target.symbol,
-      inClass: "a.ts///Host/class",
-      origin: { file: "a.ts", symbol: target.symbol },
-      binding: { file: "a.ts", symbol: target.symbol },
-    },
-  );
-
-  const derived = decl(
-    "a.ts",
-    "derived",
-    3,
-    { overrides: target.symbol },
   );
 
   const host = decl(
@@ -83,7 +95,14 @@ export function planFixture(): {
   );
 
   const graph = project({
-    "a.ts": [target, call, derived, host, member, typeUse, ...noise],
+    "a.ts": [
+      target,
+      ...relatedFacts(target.symbol),
+      host,
+      member,
+      typeUse,
+      ...noise,
+    ],
   });
 
   return {
@@ -114,40 +133,37 @@ export function queryPlan(
 export const READ_INDEX_FIELDS = {
   fact_origin: "origin_symbol_id",
   fact_binding: "binding_symbol_id",
+  fact_initialized_by: "initialized_by_id",
   fact_parent: "parent_id",
   fact_overrides: "overrides_id",
   fact_symbol_role: "symbol_id",
 } as const;
 
-export function addressReadCases(
-  db: IndexDb,
-  symbol: string,
-): {
+type AddressRead = {
   index: keyof typeof READ_INDEX_FIELDS;
   run: () => unknown;
   parameters: string[];
-}[] {
+};
+
+export function addressReadCases(db: IndexDb, symbol: string): AddressRead[] {
+  const byTarget = (
+    index: AddressRead["index"],
+    read: typeof sqlFactsByOrigin,
+  ): AddressRead => ({
+    index,
+    run: () =>
+      read(
+        db,
+        "app",
+        symbol,
+      ),
+    parameters: ["app", symbol],
+  });
+
   return [
-    {
-      index: "fact_origin",
-      run: () =>
-        sqlFactsByOrigin(
-          db,
-          "app",
-          symbol,
-        ),
-      parameters: ["app", symbol],
-    },
-    {
-      index: "fact_binding",
-      run: () =>
-        sqlFactsByBinding(
-          db,
-          "app",
-          symbol,
-        ),
-      parameters: ["app", symbol],
-    },
+    byTarget("fact_origin", sqlFactsByOrigin),
+    byTarget("fact_binding", sqlFactsByBinding),
+    byTarget("fact_initialized_by", sqlFactsByInitializedBy),
     {
       index: "fact_parent",
       run: () => sqlFactsByParent({ db, repo: "app" }, symbol),

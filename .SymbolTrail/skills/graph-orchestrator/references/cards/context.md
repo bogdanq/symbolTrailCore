@@ -21,7 +21,9 @@ incoming 4 files=1
    7:10 call foo · args a
 ```
 
-These are four calls under one parent. Top-level sites can lack a parent. `test N call` counts calls shown in the test group. `categories covered` tracks accumulated role and test coverage on partial pages. Tests may appear on later pages. Zero `testCall` leaves indirect tests open. `similar` hints have no continuation and add no consumers.
+These are four calls under one parent. Top-level sites can lack a parent. `test N call` counts calls to the selected target in the test group. `categories covered` tracks accumulated role and test coverage on partial pages. Tests may appear on later pages. Zero `testCall` leaves indirect tests open. `similar` hints have no continuation and add no consumers.
+
+Uses of a function’s result count toward `incoming` without increasing its `fanIn` or `testCall`. On these rows, `via` identifies a confirmed function or method with a different name. `possible targets N` counts candidates for one site.
 
 Reexports use indexed file edges with export positions. Export transitions can reach read, type and import consumers. Resolved aliases retain declaration identity across same-line declarations and rename chains. With `reexports unresolved`, coverage includes resolved places only. Reindex if missing edges matter.
 

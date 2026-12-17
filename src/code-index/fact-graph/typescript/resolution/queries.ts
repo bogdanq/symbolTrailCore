@@ -4,7 +4,10 @@ import type { Node } from "../../../file-graph/types.ts";
 import type { TscSession } from "../../semantic/session.ts";
 import type { LocalFactIndexes } from "../../resolution/fact-index.ts";
 import type { ImportOrigin } from "../../imports/types.ts";
-import { needsTscOrigin } from "../../resolution/holes.ts";
+import {
+  destructuredPositions,
+  needsTscOrigin,
+} from "../../resolution/holes.ts";
 import { factPosition } from "../session/queries.ts";
 import { stampThisPath } from "../receivers/this-paths.ts";
 import { commonJsOriginAllowed } from "../commonjs/guard.ts";
@@ -16,6 +19,7 @@ export type OriginQuery = {
   symbolPosition: number;
   needsOrigin: boolean;
   imported?: ImportOrigin;
+  localRead?: true;
 };
 
 type QuerySelection = {
@@ -54,6 +58,21 @@ function selectOriginQuery(
     file,
     fact,
   );
+
+  const binding = destructuredPositions.get(fact);
+
+  if (binding != null) destructuredPositions.delete(fact);
+
+  // symbolsAt уже объединяет запросы к одной позиции объявления.
+  if (binding != null && fact.role === "ref" && exportedPosition == null) {
+    return {
+      fact,
+      position: binding,
+      symbolPosition: binding,
+      needsOrigin: true,
+      localRead: true,
+    };
+  }
 
   const needsOrigin = exportedPosition !== undefined || needsTscOrigin(fact);
 
@@ -96,6 +115,15 @@ function selectOriginQuery(
     )
   )
     return undefined;
+
+  // Шаблон с тегом тоже имеет роль call, но заканчивается обратной кавычкой.
+  if (
+    binding != null &&
+    fact.role === "call" &&
+    fact.call_end != null &&
+    session.sources.get(file.id)?.[fact.call_end - 1] === ")"
+  )
+    return { fact, position, symbolPosition: binding, needsOrigin };
 
   const imported =
     fact.role === "ref" && fact.referenceKind !== "property-key"

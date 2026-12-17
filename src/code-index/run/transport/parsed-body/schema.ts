@@ -43,7 +43,11 @@ function isBinding(value: unknown): boolean {
     (range.space === "value" ||
       range.space === "type" ||
       range.space === "both") &&
-    (range.symbol === undefined || typeof range.symbol === "string")
+    (range.symbol === undefined || typeof range.symbol === "string") &&
+    (range.initializerCall === undefined ||
+      (typeof range.initializerCall === "number" &&
+        Number.isSafeInteger(range.initializerCall) &&
+        range.initializerCall >= 0))
   );
 }
 

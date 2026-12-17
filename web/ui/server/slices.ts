@@ -607,7 +607,7 @@ function readSlice(
       repo,
       query.get("file") ?? "",
       query.get("symbol") ?? "",
-      parsePageQuery(query),
+      { ...parsePageQuery(query), possible: query.get("possible") === "1" },
     );
   }
 

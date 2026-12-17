@@ -14,6 +14,7 @@ export type CanvasNode = {
 
 export const GRAPH_EDGE_KINDS = [
   "call",
+  "result",
   "ref",
   "type",
   "import",

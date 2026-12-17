@@ -39,6 +39,7 @@ class LocalFactIndex {
   readonly classSymbols = new Set<string>();
   readonly selfNames = new Set<string>();
   readonly bindings = new Map<string, BindingScope[]>();
+  readonly destructured = new Set<string>();
   readonly valueTypes: ReadonlySet<number>;
   readonly hasScopes: boolean;
   private readonly expressionNames = new Map<string, string>();
@@ -55,6 +56,9 @@ class LocalFactIndex {
 
       named.push(scope);
       this.bindings.set(scope.name, named);
+
+      if (scope.destructured && scope.symbol)
+        this.destructured.add(scope.symbol);
     }
 
     for (const fact of facts) {

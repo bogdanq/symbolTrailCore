@@ -147,7 +147,11 @@ for (const extension of ["js", "ts"]) {
 
           fs.writeFileSync(
             path.join(root, `a.${extension}`),
-            `import { foo, C } from "./entry.${extension}";\nexport function run() { return foo() + new C().m(); }\nexport function unknown(obj${extension === "ts" ? ": { m(): number }" : ""}) { return obj.m(); }\n`,
+            `import { foo, C } from "./entry.${extension}";
+export function run() { return foo() + new C().m(); }
+export function unknown(obj${extension === "ts" ? ": { m(): number }" : ""}) { return obj.m(); }
+export const result = foo();
+`,
           );
 
           fs.writeFileSync(
@@ -164,13 +168,19 @@ for (const extension of ["js", "ts"]) {
           const before = stableRows(db, `a.${extension}`);
           const unrelated = stableRows(db, `unrelated.${extension}`);
 
+          const { factsMap } = readRepo(db, "app")!;
+          const initial = factsMap[`a.${extension}`]!.facts;
+
           assert.equal(
-            readRepo(db, "app")
-              ?.factsMap[`a.${extension}`]?.facts.find(
-                (fact) => fact.role === "call" && fact.name === "foo",
-              )
+            initial
+              .find((fact) => fact.role === "call" && fact.name === "foo")
               ?.origin?.symbol?.includes("foo"),
             true,
+          );
+
+          assert.equal(
+            initial.find((fact) => fact.name === "result")?.initializedBy,
+            `b.${extension}///foo/function`,
           );
 
           if (change === "alias") {
@@ -201,6 +211,15 @@ for (const extension of ["js", "ts"]) {
           const graph = buildFileGraph(root, createJavascriptPack(root));
           const full = buildFactsMap(graph.fileMap);
           const incremental = readRepo(db, "app")!;
+          const updated = incremental.factsMap[`a.${extension}`]!.facts;
+
+          assert.equal(
+            updated.find((fact) => fact.name === "result")?.initializedBy,
+            change === "alias"
+              ? `b.${extension}///renamed/function`
+              : undefined,
+          );
+
           // Сравниваем все факты: включая методы, unresolved и отказ от одноимённого соседа.
           assert.deepEqual(nonempty(incremental.factsMap), nonempty(full));
 

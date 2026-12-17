@@ -141,3 +141,49 @@ it("keeps a local declaration's file and leaves an empty origin path unset", () 
   assert.equal(root.repo, "remote");
   assert.equal(root.file, undefined);
 });
+
+it("retains the local binding and final origin without a second edge for a direct initializer", () => {
+  const res: ChainRow = {
+    ...DECLARATION,
+    name: "res",
+    symbol: "res",
+    initializedBy: "foo",
+    line: 7,
+    lineStart: 7,
+    lineEnd: 7,
+  };
+
+  const foo: ChainRow = {
+    ...DECLARATION,
+    name: "foo",
+    symbol: "foo",
+    line: 8,
+    lineStart: 8,
+    lineEnd: 9,
+  };
+
+  const use = target({ name: "res", resultBinding: "res" });
+
+  const direct = target({
+    name: "foo",
+    line: 7,
+    originFile: foo.file,
+    originRepo: null,
+    originSymbol: foo.symbol,
+  });
+
+  const graph = symbolGraph(
+    "app",
+    [DECLARATION, res, foo, use, { ...use, line: 3 }, direct],
+    "foo",
+  );
+
+  assert.deepEqual(
+    graph.edges.map(({ from, to, kind }) => [from, to, kind]),
+    [
+      ["app:main", "app:target", "call"],
+      ["app:main", "app:res", "call"],
+      ["app:res", "app:foo", "call"],
+    ],
+  );
+});

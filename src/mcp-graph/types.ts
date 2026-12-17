@@ -129,6 +129,8 @@ export type IndexMeta = {
 };
 
 export type FactSite = {
+  /** Место использует результат вызова, не увеличивая число вызовов самой фабрики. */
+  resultUsage?: true;
   /** Точные диапазоны имён и вызовов, UTF-16; карточки сверяют их с исходником. */
   name_start?: number;
   name_end?: number;

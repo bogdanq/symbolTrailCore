@@ -2,15 +2,10 @@
 import {
   isArrayLiteralExpression,
   isAsExpression,
-  isBlock,
-  isBreakStatement,
   isConditionalExpression,
   isConstTypeReference,
-  isFunctionLike,
-  isIfStatement,
   isObjectLiteralExpression,
-  isReturnStatement,
-  isSwitchStatement,
+  isPropertyAssignment,
   isTypeAssertion,
   SyntaxKind,
   type ArrayLiteralExpression,
@@ -18,39 +13,55 @@ import {
 } from "../../../ts-runtime/ast.ts";
 import { unwrap } from "../symbols/aliases.ts";
 import { staticPropertyName } from "./context.ts";
+import { visitReturns } from "./returned/flow.ts";
 
-type Field = { name: TsNode; object: TsNode };
+export type ReturnedProperty = {
+  name: TsNode;
+  object: TsNode;
+  branches?: TsNode[];
+};
 
 type Returns = {
-  fields: Map<string, Field[]>;
+  fields: Map<string, ReturnedProperty[]>;
   alternatives: number;
   complete: boolean;
 };
 
 const byBody = new WeakMap<TsNode, Returns>();
-const NEXT = 1;
-const BREAK = 2;
 
-function collectValue(result: Returns, expression?: TsNode): void {
-  const value = expression && unwrap(expression);
+function eachValue(expression: TsNode, visit: (value: TsNode) => void): void {
+  const value = unwrap(expression);
 
   if (
-    value &&
     (isAsExpression(value) || isTypeAssertion(value)) &&
     isConstTypeReference(value.type)
   )
-    return collectValue(result, value.expression);
+    return eachValue(value.expression, visit);
 
-  if (value && isConditionalExpression(value)) {
-    collectValue(result, value.whenTrue);
-    collectValue(result, value.whenFalse);
+  if (isConditionalExpression(value)) {
+    eachValue(value.whenTrue, visit);
+    eachValue(value.whenFalse, visit);
 
     return;
   }
 
+  visit(value);
+}
+
+function collectValue(result: Returns, expression?: TsNode): void {
+  if (!expression) {
+    result.alternatives++;
+
+    return;
+  }
+
+  eachValue(expression, (value) => collectObject(result, value));
+}
+
+function collectObject(result: Returns, value: TsNode): void {
   result.alternatives++;
 
-  if (!value || value.kind === SyntaxKind.NullKeyword) return;
+  if (value.kind === SyntaxKind.NullKeyword) return;
 
   if (isArrayLiteralExpression(value)) return collectArray(result, value);
 
@@ -79,7 +90,7 @@ function collectValue(result: Returns, expression?: TsNode): void {
     addField(
       result,
       key,
-      { name, object: value },
+      objectField(name, value),
     );
 }
 
@@ -102,80 +113,26 @@ function collectArray(result: Returns, array: ArrayLiteralExpression): void {
   }
 }
 
-function addField(result: Returns, key: string, field: Field): void {
+function objectField(name: TsNode, object: TsNode): ReturnedProperty {
+  const property = name.parent;
+
+  // Ветки одного поля не меняют число возвращённых объектов и наличие соседних полей.
+  if (
+    !isPropertyAssignment(property) ||
+    !isConditionalExpression(unwrap(property.initializer))
+  )
+    return { name, object };
+
+  const branches: TsNode[] = [];
+  eachValue(property.initializer, (value) => branches.push(value));
+
+  return { name, object, branches };
+}
+
+function addField(result: Returns, key: string, field: ReturnedProperty): void {
   const sites = result.fields.get(key) ?? [];
   sites.push(field);
   result.fields.set(key, sites);
-}
-
-function containsReturn(node: TsNode): boolean {
-  if (isFunctionLike(node)) return false;
-
-  return isReturnStatement(node) || node.forEachChild(containsReturn) === true;
-}
-
-function statements(result: Returns, nodes: readonly TsNode[]): number {
-  let flow = NEXT;
-
-  for (const node of nodes) {
-    if (!(flow & NEXT)) break;
-
-    flow = (flow & BREAK) | statement(result, node);
-  }
-
-  return flow;
-}
-
-/** Учитываем проход в следующий case и выход из switch, пропускаем вложенные функции. */
-function statement(result: Returns, node: TsNode): number {
-  if (isReturnStatement(node)) {
-    collectValue(result, node.expression);
-
-    return 0;
-  }
-
-  if (isBlock(node)) return statements(result, node.statements);
-
-  if (isIfStatement(node)) {
-    const positive = statement(result, node.thenStatement);
-
-    const negative = node.elseStatement
-      ? statement(result, node.elseStatement)
-      : NEXT;
-
-    return positive | negative;
-  }
-
-  if (isSwitchStatement(node)) {
-    let hasDefault = false;
-    let exits = 0;
-
-    for (const clause of node.caseBlock.clauses) {
-      hasDefault ||= clause.kind === SyntaxKind.DefaultClause;
-      exits = (exits & BREAK) | statements(result, clause.statements);
-    }
-
-    return !hasDefault || exits ? NEXT : 0;
-  }
-
-  if (isBreakStatement(node) && !node.label) return BREAK;
-
-  if (node.kind === SyntaxKind.ThrowStatement) return 0;
-
-  // В циклах, try и помеченных блоках могут быть другие пути возврата.
-  switch (node.kind) {
-    case SyntaxKind.ForStatement:
-    case SyntaxKind.ForInStatement:
-    case SyntaxKind.ForOfStatement:
-    case SyntaxKind.DoStatement:
-    case SyntaxKind.WhileStatement:
-    case SyntaxKind.TryStatement:
-    case SyntaxKind.WithStatement:
-    case SyntaxKind.LabeledStatement:
-      if (containsReturn(node)) result.complete = false;
-  }
-
-  return NEXT;
 }
 
 export function returnedObjects(body: TsNode): Returns {
@@ -189,9 +146,9 @@ export function returnedObjects(body: TsNode): Returns {
     complete: true,
   };
 
-  if (!isBlock(body)) collectValue(result, body);
+  const complete = visitReturns(body, (value) => collectValue(result, value));
 
-  else if (statements(result, body.statements) & NEXT) collectValue(result);
+  result.complete &&= complete;
 
   byBody.set(body, result);
 

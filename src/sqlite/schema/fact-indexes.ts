@@ -55,6 +55,12 @@ export const FACT_INDEXES = [
       WHERE binding_symbol_id IS NOT NULL`,
   },
   {
+    name: "fact_initialized_by",
+    sql: `CREATE INDEX fact_initialized_by
+      ON fact_data(initialized_by_id, COALESCE(initialized_by_repo, repo))
+      WHERE initialized_by_id IS NOT NULL`,
+  },
+  {
     name: "fact_type_unresolved",
     sql: `CREATE INDEX fact_type_unresolved ON fact_data(origin_home, name)
       WHERE role = 'type' AND parent_id IS NOT NULL

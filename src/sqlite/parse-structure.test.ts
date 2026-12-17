@@ -97,6 +97,8 @@ const BODY_CASES: Record<string, object> = {
   "fact.referenceKind": { facts: [{ ...FACT, referenceKind: "unknown" }] },
   "fact.isNew": { facts: [{ ...FACT, isNew: "true" }] },
   "fact.parent": { facts: [{ ...FACT, parent: {} }] },
+  "fact.initializedBy": { facts: [{ ...FACT, initializedBy: 1 }] },
+  "fact.initializedByRepo": { facts: [{ ...FACT, initializedByRepo: 1 }] },
   "fact.importBinding": {
     facts: [{ ...FACT, importBinding: { source: "a" } }],
   },
@@ -131,6 +133,9 @@ const BODY_CASES: Record<string, object> = {
   },
   "scope.symbol": {
     scopes: { bindings: [{ ...SCOPE, symbol: 1 }], valueTypes: [] },
+  },
+  "scope.initializerCall": {
+    scopes: { bindings: [{ ...SCOPE, initializerCall: -1 }], valueTypes: [] },
   },
   "scopes.valueTypes": { scopes: { bindings: [], valueTypes: [null] } },
 };
@@ -239,6 +244,7 @@ it("сохраняет поддержанные необязательные п�
               end: 10,
               space: "value",
               symbol: "value",
+              initializerCall: 0,
             },
             { name: "type", start: 0, end: 10, space: "type" },
             { name: "both", start: 0, end: 10, space: "both" },

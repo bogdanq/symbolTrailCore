@@ -41,6 +41,8 @@ const TEXT_FIELDS = [
   "signature",
   "jsxAttr",
   "overrides",
+  "initializedBy",
+  "initializedByRepo",
 ];
 
 const POSITION_FIELDS = [
@@ -159,7 +161,8 @@ function isScope(value: unknown): boolean {
     isRange(value) &&
     isString(value.name) &&
     isOneOf(value.space, BINDING_SPACES) &&
-    optional(value.symbol, isString)
+    optional(value.symbol, isString) &&
+    optional(value.initializerCall, isPosition)
   );
 }
 

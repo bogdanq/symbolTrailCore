@@ -10,13 +10,185 @@ import {
   writeRepo,
   type RepoMaps,
 } from "../../../src/sqlite/store.ts";
+import { isGraphPage } from "../src/api/graph/handlers.ts";
 import { symbolGraph } from "../src/pages/symbol/utils/view.ts";
+import { describeEdge } from "../src/shared/components/graph/edge-label.ts";
 import { nodeId } from "../src/shared/utils/node-id.ts";
 import { readChain } from "./chain.ts";
 import { readNode } from "./node.ts";
 import { parsePageQuery } from "./page.ts";
 import { readPlaces } from "./symbol-places.ts";
 import { readGraph } from "./test/graph.ts";
+
+for (const file of ["a.jsx", "a.tsx"]) {
+  it(`links result declarations and pages their uses without inflating fanIn in ${file}`, () => {
+    const code = `function save() {}
+function remove() {}
+function foo(flag = true) {
+  function r2() {}
+  return { res: save, r2, r3: 42, r4: flag ? save : remove };
+}
+const {
+  res, r2,
+  r3, r4,
+} = foo();
+res();
+res;
+function use() {
+  r2();
+  <Component prop={r3} />;
+  r4();
+}
+function shadow(res) { res(); }
+const {res: alias} = foo();
+alias();`;
+
+    withFixture({ [file]: code }, (root) => {
+      const { fileMap, context } = buildFileGraph(
+        root,
+        createJavascriptPack(root),
+      );
+
+      const factsMap = buildFactsMap(fileMap, { context });
+      const repo = "app";
+      const db = openIndex(":memory:");
+
+      try {
+        writeRepo(
+          db,
+          repo,
+          {
+            fileMap,
+            factsMap,
+            gitMap: { commits: {}, blame: {}, decl_lines: {}, sha_points: {} },
+            issueMap: { issues: {}, commit_issue: {} },
+            chunkMap: { chunks: [] },
+          },
+          { root, at: "test" },
+        );
+
+        const producer = factsMap[file].facts.find(
+          (fact) => fact.role === "decl" && fact.name === "foo",
+        );
+
+        assert.ok(producer);
+        const symbol = producer.symbol;
+        const places = [];
+
+        for (let page = 0; page < 3; page += 1) {
+          const result = readPlaces(
+            db,
+            repo,
+            file,
+            symbol,
+            parsePageQuery(
+              new URLSearchParams({ page: String(page), pageSize: "3" }),
+            ),
+          );
+
+          assert.equal(result.total, 8);
+          assert.equal(result.possibleTotal, 0);
+          assert.equal(result.resultCounts?.call, 4);
+          assert.equal(result.resultCounts?.ref, 2);
+          places.push(...result.items);
+        }
+
+        assert.deepEqual(
+          places.map((p) => [
+            p.line,
+            p.role,
+            p.name,
+            p.resultUsage ?? false,
+            p.via ?? null,
+          ]),
+          [
+            [10, "call", "foo", false, null],
+            [11, "call", "res", true, "save"],
+            [14, "call", "r2", true, null],
+            [16, "call", "r4", true, null],
+            [19, "call", "foo", false, null],
+            [20, "call", "alias", true, "save"],
+            [12, "ref", "res", true, "save"],
+            [15, "ref", "r3", true, null],
+          ],
+        );
+
+        assert.deepEqual(places[3].candidates?.names, ["save", "remove"]);
+        assert.equal(places[7].jsxAttr, "prop");
+
+        const res = factsMap[file].facts.find(
+          (fact) => fact.initializedBy === symbol && fact.name === "res",
+        );
+
+        assert.ok(res);
+
+        const local = readPlaces(
+          db,
+          repo,
+          file,
+          res.symbol,
+          parsePageQuery(new URLSearchParams()),
+        );
+
+        assert.deepEqual(
+          local.items.map((row) => [row.line, row.via, row.resultUsage]),
+          [
+            [11, "save", undefined],
+            [12, "save", undefined],
+          ],
+        );
+
+        assert.equal(
+          readNode(
+            db,
+            repo,
+            symbol,
+          ).fanIn,
+          2,
+        );
+
+        const graph = readGraph(
+          db,
+          new URLSearchParams({ kind: "symbol", repo, file, symbol }),
+        );
+
+        assert.ok(isGraphPage(graph));
+
+        const links = graph.edges.filter((edge) => edge.kind === "result");
+
+        assert.ok(links.every((edge) => edge.to === nodeId(repo, symbol)));
+
+        assert.deepEqual(links.map(describeEdge).sort(), [
+          "результат · alias:19",
+          "результат · r2:8",
+          "результат · r3:9",
+          "результат · r4:9",
+          "результат · res:8",
+        ]);
+
+        const caller = graph.nodes.find((node) => node.label === "use");
+
+        assert.ok(caller);
+        const bindings = new Set(links.map((edge) => edge.from));
+
+        assert.deepEqual(
+          graph.edges
+            .filter((edge) => edge.from === caller.id && bindings.has(edge.to))
+            .map((edge) => [edge.kind, edge.site?.name]),
+          [
+            ["call", "r2"],
+            ["ref", "r3"],
+            ["call", "r4"],
+          ],
+        );
+      }
+
+      finally {
+        db.close();
+      }
+    });
+  });
+}
 
 it("returns directed symbol edges from SQLite, with parents and precise same-line sites", () => {
   const file = "sample.ts";

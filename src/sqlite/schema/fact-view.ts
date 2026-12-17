@@ -36,6 +36,8 @@ const FACT_COLUMNS = [
   "binding_file",
   "binding_symbol",
   "binding_repo",
+  "initialized_by",
+  "initialized_by_repo",
   "candidates_reason",
   "candidates_complete",
 ] as const;

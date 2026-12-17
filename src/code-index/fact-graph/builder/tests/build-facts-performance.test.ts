@@ -22,7 +22,11 @@ export function run() {
   const service = createService();
   service.execute();
   service.execute();
-}`,
+}
+function actions() { return [run]; }
+const [callback] = actions();
+void callback;
+void callback;`,
       },
       (root) => {
         const { fileMap } = buildFileGraph(root, createJavascriptPack(root));
@@ -41,7 +45,7 @@ export function run() {
 
         let batches = 0;
         let nodeBatches = 0;
-        let singles = 0;
+        const singles: number[] = [];
 
         t.mock.method(
           Checker.prototype,
@@ -65,7 +69,7 @@ export function run() {
               throw new Error("fixture: batch unavailable");
             }
 
-            singles++;
+            singles.push(positions);
 
             return original.call(
               this,
@@ -79,10 +83,24 @@ export function run() {
 
         assert.ok(nodeBatches > 0);
         assert.ok(batches > 0);
-        assert.ok(singles > 0);
+        assert.ok(singles.length > 0);
         assert.deepEqual(actual, expected);
 
-        const calls = actual[file]!.facts.filter(
+        const facts = actual[file]?.facts;
+        assert.ok(facts);
+
+        const binding = facts.find(
+          (fact) => fact.name === "callback" && fact.role === "decl",
+        );
+
+        assert.ok(binding?.span_start != null);
+
+        assert.equal(
+          singles.filter((position) => position === binding.span_start).length,
+          1,
+        );
+
+        const calls = facts.filter(
           (fact) => fact.role === "call" && fact.name === "execute",
         );
 

@@ -16,7 +16,7 @@ export function unwrap(node: AstNode | null | undefined): AstNode | null {
 
   while (cur) {
     if (cur.type === "parenthesized_expression") {
-      cur = cur.namedChildren[0] ?? null;
+      cur = cur.namedChildren.find((child) => child.type !== "comment") ?? null;
       continue;
     }
 

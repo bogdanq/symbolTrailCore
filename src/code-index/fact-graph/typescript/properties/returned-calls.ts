@@ -1,56 +1,55 @@
-/** Разрешаем только вызовы полей, для которых можно установить фабрику. */
+/** Вызовы полей фабрики и чтения значений после деструктуризации. */
 import {
   isCallExpression,
-  isElementAccessExpression,
   isIdentifier,
-  isPropertyAccessExpression,
   SyntaxKind,
 } from "../../../ts-runtime/ast.ts";
-import { SymbolFlags, type Symbol } from "../../../ts-runtime/sync.ts";
+import type { Symbol } from "../../../ts-runtime/sync.ts";
 import type { Node } from "../../../file-graph/types.ts";
-import type { Fact } from "../../model/types.ts";
+import type { FactRole } from "../../model/types.ts";
+import { createSessionMemo } from "../../semantic/memo.ts";
 import { stampHit } from "../../resolution/origin.ts";
-import {
-  indexedTargetKey,
-  stampTargetCandidates,
-  type IndexedTarget,
-} from "../../resolution/target-candidates.ts";
+import { stampTargetCandidates } from "../../resolution/target-candidates.ts";
 import type { FollowedTargetContext } from "../resolution/followed-target.ts";
 import type { OriginQuery } from "../resolution/queries.ts";
 import { callAtPosition } from "../session/queries.ts";
 import { unwrap } from "../symbols/aliases.ts";
-import { interpretSymbol } from "../symbols/resolve.ts";
-import { unwrittenSymbol } from "../symbols/writes.ts";
-import { staticPropertyName } from "./context.ts";
-import {
-  destructuredField,
-  returnedField,
-  type ReturnedField,
-} from "./returned-fields.ts";
+import { destructuredField, returnedField } from "./returned-fields.ts";
+import { memberSource } from "./returned/sources.ts";
+import { collectTargets, type ReturnedTargets } from "./returned/targets.ts";
 
-function calledField(
+const Role = {
+  Call: "call",
+  Reference: "ref",
+} as const satisfies Record<string, FactRole>;
+
+const bindings = createSessionMemo(
+  () => new Map<number, ReturnedTargets | undefined>(),
+);
+
+function bindingTargets(context: FollowedTargetContext, raw: Symbol) {
+  const cache = bindings(context.session);
+
+  if (!cache.has(raw.id)) {
+    const targets = collectTargets(
+      context,
+      destructuredField(context, raw),
+      raw,
+      true,
+    );
+
+    cache.set(raw.id, targets);
+  }
+
+  return cache.get(raw.id);
+}
+
+function matchingCallee(
   context: FollowedTargetContext,
   file: Node,
   query: OriginQuery,
-  raw: Symbol | undefined,
-): ReturnedField | undefined {
+) {
   const { fact, position } = query;
-
-  // Типовые контракты разрешаются обычным путём.
-  const kind = (raw?.valueDeclaration ?? raw?.declarations[0])?.kind;
-
-  if (!fact.object) {
-    if (kind !== SyntaxKind.BindingElement || raw?.declarations.length !== 1)
-      return undefined;
-  }
-
-  else if (
-    kind != null &&
-    kind !== SyntaxKind.PropertyAssignment &&
-    kind !== SyntaxKind.ShorthandPropertyAssignment &&
-    kind !== SyntaxKind.MethodDeclaration
-  )
-    return undefined;
 
   const call = callAtPosition(
     context.session,
@@ -66,73 +65,73 @@ function calledField(
   )
     return undefined;
 
-  const access = unwrap(call.expression);
+  return unwrap(call.expression);
+}
 
-  if (!fact.object && raw && isIdentifier(access))
-    return destructuredField(context, raw);
+function returnedTargets(
+  context: FollowedTargetContext,
+  file: Node,
+  query: OriginQuery,
+  raw: Symbol | undefined,
+): ReturnedTargets | undefined {
+  const { fact } = query;
 
-  if (!isPropertyAccessExpression(access) && !isElementAccessExpression(access))
+  // Типовые контракты разрешаются обычным путём.
+  const kind = (raw?.valueDeclaration ?? raw?.declarations[0])?.kind;
+
+  if (!fact.object) {
+    if (!raw || raw.declarations.length !== 1) return undefined;
+
+    if (fact.role === Role.Reference)
+      return kind === SyntaxKind.BindingElement
+        ? bindingTargets(context, raw)
+        : undefined;
+
+    if (
+      kind !== SyntaxKind.BindingElement &&
+      kind !== SyntaxKind.VariableDeclaration
+    )
+      return undefined;
+  }
+
+  else if (
+    kind != null &&
+    kind !== SyntaxKind.PropertyAssignment &&
+    kind !== SyntaxKind.ShorthandPropertyAssignment &&
+    kind !== SyntaxKind.MethodDeclaration
+  )
     return undefined;
 
-  const name = isElementAccessExpression(access)
-    ? staticPropertyName(access.argumentExpression, true)
-    : access.name.text;
-
-  if (name == null) return undefined;
-
-  return returnedField(
+  const access = matchingCallee(
     context,
-    access.expression,
-    name,
+    file,
+    query,
+  );
+
+  if (!access) return undefined;
+
+  if (!fact.object && raw && isIdentifier(access))
+    return bindingTargets(context, raw);
+
+  const member = memberSource(access);
+
+  if (!member) return undefined;
+
+  const field = returnedField(
+    context,
+    member.receiver,
+    member.name,
+  );
+
+  return collectTargets(
+    context,
+    field,
+    raw,
+    !fact.object,
   );
 }
 
-function collectTargets(
-  context: FollowedTargetContext,
-  field: ReturnedField,
-  fact: Fact,
-) {
-  const { session, factsMap, aliases } = context;
-  const targets = new Map<string, IndexedTarget>();
-  let complete = field.complete;
-
-  for (const site of field.sites) {
-    const symbol = session.project.checker.getSymbolAtLocation(site.name);
-
-    // Геттер вызывается при чтении поля, а здесь вызывают извлечённое значение.
-    if (!symbol || symbol.flags & SymbolFlags.Accessor) {
-      complete = false;
-      continue;
-    }
-
-    if (!fact.object && !unwrittenSymbol(session, symbol)) return undefined;
-
-    const hit = interpretSymbol(
-      session,
-      factsMap,
-      symbol,
-      aliases,
-      true,
-    )?.hit;
-
-    if (hit?.target !== "declaration") {
-      complete = false;
-      continue;
-    }
-
-    const target: IndexedTarget = {
-      ...hit,
-      target: hit.target,
-      kind: "indexed",
-    };
-
-    targets.set(indexedTargetKey(target), target);
-  }
-
-  return { targets: [...targets.values()], complete };
-}
-
-export function stampReturnedCall(
+export function stampReturnedValue(
   context: FollowedTargetContext,
   file: Node,
   query: OriginQuery,
@@ -140,44 +139,38 @@ export function stampReturnedCall(
 ): boolean {
   const { fact } = query;
 
-  if (!query.needsOrigin || fact.role !== "call" || fact.isNew) return false;
+  if (!query.needsOrigin || fact.isNew) return false;
 
-  const field = calledField(
+  const bareRead =
+    fact.role === Role.Reference &&
+    fact.access === "read" &&
+    !fact.object &&
+    query.position === query.symbolPosition;
+
+  if (fact.role !== Role.Call && !bareRead) return false;
+
+  const resolved = returnedTargets(
     context,
     file,
     query,
     raw,
   );
 
-  if (!field || (raw && !unwrittenSymbol(context.session, raw))) return false;
+  if (!resolved || (bareRead && !resolved.callable)) return false;
 
-  const resolved = collectTargets(
-    context,
-    field,
-    fact,
-  );
+  if (query.localRead && fact.origin?.symbol)
+    fact.binding = { file: file.id, symbol: fact.origin.symbol };
 
-  if (!resolved) return false;
-
-  const { targets, complete } = resolved;
-  const [first] = targets;
-
-  if (!first) return false;
-
-  if (complete && !field.mayBeAbsent && targets.length === 1) {
-    const { kind: _, ...hit } = first;
-
+  if ("hit" in resolved) {
     stampHit(
       fact,
-      hit,
+      resolved.hit,
       file.id,
       "typescript",
     );
   }
 
-  else {
-    stampTargetCandidates(fact, { reason: "union", complete, targets });
-  }
+  else stampTargetCandidates(fact, resolved.candidates);
 
   return true;
 }

@@ -19,6 +19,12 @@ export function prepareRepoRemoval(db: IndexDb) {
     WHERE binding_repo = ?
   `);
 
+  const clearInitializers = db.prepare(`
+    UPDATE fact_data
+    SET initialized_by_id = NULL, initialized_by_repo = NULL
+    WHERE initialized_by_repo = ?
+  `);
+
   const markIncompleteCandidates = db.prepare(`
     UPDATE fact_data SET candidates_complete = 0
     WHERE id IN (
@@ -39,6 +45,7 @@ export function prepareRepoRemoval(db: IndexDb) {
     deleteIncoming,
     clearOrigins,
     clearBindings,
+    clearInitializers,
     markIncompleteCandidates,
     deleteCandidates,
     deleteRepo,

@@ -5,6 +5,7 @@ import { sourceText } from "../../snippet";
 import {
   factsByOrigin,
   factsByBinding,
+  factsByInitializedBy,
   bindingDeclarationsOf,
   declFactBySymbol,
 } from "../../store";
@@ -16,15 +17,21 @@ export type BindingAlias = {
   name: string;
   symbol: string;
   repo?: string;
+  resultUsage?: true;
 };
 
 type BindingFile = { code: string; bindings: Fact[] };
 export type BindingTarget = { symbol: string; repo?: string };
 
 export function isBindingReference(fact: Fact): boolean {
+  if (fact.role === "ref") return fact.referenceKind !== "property-key";
+
+  // У JSX-тега вызов начинается с «<», до имени компонента.
   return (
-    fact.referenceKind !== "property-key" &&
-    (fact.role === "ref" || fact.role === "call")
+    fact.role === "call" &&
+    fact.call_start != null &&
+    fact.name_start != null &&
+    fact.call_start < fact.name_start
   );
 }
 
@@ -146,13 +153,20 @@ function referenceBinding(
   reference: Fact,
   direct: boolean,
 ): Fact | undefined {
+  // Сохраняем JSX внутри обёрток. Обычные вызовы связываются через initializedBy.
+  if (
+    reference.role === "call" &&
+    (reference.call_start == null || file.code[reference.call_start] !== "<")
+  )
+    return;
+
   const pos = identOffset(file.code, reference);
 
   if (pos == null) return undefined;
 
   const binding = tightestBinding(file.bindings, pos);
 
-  if (!binding?.symbol) return undefined;
+  if (!binding?.symbol || binding.initializedBy) return undefined;
 
   if (
     direct &&
@@ -215,6 +229,18 @@ export function bindingLookup(
       if (key === selectedKey || (!imported && found.has(key))) continue;
 
       found.set(key, alias);
+    }
+
+    for (const { file, fact, repo } of factsByInitializedBy(src, target)) {
+      const result: BindingAlias = {
+        file,
+        name: fact.name,
+        symbol: fact.symbol,
+        repo,
+        resultUsage: true,
+      };
+
+      found.set(targetKey(result), result);
     }
 
     return [...found.values()];

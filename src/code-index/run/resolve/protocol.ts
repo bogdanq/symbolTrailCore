@@ -79,15 +79,20 @@ export type LibraryRemapping = [
   reference?: number,
 ];
 
-export type SemanticFactField =
-  | "origin"
-  | "binding"
-  | "originResolution"
-  | "lib"
-  | "likely"
-  | "overrides"
-  | "targetCandidates";
+// stampOneSnapshot меняет только эти поля, включая вложенные origin и originResolution.
+export const SEMANTIC_FIELDS = [
+  "origin",
+  "initializedBy",
+  "initializedByRepo",
+  "binding",
+  "originResolution",
+  "lib",
+  "likely",
+  "overrides",
+  "targetCandidates",
+] as const satisfies readonly (keyof Fact)[];
 
+export type SemanticFactField = (typeof SEMANTIC_FIELDS)[number];
 export type SemanticFactState = Pick<Fact, SemanticFactField>;
 
 export type SemanticFactChange = {

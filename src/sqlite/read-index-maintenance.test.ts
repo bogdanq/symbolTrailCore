@@ -1,4 +1,4 @@
-/** Обслуживание индексов сохраняет данные, readonly-чтение и публикацию схемы 26. */
+/** Обслуживание индексов сохраняет данные, readonly-чтение и версию схемы. */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -43,12 +43,13 @@ function assertCurrentIndexes(db: IndexDb): void {
     "chunk_repo_file",
     "chunk_symbol_uq",
     "chunk_file_uq",
+    "fact_initialized_by",
   ])
     assert.ok(indexes.has(name), name);
 
   assert.equal(indexes.has("chunk_repo_file_symbol"), false);
   assert.equal(indexes.has("commit_issue_issue"), false);
-  assert.equal(readSchemaVersion(db), 26);
+  assert.equal(readSchemaVersion(db), 27);
 }
 
 it("создаёт новую базу без избыточных индексов", (t) => {

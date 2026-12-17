@@ -35,6 +35,7 @@ export function sqlRelatedFacts(
       target,
       origin: [],
       binding: [],
+      initializedBy: [],
       overrides: [],
     });
   }

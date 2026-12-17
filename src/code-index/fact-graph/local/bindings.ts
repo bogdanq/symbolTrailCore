@@ -2,6 +2,7 @@
 import type { Fact } from "../model/types.ts";
 import type { LocalFactIndexes } from "../resolution/fact-index.ts";
 import { originTargetOf } from "../resolution/origin.ts";
+import { destructuredPositions } from "../resolution/holes.ts";
 import { lexicalDecl } from "./declarations.ts";
 
 type LocalFactIndex = ReturnType<LocalFactIndexes["of"]>;
@@ -33,11 +34,19 @@ export function stampBareName(
 
   const decl = lexicalDecl(facts, fact);
 
-  // Значение вызываемой переменной и new-параметра уточняет TypeScript.
-  if (fact.role === "call" && (decl?.declKind === "variable" || fact.isNew))
-    return false;
+  if (!decl || fact.isNew) return false;
 
-  if (!decl) return false;
+  // Прямой вызов начинается с имени, JSX-тег — со знака <.
+  if (
+    ((fact.role === "ref" && fact.access === "read") ||
+      (fact.role === "call" && fact.call_start === fact.name_start)) &&
+    decl.span_start != null &&
+    facts.destructured.has(decl.symbol)
+  )
+    destructuredPositions.set(fact, decl.span_start);
+
+  // Цель вызова переменной и её binding по-прежнему определяет TypeScript.
+  if (fact.role === "call" && decl.declKind === "variable") return false;
 
   fact.origin = { file: fileId, symbol: decl.symbol };
   fact.originResolution = { source: "local", target: originTargetOf(decl) };

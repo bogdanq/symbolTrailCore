@@ -14,7 +14,9 @@ export type ChainRow = Pick<
   | "call_start"
   | "declKind"
   | "parent"
+  | "initializedBy"
 > & {
+  resultBinding?: string;
   file: string;
   repo: string;
   originFile: string | null;

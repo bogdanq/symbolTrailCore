@@ -18,11 +18,11 @@ import { usedBySites } from "./direct-usage";
 
 export type BindingUsageReader = (root: BindingTarget) => FactSite[];
 
-/** Общие фронты нескольких корней; выдача каждого сохраняет порядок в глубину. */
-export function bindingUsageReader(
+/** Соседние вершины нескольких корней читаем одним пакетом на уровень. */
+function bindingGraph(
   src: QuerySource,
   roots: readonly BindingTarget[],
-): BindingUsageReader {
+): Map<string, BindingAlias[]> {
   const lookup = bindingLookup(src);
   const unique = new Map(roots.map((root) => [targetKey(root), root]));
   const discovered = new Set(unique.keys());
@@ -63,23 +63,42 @@ export function bindingUsageReader(
 
   prefetchExportDeclarations(src, [...children.values()].flat());
 
+  return children;
+}
+
+/** Выдача для каждого корня сохраняет порядок обхода в глубину. */
+export function bindingUsageReader(
+  src: QuerySource,
+  roots: readonly BindingTarget[],
+): BindingUsageReader {
+  const children = bindingGraph(src, roots);
+
   return (root) => {
-    const seen = new Set([targetKey(root)]);
-    const pending = [...(children.get(targetKey(root)) ?? [])].reverse();
+    const rootKey = targetKey(root);
+    const seen = new Set([rootKey]);
+    const pending = [...(children.get(rootKey) ?? [])].reverse();
     const sites: FactSite[] = [];
 
-    while (pending.length > 0) {
-      const alias = pending.pop()!;
+    for (let alias = pending.pop(); alias; alias = pending.pop()) {
       const key = targetKey(alias);
 
       if (seen.has(key)) continue;
 
       seen.add(key);
-      sites.push(...usedBySites(src, alias));
+
+      for (const site of usedBySites(src, alias)) {
+        sites.push(alias.resultUsage ? { ...site, resultUsage: true } : site);
+      }
 
       const nested = children.get(key) ?? [];
 
-      for (let i = nested.length - 1; i >= 0; i--) pending.push(nested[i]!);
+      for (let i = nested.length - 1; i >= 0; i--) {
+        const child = nested[i];
+
+        pending.push(
+          alias.resultUsage ? { ...child, resultUsage: true } : child,
+        );
+      }
     }
 
     return sites;

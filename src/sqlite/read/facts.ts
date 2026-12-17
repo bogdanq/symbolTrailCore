@@ -1,69 +1,37 @@
 /** Indexed fact slices used by graph consumers. */
 import type { Fact } from "../../code-index/fact-graph";
 import type { IndexDb } from "../open";
-import type { StoredDecl, SqlScope } from "../types";
+import type { FactRelation, StoredDecl, SqlScope } from "../types";
 import { FACT_SELECT, type FactSqlRow } from "./fact-row";
 import { createFactDecoder } from "./fact-libraries";
 import { declarationsFromRows } from "./fact-results";
 import { readStatement } from "./statement";
+import { TARGET_WHERE } from "./related-facts-query";
 
 export { sqlTypeMemberDecls, sqlTypePassThroughParents } from "./type-facts.ts";
 
-function sqlFactsByTarget(
-  db: IndexDb,
-  home: string,
-  symbol: string,
-  target: "origin" | "binding",
-  graphRepoOfSite?: (repo: string) => string | undefined,
-): StoredDecl[] {
-  const where =
-    target === "binding"
-      ? "COALESCE(f.binding_repo, f.repo) = ? AND f.binding_symbol_id = (SELECT id FROM fact_string WHERE value = ?) AND f.role IN ('call', 'ref', 'type')"
-      : "f.origin_home = ? AND f.origin_symbol_id = (SELECT id FROM fact_string WHERE value = ?) AND (f.role IN ('call', 'ref', 'type') OR (f.role = 'decl' AND d.import_source IS NOT NULL))";
+function targetReader(relation: Exclude<FactRelation, "overrides">) {
+  const sql = `${FACT_SELECT} WHERE ${TARGET_WHERE[relation]} ORDER BY f.id`;
 
-  const rows = readStatement(
-    db,
-    `${FACT_SELECT}
-       WHERE ${where}
-       ORDER BY f.id`,
-  ).all(home, symbol) as FactSqlRow[];
+  return (
+    db: IndexDb,
+    home: string,
+    symbol: string,
+    graphRepoOfSite?: (repo: string) => string | undefined,
+  ): StoredDecl[] => {
+    const rows = readStatement(db, sql).all(home, symbol) as FactSqlRow[];
 
-  return declarationsFromRows(
-    db,
-    rows,
-    (repo) => (graphRepoOfSite ? graphRepoOfSite(repo) : repo) || undefined,
-  );
+    return declarationsFromRows(
+      db,
+      rows,
+      (repo) => (graphRepoOfSite ? graphRepoOfSite(repo) : repo) || undefined,
+    );
+  };
 }
 
-export function sqlFactsByOrigin(
-  db: IndexDb,
-  home: string,
-  symbol: string,
-  graphRepoOfSite?: (repo: string) => string | undefined,
-): StoredDecl[] {
-  return sqlFactsByTarget(
-    db,
-    home,
-    symbol,
-    "origin",
-    graphRepoOfSite,
-  );
-}
-
-export function sqlFactsByBinding(
-  db: IndexDb,
-  home: string,
-  symbol: string,
-  graphRepoOfSite?: (repo: string) => string | undefined,
-): StoredDecl[] {
-  return sqlFactsByTarget(
-    db,
-    home,
-    symbol,
-    "binding",
-    graphRepoOfSite,
-  );
-}
+export const sqlFactsByOrigin = targetReader("origin");
+export const sqlFactsByBinding = targetReader("binding");
+export const sqlFactsByInitializedBy = targetReader("initializedBy");
 
 export function sqlFactsByOverrides(
   db: IndexDb,

@@ -1,8 +1,12 @@
+import { readItem, readPage } from "@/api/common/pages";
+import { isChainRole } from "@/api/chain/types";
 import {
   isObject,
+  optionalString,
   requiredString,
   readKey,
   isStringList,
+  requiredBoolean,
   requiredNullableString,
   requiredNumber,
 } from "@/api/common/handlers";
@@ -75,16 +79,27 @@ export function isSymbolSimilar(value: unknown): value is SymbolSimilar {
   return true;
 }
 
+function isResultRole(role: unknown) {
+  return role === "call" || role === "ref";
+}
+
 export function isSymbolPlace(value: unknown): value is SymbolPlace {
   if (!isObject(value)) {
     return false;
   }
 
-  if (!["id", "position", "nth"].every((key) => requiredNumber(value, key)))
+  if (
+    !["id", "position", "nth", "line"].every((key) =>
+      requiredNumber(value, key),
+    )
+  )
     return false;
 
+  const role = readKey(value, "role");
   const column = readKey(value, "column");
   const viaType = readKey(value, "viaType");
+  const resultUsage = readKey(value, "resultUsage");
+  const candidates = readKey(value, "candidates");
 
   if (
     column !== undefined &&
@@ -93,7 +108,25 @@ export function isSymbolPlace(value: unknown): value is SymbolPlace {
     return false;
   }
 
+  if (!isChainRole(role) || (resultUsage === true && !isResultRole(role)))
+    return false;
+
   if (viaType !== undefined && typeof viaType !== "boolean") return false;
+
+  if (resultUsage !== undefined && typeof resultUsage !== "boolean")
+    return false;
+
+  if (!optionalString(value, "via") || !optionalString(value, "jsxAttr"))
+    return false;
+
+  if (
+    candidates !== undefined &&
+    (!isObject(candidates) ||
+      !isStringList(readKey(candidates, "names")) ||
+      !requiredBoolean(candidates, "complete"))
+  ) {
+    return false;
+  }
 
   if (!requiredNullableString(value, "sourceError")) return false;
 
@@ -101,33 +134,16 @@ export function isSymbolPlace(value: unknown): value is SymbolPlace {
 
   if (source !== null && !isSourceSlice(source)) return false;
 
-  if (!requiredString(value, "repo")) {
-    return false;
-  }
+  return (
+    requiredString(value, "repo") &&
+    requiredString(value, "file") &&
+    requiredString(value, "name") &&
+    isStringList(readKey(value, "args"))
+  );
+}
 
-  if (!requiredString(value, "file")) {
-    return false;
-  }
-
-  if (!requiredNumber(value, "line")) {
-    return false;
-  }
-
-  if (!requiredString(value, "name")) {
-    return false;
-  }
-
-  const role = readKey(value, "role");
-
-  if (!SYMBOL_PLACE_ROLES.some((candidate) => role === candidate)) {
-    return false;
-  }
-
-  if (!isStringList(readKey(value, "args"))) {
-    return false;
-  }
-
-  return true;
+export function isPlaceCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
 export function isSymbolPlaceRoleCounts(
@@ -135,11 +151,37 @@ export function isSymbolPlaceRoleCounts(
 ): value is SymbolPlacesPage["roleCounts"] {
   if (!isObject(value)) return false;
 
-  return SYMBOL_PLACE_ROLES.every((role) => {
-    const count = readKey(value, role);
+  return SYMBOL_PLACE_ROLES.every((role) => isPlaceCount(readKey(value, role)));
+}
 
-    return (
-      typeof count === "number" && Number.isSafeInteger(count) && count >= 0
-    );
-  });
+export function readSymbolPlacesPage(body: unknown): SymbolPlacesPage {
+  const parsed = readPage(body, isSymbolPlace);
+
+  const roleCounts = readItem(
+    readKey(parsed, "roleCounts"),
+    isSymbolPlaceRoleCounts,
+  );
+
+  const possibleTotal = readItem(
+    readKey(parsed, "possibleTotal"),
+    isPlaceCount,
+  );
+
+  const results = readKey(parsed, "resultCounts");
+
+  const resultCounts =
+    results === undefined
+      ? undefined
+      : readItem(results, isSymbolPlaceRoleCounts);
+
+  if (resultCounts) {
+    for (const role of SYMBOL_PLACE_ROLES) {
+      const count = resultCounts[role];
+
+      if (count > roleCounts[role] || (count > 0 && !isResultRole(role)))
+        throw new Error("срез не разобран");
+    }
+  }
+
+  return { ...parsed, roleCounts, resultCounts, possibleTotal };
 }

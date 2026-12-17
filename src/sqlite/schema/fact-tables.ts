@@ -15,6 +15,7 @@ export const FACT_STRING_COLUMNS = [
   "overrides",
   "binding_file",
   "binding_symbol",
+  "initialized_by",
 ] as const;
 
 export const FACT_TABLES_SQL = `
@@ -94,6 +95,8 @@ CREATE TABLE fact_data (
   binding_file_id INTEGER REFERENCES fact_string(id),
   binding_symbol_id INTEGER REFERENCES fact_string(id),
   binding_repo TEXT,
+  initialized_by_id INTEGER REFERENCES fact_string(id),
+  initialized_by_repo TEXT,
   candidates_reason TEXT CHECK (
     candidates_reason IS NULL OR candidates_reason IN ('union', 'intersection', 'scip')
   ),
@@ -102,6 +105,8 @@ CREATE TABLE fact_data (
   ),
   CHECK ((candidates_reason IS NULL) = (candidates_complete IS NULL)),
   CHECK ((origin_source IS NULL) = (origin_target IS NULL)),
+  CHECK (initialized_by_id IS NULL OR role = 'decl'),
+  CHECK (initialized_by_repo IS NULL OR initialized_by_id IS NOT NULL),
   CHECK (origin_source IS NULL OR origin_file_id IS NOT NULL),
   FOREIGN KEY (repo, file_id) REFERENCES fact_file(repo, id) ON DELETE CASCADE
 ) STRICT;

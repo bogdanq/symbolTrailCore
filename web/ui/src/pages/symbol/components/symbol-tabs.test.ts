@@ -55,6 +55,7 @@ it("loads only the active symbol tab, pages commits before issues, retries issue
       return Response.json({
         items: [],
         total: 0,
+        possibleTotal: 0,
         page: 0,
         pageSize: 50,
         roleCounts: { decl: 0, type: 0, ref: 0, call: 0 },
